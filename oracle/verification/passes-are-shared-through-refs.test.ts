@@ -1,4 +1,5 @@
 import { join } from "node:path";
+import { chmodSync, readFileSync } from "node:fs";
 import { afterEach, expect, test } from "vitest";
 import { sharedPass, sharedPath, sharedRefs, unshared } from "../../src/core/readings/shared-passes.js";
 import { heldKey, verdictKind } from "../../src/core/readings/verdict-reuse.js";
@@ -68,6 +69,36 @@ const summary = (stdout: string) => JSON.parse(stdout.slice(stdout.indexOf("Kit 
 const refsOf = (root: string) => sharedRefs(PREFIX, toolchain.runtime(root), calendar.now());
 const treeOf = (origin: string, ref: string): string[] => git(origin, "ls-tree", "-r", "--name-only", ref).split("\n").filter(Boolean);
 const tipOf = (origin: string, ref: string): string => git(origin, "for-each-ref", "--format=%(objectname)", ref);
+
+test.each([0, 1])("shared publication runs the repository's pre-push hook and respects its exit status %i", (status) => {
+  // A fixture safety precondition: never execute the old publisher's forbidden bypass in a red run.
+  const source = readFileSync(new URL("../../src/substrate/adapters/git-refs.ts", import.meta.url), "utf8");
+  if (source.includes("--no-verify")) throw new Error("Refusing to run a publisher that bypasses repository hooks.");
+  const { origin, lane } = remote();
+  const publisher = lane("hooked");
+  publisher.write({
+    "hooks/pre-push": `#!/bin/sh\ncat > pre-push-refs\nprintf '%s\\n' "$1" "$2" > pre-push-origin\necho hook-decided >&2\nexit ${status}\n`,
+  });
+  chmodSync(join(publisher.root, "hooks/pre-push"), 0o755);
+  git(publisher.root, "config", "core.hooksPath", join(publisher.root, "hooks"));
+  const ref = "refs/heads/kit-passes/hook-proof";
+  const before = tipOf(origin, ref);
+  const result = publishPasses(publisher.root, ref, [{ path: "pass.json", text: "{}" }], { tip: null, held: [] });
+
+  if (status === 0) expect(result).toMatchObject({ published: 1 });
+  else expect(result).toMatchObject({ published: 0, failure: expect.stringContaining("hook-decided") });
+  expect(readFileSync(join(publisher.root, "pre-push-origin"), "utf8")).toBe(`origin\n${origin}\n`);
+  const update = readFileSync(join(publisher.root, "pre-push-refs"), "utf8").trim().split(/\s+/);
+  expect(update).toEqual([expect.stringMatching(/^[0-9a-f]{40}$/), expect.stringMatching(/^[0-9a-f]{40}$/), ref, "0".repeat(40)]);
+  if (status === 0) {
+    expect(result).toMatchObject({ published: 1, tip: update[1], held: ["pass.json"] });
+    expect(tipOf(origin, ref)).toBe(update[1]);
+    expect(treeOf(origin, ref)).toEqual(["pass.json"]);
+  } else {
+    expect(result).toMatchObject({ published: 0, failure: expect.stringContaining("git push:") });
+    expect(tipOf(origin, ref)).toBe(before);
+  }
+});
 
 test("one ref per runtime and day, today's then yesterday's, and only a pass kept under its own key counts", () => {
   const runtime = "0123456789abcdef".repeat(4);
