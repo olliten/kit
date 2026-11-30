@@ -196,7 +196,7 @@
 - **construction-check** — the check that only an adapter builds its contract's values and only a declared core producer its write descriptions.
   - Role: derived
   - Zone: core
-  - From: {{finding}}, {{placement-of}}, {{snapshot}}
+  - From: {{finding}}, {{placement-of}}, {{snapshot}}, {{zone-permission}}
 - **consumer-report** — what one app check reports for that app: its failures by check beside the Kit commit it pins.
   - Role: derived
   - Zone: core
