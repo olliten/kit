@@ -247,6 +247,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   };
   const lines: string[] = [];
   const failures = new Map<string, string>();
+  const recordings: string[] = [];
   let ran = 0;
   let reused = 0;
   let recorded = 0;
@@ -355,12 +356,16 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
       const start = filesystem.modified(`${scratch}/started`) ?? 0;
       held.since(filesystem.version(`${scratch}/started`)?.changed ?? -Infinity);
       // An installed package is held by its lockfile entry, so it changed when the lockfile did.
-      const changedSince = (key: string): boolean => {
+      const changedSince = (key: string, check: string): boolean => {
         const { path: named, kind, package: installed } = heldPath(key);
         const path = installed === undefined ? named : "package-lock.json";
         const at = appPath(root, path);
         const modified = filesystem.modified(at);
-        return !kind && modified !== undefined && modified > start && filesystem.kind(at) === "file";
+        const changed = !kind && modified !== undefined && modified > start && filesystem.kind(at) === "file";
+        if (changed) recordings.push(`Recording not kept: ${JSON.stringify({
+          check, reason: "modified-after-start", key, ...(installed === undefined ? {} : { guardPath: path }), startedMs: start, modifiedMs: modified,
+        })}\n`);
+        return changed;
       };
       // A passing check is kept with the state of every path it used, and a test with what it ran. A file
       // another process than the test's loaded or ran, such as a child the test starts, ran code the test's
@@ -382,7 +387,18 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
         // A path that changed while the check ran was read in one state and is kept in another, so the pass
         // describes neither: it is reported and not kept. That is a state other than the one a pass known before
         // the run kept, or, whether or not one was, a change since the command started.
-        if ([...after].some(([path, state]) => (states.has(path) && states.get(path) !== state) || changedSince(path))) {
+        if ([...after].some(([path, state]) => {
+          if (states.has(path)) {
+            const planned = states.get(path);
+            if (planned !== state) {
+              recordings.push(`Recording not kept: ${JSON.stringify({
+                check: check.id, reason: "state-mismatch", key: path, plannedStateDigest: digest(planned ?? ""), currentStateDigest: digest(state),
+              })}\n`);
+              return true;
+            }
+          }
+          return changedSince(path, check.id);
+        })) {
           invalidated++;
           unrecorded++;
           return;
@@ -395,7 +411,10 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
         const kept: Verdict = report === undefined ? verdict : { ...verdict, ran: report.ran, execution: executionContext(uses, ownV8, root, runtimeOf(check.line, runtime, scripts), supplemental) };
         if (check.test !== undefined) invocation[check.test] = { command: check.line, verdict: kept };
         if (!keep) {
-          if (!fresh) unrecorded++;
+          if (!fresh) {
+            unrecorded++;
+            recordings.push(`Recording not kept: ${JSON.stringify({ check: check.id, reason: "prior-results-not-kept" })}\n`);
+          }
           return;
         }
         if (fresh) return;
@@ -606,7 +625,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   };
   return {
     stdout: `${[...lines, ...left].sort().join("\n")}\n${notes.join("")}${selection.scope === "all" ? "" : "Kit verify null\n"}${selection.scope === "all" ? "Kit verify" : "Kit selection"} ${JSON.stringify(summary)}\n`,
-    stderr: [...failures.values(), ...unassigned.map((test) => `${test}: no test group takes it, so it never runs.\n`)].join(""),
+    stderr: [...failures.values(), ...recordings, ...unassigned.map((test) => `${test}: no test group takes it, so it never runs.\n`)].join(""),
     exitCode: failed > 0 || unassigned.length > 0 || invalidated > 0 ? 1 : 0,
   };
 }
