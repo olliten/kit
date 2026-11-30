@@ -216,7 +216,10 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
     const local = checks.map((check) => {
       if (fresh || (check.afterTests === true && invocationInput === undefined)) return { check, reused: undefined, kept: undefined };
       const kept = evidenceStore.newest(store, kindOf(check));
-      return { check, reused: firstHolding(parsed(kept.map((entry) => entry.text()).values())), kept: new Set(kept.map((entry) => entry.key)) };
+      function* texts(): Generator<string | undefined> {
+        for (const entry of kept) yield entry.text();
+      }
+      return { check, reused: firstHolding(parsed(texts())), kept: new Set(kept.map((entry) => entry.key)) };
     });
     const offered = shared === undefined || "failure" in shared ? undefined : shared.offered;
     const open = local.filter((item) => item.kept !== undefined && item.reused === undefined);
