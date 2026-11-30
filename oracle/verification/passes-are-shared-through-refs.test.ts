@@ -14,7 +14,11 @@ import { runVerify } from "../../src/substrate/compositions/verify-run.js";
 import { type TemporaryProject, temporaryProjects } from "../substrate/adapters/temporary-project.js";
 
 const projects: TemporaryProject[] = [];
+const originalEvidenceStore = { ...evidenceStore };
+const originalGitRefs = { ...gitRefs };
 afterEach(() => {
+  Object.assign(evidenceStore, originalEvidenceStore);
+  Object.assign(gitRefs, originalGitRefs);
   for (const project of projects.splice(0)) project.dispose();
 });
 
@@ -194,6 +198,76 @@ test("only a pass that holds for a check is fetched and kept; one the store has 
   expect(JSON.parse(kept()[0]?.text() ?? "{}")).toMatchObject({ states: { "data.txt": expect.any(String) } });
   expect(summary((await two.verify()).stdout)).toMatchObject({ reused: 3, ran: 0, shared: { read: 0 } });
   expect(kept()).toHaveLength(1);
+}, 120_000);
+
+test("local planning reads only the newest holding pass body", async () => {
+  const one = remote().lane("one");
+  expect((await one.verify()).exitCode).toBe(0);
+  one.write({ "data.txt": "2" });
+  expect(summary((await one.verify()).stdout)).toMatchObject({ ran: 1, reused: 2 });
+  const kind = verdictKind("lint", "node lint.mjs", toolchain.runtime(one.root));
+  const kept = evidenceStore.newest(evidenceStore.directory(one.root), kind);
+  expect(kept).toHaveLength(2);
+  const read: string[] = [];
+  evidenceStore.newest = (store, which) => originalEvidenceStore.newest(store, which).map((entry) => ({
+    key: entry.key,
+    text: () => {
+      if (which === kind) read.push(entry.key);
+      return entry.text();
+    },
+  }));
+
+  expect((await one.verify("--plan")).stdout).toBe("reuse lint\nreuse test:tests/a.test.mjs\nreuse test:tests/b.test.mjs\n");
+  expect(read).toEqual([kept[0]?.key]);
+}, 120_000);
+
+test("local planning falls through evicted, malformed and stale bodies in order, then stops at the first holding pass", async () => {
+  const one = remote().lane("one");
+  expect((await one.verify()).exitCode).toBe(0);
+  for (const value of ["0", "2"]) {
+    one.write({ "data.txt": value });
+    expect(summary((await one.verify()).stdout)).toMatchObject({ ran: 1, reused: 2 });
+  }
+  one.write({ "data.txt": "0" });
+  const kind = verdictKind("lint", "node lint.mjs", toolchain.runtime(one.root));
+  const kept = evidenceStore.newest(evidenceStore.directory(one.root), kind);
+  expect(kept).toHaveLength(3);
+  const read: string[] = [];
+  evidenceStore.newest = (store, which) => {
+    const entries = originalEvidenceStore.newest(store, which);
+    if (which !== kind) return entries;
+    return [
+      { key: "e".repeat(64), text: () => { read.push("evicted"); return undefined; } },
+      { key: "f".repeat(64), text: () => { read.push("malformed"); return "{"; } },
+      ...entries.map((entry) => ({ key: entry.key, text: () => { read.push(entry.key); return entry.text(); } })),
+    ];
+  };
+
+  expect((await one.verify("--plan")).stdout).toBe("reuse lint\nreuse test:tests/a.test.mjs\nreuse test:tests/b.test.mjs\n");
+  expect(read).toEqual(["evicted", "malformed", kept[0]?.key, kept[1]?.key]);
+}, 120_000);
+
+test.each(["evicted", "malformed"])("a %s local body's listed key still filters the same shared pass", async (missing) => {
+  const { lane } = remote();
+  const one = lane("one");
+  expect((await one.verify()).exitCode).toBe(0);
+  const two = lane("two");
+  expect((await two.verify("--plan")).stdout).toBe("reuse lint\nreuse test:tests/a.test.mjs\nreuse test:tests/b.test.mjs\n");
+  const kind = verdictKind("lint", "node lint.mjs", toolchain.runtime(two.root));
+  expect(evidenceStore.newest(evidenceStore.directory(two.root), kind)).toHaveLength(1);
+  let reads = 0;
+  evidenceStore.newest = (store, which) => originalEvidenceStore.newest(store, which).map((entry) => which === kind
+    ? { key: entry.key, text: () => { reads++; return missing === "evicted" ? undefined : "{"; } }
+    : entry);
+  const fetched: string[] = [];
+  gitRefs.texts = (root, blobs) => {
+    fetched.push(...blobs);
+    return originalGitRefs.texts(root, blobs);
+  };
+
+  expect((await two.verify("--plan")).stdout).toBe("run lint\nreuse test:tests/a.test.mjs\nreuse test:tests/b.test.mjs\n");
+  expect(reads).toBe(1);
+  expect(fetched).toEqual([]);
 }, 120_000);
 
 // A ref other clones move on every try but the `wins`th: each read gives a newer tip that holds one more pass.
