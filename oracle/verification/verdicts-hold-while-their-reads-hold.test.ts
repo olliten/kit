@@ -4,12 +4,12 @@ import { heldKey, holding, verdictOf } from "../../src/core/readings/verdict-reu
 import { digest } from "../../src/core/readings/fact-keys.js";
 import { filesystem } from "../../src/substrate/adapters/filesystem.js";
 import { runVerify } from "../../src/substrate/compositions/verify-run.js";
-import { moduleDoubles } from "../substrate/adapters/module-doubles.js";
 import { type TemporaryProject, temporaryProjects } from "../substrate/adapters/temporary-project.js";
 
 const projects: TemporaryProject[] = [];
+const originalFilesystem = { ...filesystem };
 afterEach(() => {
-  moduleDoubles.restore();
+  Object.assign(filesystem, originalFilesystem);
   for (const project of projects.splice(0)) project.dispose();
 });
 
@@ -44,27 +44,22 @@ const rejections = (stderr: string): unknown[] => stderr.split("\n").filter((lin
   return parsed;
 });
 
-async function observed(project: TemporaryProject, modified?: (path: string, value: number | undefined) => number | undefined) {
+function observed(project: TemporaryProject, modified?: (path: string, value: number | undefined) => number | undefined) {
   const calls: { operation: string; path: string }[] = [];
   const relative = (path: string) => path.startsWith(`${project.root}/`) ? path.slice(project.root.length + 1) : path;
-  moduleDoubles.restore();
-  moduleDoubles.replace(new URL("../../src/substrate/adapters/filesystem.ts", import.meta.url).pathname, {
-    filesystem: {
-      ...filesystem,
-      state(path: string) { calls.push({ operation: "state", path: relative(path) }); return filesystem.state(path); },
-      kind(path: string) { calls.push({ operation: "kind", path: relative(path) }); return filesystem.kind(path); },
-      version(path: string) { calls.push({ operation: "version", path: relative(path) }); return filesystem.version(path); },
-      modified(path: string) {
-        calls.push({ operation: "modified", path: relative(path) });
-        const value = filesystem.modified(path);
-        return modified === undefined ? value : modified(relative(path), value);
-      },
+  Object.assign(filesystem, originalFilesystem, {
+    state(path: string) { calls.push({ operation: "state", path: relative(path) }); return originalFilesystem.state(path); },
+    kind(path: string) { calls.push({ operation: "kind", path: relative(path) }); return originalFilesystem.kind(path); },
+    version(path: string) { calls.push({ operation: "version", path: relative(path) }); return originalFilesystem.version(path); },
+    modified(path: string) {
+      calls.push({ operation: "modified", path: relative(path) });
+      const value = originalFilesystem.modified(path);
+      return modified === undefined ? value : modified(relative(path), value);
     },
   });
-  const loaded = await import("../../src/substrate/compositions/verify-run.js");
   return {
     calls,
-    verify: (...flags: string[]) => loaded.runVerify({ engineRoot: project.root, args: ["--root", project.root, "--config", join(project.root, "kit/config.md"), ...flags], cwd: project.root }),
+    verify: (...flags: string[]) => runVerify({ engineRoot: project.root, args: ["--root", project.root, "--config", join(project.root, "kit/config.md"), ...flags], cwd: project.root }),
   };
 }
 
