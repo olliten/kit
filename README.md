@@ -57,6 +57,14 @@ from the plan: `oracle/<topic>/<anchor>.test.ts` and `src/<zone>/<layer>/<term>.
 same file. A phase-2 change that needs to edit a shared file means the plan was incomplete: it goes back to
 phase 1.
 
+For example, suppose an existing claim needs a decision to depend on the current time. Run
+`npm run refs -- <module-path>` in Kit (or the app's equivalent) to find the claims and proofs that name
+the decision module. Keep the decision in Core and check its allowed imports before choosing a contract.
+Have the caller obtain the time through its permitted clock adapter and pass the value as data. The
+independent proof can supply a fixed time and exercise the decision without booting the application.
+Review the claim, existing owners, dependency direction, authority and proof entry before the source and
+oracle authors start. The gate then checks the actual imports, authority and proof reach.
+
 ## Topics
 
 A topic is one file in `spec/`, usually one thing a user does: a title, an intro of at most three sentences, then

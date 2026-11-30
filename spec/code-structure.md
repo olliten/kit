@@ -143,7 +143,7 @@ compositions wire the others into behaviour.
   adapter's file shows. A declared entrypoint may construct them as test doubles
   ({{construction-check}}, {{contract-recorder}}, {{file-scope}}, {{contract-reading}}, {{fact-walk}}, {{finding}},
   {{compiler}}). · {#only-adapters-construct-contracts}
-  - Proof: {{recorded-contracts}}, {{project-snapshot}}
+  - Proof: {{recorded-contracts}}, {{project-snapshot}}, {{capability-context}}, {{zone-permission}}
 - A native handle or event handler stays authority: a reading or a core composition taking one is a finding. A host value type (`URL`, `URLSearchParams`, `TextEncoder`, `TextDecoder`) is data, and the
   host function it is handed to, such as `fetch`, stays authority ({{authority-graph}}, {{zone-authority-check}}). · {#native-handles-stay-in-adapters}
   - Implementation: {{package-contract}}, {{access-authority}}, {{global-authority}}, {{import-authority}}, {{capability-context}}, {{edge-check}}, {{dependency-check}}, {{behaviour-check}}, {{zone-permission}}, {{finding}}, {{authority-recorder}}, {{import-recorder}}, {{contract-recorder}}, {{fact-walk}}, {{compiler}}

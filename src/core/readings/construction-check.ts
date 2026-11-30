@@ -1,6 +1,7 @@
 import type { Snapshot } from "../primitives/snapshot.js";
 import { type Finding, byDebtKey, finding } from "./finding.js";
 import { legacyCodeOf, moduleFileOf, placementOf, proofOf, rootOf } from "./placement-of.js";
+import { coreProducer } from "./zone-permission.js";
 
 export interface ConstructionFinding extends Finding {
   readonly category: "legacy-debt" | "proof-debt" | "placed-violation" | "checker-limit";
@@ -72,18 +73,6 @@ export function constructionCheck(snapshot: Snapshot, startups: readonly string[
         });
       return types.map((type) => ({ ...adapter, type }));
     });
-  const coreProducer = (adapter: (typeof adapters)[number]): boolean => {
-    const at = placed(pathOf(adapter.module));
-    return (
-      adapter.kind === "produce" &&
-      at.placed &&
-      at.zone === "core" &&
-      at.layer === "compositions" &&
-      adapter.zones.includes("core") &&
-      (adapter.primitives?.length ?? 0) === 0 &&
-      (adapter.globals?.length ?? 0) === 0
-    );
-  };
   for (const construction of projects.flatMap((project) => project.constructions)) {
     if (!checked(construction.file)) continue;
     const site = construction.site ?? String(construction.start);
@@ -103,7 +92,7 @@ export function constructionCheck(snapshot: Snapshot, startups: readonly string[
       construction.types.some((type) => type.file === adapter.type.file && type.name === adapter.type.name),
     );
     if (matching.length === 0) continue;
-    if (!matching.some((adapter) => coreProducer(adapter) && construction.file === pathOf(adapter.module)))
+    if (!matching.some((adapter) => coreProducer(snapshot, adapter) && construction.file === pathOf(adapter.module)))
       add(
         "R2",
         "write-construction",
