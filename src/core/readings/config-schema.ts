@@ -24,6 +24,7 @@ const CONFIG_KEYS: Keys = {
   exceptions: null,
   bootstraps: null,
   limits: { keys: { functionLines: null } },
+  measures: null,
   rules: {
     keys: {
       "ungoverned-function": { keys: { off: null } },

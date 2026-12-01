@@ -5,6 +5,7 @@ import { configIssues } from "../readings/config-schema.js";
 import { configuredLayout } from "../readings/layout-configuration.js";
 import { legacyZones } from "../readings/legacy-zone-configuration.js";
 import { configuredLimits } from "../readings/limit-configuration.js";
+import { configuredCeilings } from "../readings/measure-ceilings.js";
 import { configuredPending } from "../readings/pending-claims.js";
 import { configuredRefinements } from "../readings/refinement-configuration.js";
 import { configuredRules } from "../readings/rule-switch.js";
@@ -64,6 +65,7 @@ export function configuredKit(defaults: KitConfig, declaration: Declaration): Ki
     exceptions: texts(declaration["exceptions"], "exceptions"),
     ...(declaration["bootstraps"] === undefined ? {} : { bootstraps: applicationBootstraps(declaration["bootstraps"]) }),
     ...(declaration["limits"] === undefined ? {} : { limits: configuredLimits(declaration["limits"]) }),
+    ...(declaration["measures"] === undefined ? {} : { measures: configuredCeilings(declaration["measures"]) }),
     ...(declaration["rules"] === undefined ? {} : { rules: configuredRules(declaration["rules"]) }),
     ...(declaration["pending"] === undefined ? {} : { pending: configuredPending(declaration["pending"]) }),
     ...(declaration["refinements"] === undefined ? {} : { refinements: configuredRefinements(declaration["refinements"]) }),
