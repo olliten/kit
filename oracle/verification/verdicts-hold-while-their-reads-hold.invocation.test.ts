@@ -1,5 +1,5 @@
 import { createHash, Hash } from "node:crypto";
-import { expect, test, vi } from "vitest";
+import { expect, test } from "vitest";
 import type { InvocationEvidence } from "../../src/core/primitives/invocation-evidence.js";
 import { invocationChunks, invocationIdentity, invocationPasses, invocationText } from "../../src/core/readings/invocation-passes.js";
 import { keptRuns, runtimeOf, verdictOf } from "../../src/core/readings/verdict-reuse.js";
@@ -175,36 +175,36 @@ test("chunked invocation I/O fits a per-operation limit smaller than the aggrega
   const identity = createHash("sha256").update(JSON.stringify({ ...offered, root: "." })).digest("hex");
   expect(wire.length).toBeGreaterThan(limit);
   const checkSize = (input: string | NodeJS.ArrayBufferView) => {
-    const length = typeof input === "string" ? Buffer.byteLength(input) : input.byteLength;
+    const length = typeof input === "string" ? input.length : input.byteLength;
     if (length > limit) throw new RangeError(`A ${length}-byte invocation operation exceeds ${limit} bytes.`);
   };
   const { parse, stringify } = JSON;
   const update = Hash.prototype.update;
-  const stringifying = vi.spyOn(JSON, "stringify").mockImplementation((value, replacer, space) => {
-    const encoded = stringify(value, replacer, space);
-    if (encoded !== undefined) checkSize(encoded);
-    return encoded;
-  });
-  const parsing = vi.spyOn(JSON, "parse").mockImplementation((encoded, reviver) => {
-    checkSize(encoded);
-    return parse(encoded, reviver);
-  });
-  const hashing = vi.spyOn(Hash.prototype, "update").mockImplementation(function (this: Hash, input, encoding) {
-    checkSize(input);
-    return Reflect.apply(update, this, encoding === undefined ? [input] : [input, encoding]);
-  });
   let chunks: string[];
   let actualIdentity: string;
   let decoded: ReturnType<typeof invocationPasses>;
   try {
+    JSON.stringify = (...args) => {
+      const encoded: string = Reflect.apply(stringify, JSON, args);
+      if (encoded !== undefined) checkSize(encoded);
+      return encoded;
+    };
+    JSON.parse = (encoded, reviver) => {
+      checkSize(encoded);
+      return parse(encoded, reviver);
+    };
+    Hash.prototype.update = function (this: Hash, input: string | NodeJS.ArrayBufferView, encoding?: BufferEncoding) {
+      checkSize(input);
+      return Reflect.apply(update, this, encoding === undefined ? [input] : [input, encoding]);
+    };
     chunks = [...invocationChunks(offered)];
     chunks.forEach(checkSize);
     actualIdentity = invocationIdentity(offered);
     decoded = invocationPasses(fragments(wire, 97), root, runtime, scripts, assigned);
   } finally {
-    hashing.mockRestore();
-    parsing.mockRestore();
-    stringifying.mockRestore();
+    Hash.prototype.update = update;
+    JSON.parse = parse;
+    JSON.stringify = stringify;
   }
   expect(chunks.join("")).toBe(wire);
   expect(actualIdentity).toBe(identity);
