@@ -4,7 +4,7 @@ import type { InvocationEvidence } from "../../core/primitives/invocation-eviden
 import type { ExecutionContext } from "../../core/primitives/runs.js";
 import { deferredGroupSelection, verificationSelection } from "../../core/readings/verification-selection.js";
 import { executionContext, executionContextOf } from "../../core/readings/execution-context.js";
-import { invocationIdentity, invocationText } from "../../core/readings/invocation-passes.js";
+import { invocationChunks, invocationIdentity } from "../../core/readings/invocation-passes.js";
 import { batchAttribution } from "../../core/readings/batch-attribution.js";
 import { normalizedPath } from "../../core/readings/config-values.js";
 import { digest } from "../../core/readings/fact-keys.js";
@@ -525,11 +525,11 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   }
   await run(first, true);
   // A check declared after the tests, such as one reading what each test ran, runs once their passes are kept.
-  textFiles.directory(invocationDirectory);
-  const evidence: InvocationEvidence = { version: 1, root, runtime, scripts, tests: invocation };
-  invocationInput = invocationIdentity(evidence);
-  textFiles.write(invocationPath, invocationText(evidence));
   try {
+    textFiles.directory(invocationDirectory);
+    const evidence: InvocationEvidence = { version: 1, root, runtime, scripts, tests: invocation };
+    invocationInput = invocationIdentity(evidence);
+    textFiles.writeChunks(invocationPath, invocationChunks(evidence));
     await run(last, failures.size === 0 && unrecorded === 0);
   } finally {
     textFiles.remove(invocationDirectory);
