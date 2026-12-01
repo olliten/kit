@@ -1,5 +1,4 @@
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, readSync, rmSync, writeFileSync } from "node:fs";
-import { StringDecoder } from "node:string_decoder";
 
 // Plain text files a launcher reads and writes outside a snapshot: configs, baselines, spec listings and the
 // directories a command fills for itself.
@@ -20,12 +19,12 @@ export const textFiles: TextFiles = {
     const file = openSync(path, "r");
     try {
       const buffer = new Uint8Array(64 * 1024);
-      const decoder = new StringDecoder("utf8");
+      const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
       for (let size = readSync(file, buffer); size > 0; size = readSync(file, buffer)) {
-        const chunk = decoder.write(buffer.subarray(0, size));
+        const chunk = decoder.decode(buffer.subarray(0, size), { stream: true });
         if (chunk.length > 0) yield chunk;
       }
-      const tail = decoder.end();
+      const tail = decoder.decode();
       if (tail.length > 0) yield tail;
     } finally {
       closeSync(file);
