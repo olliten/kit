@@ -48,6 +48,14 @@ and its size are debt that may only shrink, and placed code is held to every rul
   fields baselines have always held, `lines`, or `statements` and `calls`, so a baseline written before reads,
   fails and tightens as it did. · {#sizes-are-named-measures}
   - Implementation: {{measures}}, {{ratchet}}, {{debt-comparison}}, {{baseline-files}}, {{finding}}
+- An app may declare a ceiling for a named measure, `measures: {<name>: {ceiling: <whole number>}}`, from zero.
+  A measured finding whose baseline entry records none of its measures, each of which has a ceiling and is
+  within it, is admitted: it does not fail, `--tighten` records it, and `--baseline-reference` accepts its new
+  entry as not debt, judged by the ceilings and the finding, never by the baseline. A measure above its ceiling
+  or with none is new debt that tightening never records; a recorded measure still fails when it grows, within
+  its ceiling or not, and paydown counts one lowered as a real reduction. · {#ceilings-admit-measures}
+  - Implementation: {{measure-ceilings}}, {{measures}}, {{ratchet}}, {{debt-comparison}}, {{kit-configuration}}, {{config-schema}}, {{check-run}}
+  - Proof: {{temporary-project}}
 - A baseline may be a directory holding one file per finding path, each with the debt keys and sizes of the
   findings on that path, read together as one record; a baseline file ending `.json` is read whole as before.
   Tightening rewrites only the files whose keys changed and removes a file left with none, so agents paying down
