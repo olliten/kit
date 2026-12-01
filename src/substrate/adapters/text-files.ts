@@ -19,7 +19,7 @@ export const textFiles: TextFiles = {
   *readChunks(path) {
     const file = openSync(path, "r");
     try {
-      const buffer = Buffer.alloc(64 * 1024);
+      const buffer = new Uint8Array(64 * 1024);
       const decoder = new StringDecoder("utf8");
       for (let size = readSync(file, buffer); size > 0; size = readSync(file, buffer)) {
         const chunk = decoder.write(buffer.subarray(0, size));
