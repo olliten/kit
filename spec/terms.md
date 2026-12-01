@@ -208,7 +208,7 @@
 - **debt-comparison** — the findings from comparing actual obligations and the candidate baseline with an approved reference under ratchet or bounded paydown mode.
   - Role: derived
   - Zone: core
-  - From: {{debt-policy}}, {{finding}}, {{line-ratchet}}, {{ratchet}}
+  - From: {{debt-policy}}, {{finding}}, {{measures}}, {{ratchet}}
 - **deferred-group-fixture** — the grouped test identities, configuration and source texts supplied to group-deferral proofs.
   - Role: derived
   - Zone: core
@@ -305,10 +305,10 @@
   - Role: derived
   - Zone: core
   - From: {{config-values}}
-- **line-ratchet** — whether a legacy function's lines exceed what its baseline records, and the smaller of the two that the baseline keeps.
+- **measures** — a finding's sizes by name, read from a finding or baseline entry in the fields baselines hold: whether one is unrecorded, held measures grown or reduced, the smaller that tightening keeps, and a budget wider than an approved one.
   - Role: derived
   - Zone: core
-  - From: {{finding}}
+  - From: []
 - **module-references** — the check that every placed module is named by a claim it keeps, and the claims each module keeps.
   - Role: derived
   - Zone: core
@@ -348,7 +348,7 @@
 - **ratchet** — the findings that fail a change: placed violations, reachable limits, new debt and grown legacy, never a pending finding, with a proof's findings as its debt, the baseline left after a change lands, and the entries paid because tightening changes them, with their fixes and recorded reasons.
   - Role: derived
   - Zone: core
-  - From: {{default-config}}, {{finding}}, {{line-ratchet}}
+  - From: {{default-config}}, {{finding}}, {{measures}}
 - **refinement-check** — the type assertions a registered refinement constructor may hold, and the check that each registration names a constructor of a branded result whose assertion is reached only past a rejecting runtime check and which a test calls directly.
   - Role: derived
   - Zone: core
