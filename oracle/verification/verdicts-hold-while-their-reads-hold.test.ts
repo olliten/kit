@@ -105,7 +105,7 @@ test("a pass during which a path it read changed is reported and not kept", asyn
 test("a pass during which a path it read changed is not kept on a first run either, with nothing kept before it", async () => {
   const { project, verify } = app();
   project.write({ "lint.mjs": 'import { appendFileSync, readFileSync } from "node:fs";\nreadFileSync("data.txt");\nappendFileSync("data.txt", "+");\n' });
-  expect(summary((await verify()).stdout)).toMatchObject({ ran: 3, recorded: 2, unrecorded: 1 });
+  expect(summary((await verify()).stdout)).toMatchObject({ ran: 3, recorded: 2, unrecorded: 1, unrecordedChecks: [{ id: "lint", reason: "invalidated", path: "data.txt" }] });
   expect((await verify("--plan")).stdout).toContain("run lint\n");
 });
 
@@ -130,7 +130,7 @@ test("a check declared after the tests runs once their passes are kept, and is n
   const failed = await verify();
   expect(failed.exitCode).toBe(1);
   expect(failed.stdout).toContain("passed after\n");
-  expect(summary(failed.stdout)).toMatchObject({ ran: 5, failed: 1, recorded: 3, unrecorded: 1 });
+  expect(summary(failed.stdout)).toMatchObject({ ran: 5, failed: 1, recorded: 3, unrecorded: 1, unrecordedChecks: [{ id: "after", reason: "prior-results-not-kept" }] });
   project.write({ "tests/c.test.mjs": "process.exit(0);\n" });
   expect(summary((await verify()).stdout)).toMatchObject({ reused: 3, ran: 2, failed: 0, recorded: 2 });
   expect(summary((await verify()).stdout)).toMatchObject({ reused: 5, ran: 0 });
