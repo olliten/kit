@@ -144,7 +144,7 @@ test("a pass during which a path it read changed is not kept on a first run eith
   project.write({ "lint.mjs": 'import { appendFileSync, readFileSync } from "node:fs";\nreadFileSync("data.txt");\nappendFileSync("data.txt", "+");\n' });
   const watched = await observed(project, (path) => path.endsWith("/started") ? 100 : path === "data.txt" ? 101 : 0);
   const initial = await watched.verify();
-  expect(summary(initial.stdout)).toMatchObject({ ran: 3, recorded: 2, unrecorded: 1 });
+  expect(summary(initial.stdout)).toMatchObject({ ran: 3, recorded: 2, unrecorded: 1, unrecordedChecks: [{ id: "lint", reason: "invalidated", path: "data.txt" }] });
   expect(initial.exitCode).toBe(1);
   expect(watched.calls.filter((call) => call.path === "data.txt").map((call) => call.operation)).toEqual(["version", "state", "modified", "kind"]);
   expect(initial.stderr).not.toContain(project.root);
@@ -173,7 +173,7 @@ test("a check declared after the tests runs once their passes are kept, and is n
   const failed = await verify();
   expect(failed.exitCode).toBe(1);
   expect(failed.stdout).toContain("passed after\n");
-  expect(summary(failed.stdout)).toMatchObject({ ran: 5, failed: 1, recorded: 3, unrecorded: 1 });
+  expect(summary(failed.stdout)).toMatchObject({ ran: 5, failed: 1, recorded: 3, unrecorded: 1, unrecordedChecks: [{ id: "after", reason: "prior-results-not-kept" }] });
   const fresh = await verify("--fresh");
   expect(summary(fresh.stdout)).toMatchObject({ reused: 0, ran: 5, failed: 1, recorded: 0, unrecorded: 0 });
   expect(rejections(fresh.stderr)).toEqual([]);
