@@ -99,7 +99,8 @@ so a later gate runs only what an edit can have changed.
   `--fresh` reuses and keeps nothing persistently, but supplies its own passing test evidence to checks run
   after tests. Their command may use `{evidence}` for this invocation's evidence file; `kit check --evidence`
   validates its format, governed root, runtime, expected test commands and held states before granting credit.
-  A changed input invalidates evidence and is counted separately from intentionally unpersisted evidence.
+  A changed input invalidates evidence and is counted separately from intentionally unpersisted evidence; the
+  summary names each check run and not kept with why, and for an invalidated one the changed path.
   `--plan` says what would run, and it exits 1 when a check fails. A pass holds a tree, not a folder: the same
   tree verified in another folder that shares the store, such as another worktree of the repository, reuses
   every pass and keeps no new one. · {#verdicts-hold-while-their-reads-hold}

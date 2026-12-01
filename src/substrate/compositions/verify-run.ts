@@ -256,6 +256,8 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   let recorded = 0;
   let unrecorded = 0;
   let invalidated = 0;
+  // Each check run and not kept, and why: a path it read changed while it ran, or the passes it needs weren't kept.
+  const unrecordedChecks: ({ id: string; reason: "invalidated"; path: string } | { id: string; reason: "prior-results-not-kept" })[] = [];
   let alone = 0;
   // The checks that passed, or were reused, and those that failed, which a check that needs them waits for.
   const passed = new Set<string>();
@@ -359,7 +361,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
       const start = filesystem.modified(`${scratch}/started`) ?? 0;
       held.since(filesystem.version(`${scratch}/started`)?.changed ?? -Infinity);
       // An installed package is held by its lockfile entry, so it changed when the lockfile did.
-      const changedSince = (key: string, check: string): boolean => {
+      const changedSince = (key: string, check: string): string | undefined => {
         const { path: named, kind, package: installed } = heldPath(key);
         const path = installed === undefined ? named : "package-lock.json";
         const at = appPath(root, path);
@@ -368,7 +370,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
         if (changed) recordings.push(`Recording not kept: ${JSON.stringify({
           check, reason: "modified-after-start", key, ...(installed === undefined ? {} : { guardPath: path }), startedMs: start, modifiedMs: modified,
         })}\n`);
-        return changed;
+        return changed ? path : undefined;
       };
       // A passing check is kept with the state of every path it used, and a test with what it ran. A file
       // another process than the test's loaded or ran, such as a child the test starts, ran code the test's
@@ -390,20 +392,27 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
         // A path that changed while the check ran was read in one state and is kept in another, so the pass
         // describes neither: it is reported and not kept. That is a state other than the one a pass known before
         // the run kept, or, whether or not one was, a change since the command started.
-        if ([...after].some(([path, state]) => {
-          if (states.has(path)) {
-            const planned = states.get(path);
-            if (planned !== state) {
-              recordings.push(`Recording not kept: ${JSON.stringify({
-                check: check.id, reason: "state-mismatch", key: path, plannedStateDigest: digest(planned ?? ""), currentStateDigest: digest(state),
-              })}\n`);
-              return true;
+        // The first such path is the one named.
+        const changed = ((): string | undefined => {
+          for (const [path, state] of after) {
+            if (states.has(path)) {
+              const planned = states.get(path);
+              if (planned !== state) {
+                recordings.push(`Recording not kept: ${JSON.stringify({
+                  check: check.id, reason: "state-mismatch", key: path, plannedStateDigest: digest(planned ?? ""), currentStateDigest: digest(state),
+                })}\n`);
+                return heldPath(path).path;
+              }
             }
+            const since = changedSince(path, check.id);
+            if (since !== undefined) return since;
           }
-          return changedSince(path, check.id);
-        })) {
+          return undefined;
+        })();
+        if (changed !== undefined) {
           invalidated++;
           unrecorded++;
+          unrecordedChecks.push({ id: check.id, reason: "invalidated", path: changed });
           return;
         }
         const verdict: Verdict = { check: check.id, seconds, states: Object.fromEntries(after) };
@@ -416,6 +425,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
         if (!keep) {
           if (!fresh) {
             unrecorded++;
+            unrecordedChecks.push({ id: check.id, reason: "prior-results-not-kept" });
             recordings.push(`Recording not kept: ${JSON.stringify({ check: check.id, reason: "prior-results-not-kept" })}\n`);
           }
           return;
@@ -620,6 +630,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
     recorded,
     unrecorded,
     invalidated,
+    unrecordedChecks,
     alone,
     unassigned: unassigned.length,
     shared: { read: sharedRead, published },
