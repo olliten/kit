@@ -1,6 +1,12 @@
 import { createHash } from "node:crypto";
 
-export const digest = (value: string | Uint8Array): string => createHash("sha256").update(value).digest("hex");
+// Text chunks must keep each UTF-16 surrogate pair together so their UTF-8 bytes match the complete text.
+export const digest = (value: string | Uint8Array | Iterable<string>): string => {
+  const hash = createHash("sha256");
+  if (typeof value === "string" || value instanceof Uint8Array) hash.update(value);
+  else for (const chunk of value) hash.update(chunk);
+  return hash.digest("hex");
+};
 
 // What every fact of one compiler project depends on besides the files a fact's own file imports: the Kit that
 // reads it, the compiler, the config, the project's options, every declaration file the program loads, every

@@ -1,6 +1,7 @@
+import { createHash, Hash } from "node:crypto";
 import { expect, test } from "vitest";
 import type { InvocationEvidence } from "../../src/core/primitives/invocation-evidence.js";
-import { invocationPasses, invocationText } from "../../src/core/readings/invocation-passes.js";
+import { invocationChunks, invocationIdentity, invocationPasses, invocationText } from "../../src/core/readings/invocation-passes.js";
 import { keptRuns, runtimeOf, verdictOf } from "../../src/core/readings/verdict-reuse.js";
 
 const root = "/app";
@@ -16,6 +17,12 @@ const pass = {
 };
 const publicPass = { check: pass.check, states: pass.states, ran: pass.ran, execution: pass.execution };
 const evidence: InvocationEvidence = { version: 1, root, runtime, scripts, tests: { [proof]: { command, verdict: publicPass } } };
+
+function* fragments(text: string, width: number): Iterable<string> {
+  yield "";
+  for (let start = 0; start < text.length; start += width) yield text.slice(start, start + width);
+  yield "";
+}
 
 test("invocation evidence preserves attributable passing tests without requiring persistent storage", () => {
   expect(invocationPasses(JSON.stringify(evidence), root, runtime, scripts, commands)).toEqual(new Map([[proof, { ...pass, seconds: 0 }]]));
@@ -79,4 +86,127 @@ test("unsupported public fields cannot become hidden inputs of a post-test check
     { ...evidence, tests: { [proof]: { command, verdict: { ...publicPass, seconds: 1 } } } },
     { ...evidence, tests: { [proof]: { command, verdict: { ...publicPass, execution: { ...publicPass.execution, seconds: 1 } } } } },
   ]) expect(() => invocationPasses(JSON.stringify(changed), root, runtime, scripts, commands)).toThrow();
+});
+
+test("invocation chunks preserve the canonical version 1 bytes and normalized root identity", () => {
+  const first = "oracle/\"a🐈.test.ts";
+  const last = "oracle/z.test.ts";
+  const line = "node test\\script.mjs";
+  const offered: InvocationEvidence = { ...evidence, tests: {
+    [last]: { command, verdict: { check: `test:${last}`, states: {} } },
+    [first]: { command: line, verdict: {
+      check: `test:${first}`,
+      states: { z: "a\n\t\u0001\\\"}🐈", ["__proto__"]: "file:prototype", "10": "file:ten", "2": "file:two", a: "file:a" },
+      ran: { z: [], "10": ["two", "one", "one"], "2": ["one"], a: ["["] },
+      execution: { complete: true, runtime, loaded: [last, first, last] },
+    } },
+  } };
+  const legacy = [
+    String.raw`{"version":1,"root":"/app","runtime":"runtime","scripts":"scripts","tests":{`,
+    String.raw`"oracle/\"a🐈.test.ts":{"command":"node test\\script.mjs","verdict":{"check":"test:oracle/\"a🐈.test.ts",`,
+    String.raw`"states":{"2":"file:two","10":"file:ten","__proto__":"file:prototype","a":"file:a","z":"a\n\t\u0001\\\"}🐈"},`,
+    String.raw`"ran":{"2":["one"],"10":["one","two"],"a":["["],"z":[]},`,
+    String.raw`"execution":{"complete":true,"runtime":"runtime","loaded":["oracle/\"a🐈.test.ts","oracle/z.test.ts"]}}},`,
+    String.raw`"oracle/z.test.ts":{"command":"node test.mjs","verdict":{"check":"test:oracle/z.test.ts","states":{}}}}}`,
+  ].join("");
+  const normalized = legacy.replace('"root":"/app"', '"root":"."');
+  const identity = createHash("sha256").update(normalized).digest("hex");
+  expect(invocationText(offered)).toBe(legacy);
+  expect([...invocationChunks(offered)].join("")).toBe(legacy);
+  expect(invocationIdentity(offered)).toBe(identity);
+  expect(invocationIdentity({ ...offered, root: "/elsewhere/🐈" })).toBe(identity);
+  expect(invocationIdentity({ ...offered, scripts: "changed" })).not.toBe(identity);
+
+  const decoded = invocationPasses(fragments(legacy, 1), root, runtime, scripts, new Map([[first, line], [last, command]]));
+  expect([...decoded.keys()]).toEqual([first, last]);
+  expect(decoded.get(first)).toEqual({
+    check: `test:${first}`, seconds: 0, states: offered.tests[first]?.verdict.states,
+    ran: { "2": ["one"], "10": ["one", "two"], a: ["["], z: [] },
+    execution: { complete: true, runtime, loaded: [first, last] },
+  });
+  expect(decoded.get(last)).toEqual({ check: `test:${last}`, seconds: 0, states: {} });
+});
+
+test("fragmented invocation evidence accepts JSON escape spellings, whitespace and envelope field order", () => {
+  const wire = `\r\n{\t"tests": {${String.raw`"oracle\/sums/sums.test.ts"`}: ${JSON.stringify(evidence.tests[proof])}},
+    "scripts": "scripts", "runtime": "runtime", "root": ${String.raw`"\u002fapp"`}, "version": 1e0\r\n}\t `;
+  expect(invocationPasses(fragments(wire, 1), root, runtime, scripts, commands)).toEqual(new Map([[proof, { ...pass, seconds: 0 }]]));
+});
+
+test("a fragmented invocation rejects malformed, truncated and foreign input even after a valid record", () => {
+  const wire = JSON.stringify(evidence);
+  const { tests, ...fields } = evidence;
+  const foreignAfterTests = JSON.stringify({ tests, ...fields, root: "/other" });
+  for (const invalid of [
+    "", wire.slice(0, -1), wire.slice(0, -4), `${wire} {}`, `${wire}\u00a0`, `${wire.slice(0, -1)},}`,
+    wire.replace('"scripts":"scripts"', '"scripts" "scripts"'),
+    wire.replace('"scripts":"scripts"', String.raw`"scripts":"\u12xz"`),
+    foreignAfterTests,
+    wire.replace('"runtime":"runtime"', '"runtime":"other"'),
+    wire.replace(JSON.stringify(proof), '"oracle/unassigned.test.ts"'),
+  ]) expect(() => invocationPasses(fragments(invalid, 1), root, runtime, scripts, commands)).toThrow();
+});
+
+test("duplicate invocation envelope fields and test identities grant no credit", () => {
+  const wire = JSON.stringify(evidence);
+  for (const [field, value] of Object.entries(evidence)) {
+    const duplicate = `${wire.slice(0, -1)},${JSON.stringify(field)}:${JSON.stringify(value)}}`;
+    expect(() => invocationPasses(duplicate, root, runtime, scripts, commands)).toThrow();
+  }
+  const entry = JSON.stringify(evidence.tests[proof]);
+  const repeated = `${wire.slice(0, -2)},${JSON.stringify(proof)}:${entry}}}`;
+  const escaped = `${wire.slice(0, -2)},${String.raw`"oracle\/sums/sums.test.ts"`}:${entry}}}`;
+  const escapedField = `${wire.slice(0, -1)},${String.raw`"te\u0073ts"`}:${JSON.stringify(evidence.tests)}}`;
+  for (const invalid of [repeated, escaped, escapedField]) {
+    expect(() => invocationPasses(fragments(invalid, 1), root, runtime, scripts, commands)).toThrow();
+  }
+});
+
+test("chunked invocation I/O fits a per-operation limit smaller than the aggregate evidence", () => {
+  const limit = 16_384;
+  const text = "file:" + "x".repeat(1_024);
+  const entries = Array.from({ length: 64 }, (_, index) => {
+    const test = `oracle/large/${index.toString().padStart(2, "0")}.test.ts`;
+    return [test, { command, verdict: { check: `test:${test}`, states: { input: text } } }] as const;
+  });
+  const offered: InvocationEvidence = { ...evidence, tests: Object.fromEntries(entries) };
+  const assigned = new Map(entries.map(([test]) => [test, command]));
+  const wire = JSON.stringify(offered);
+  const identity = createHash("sha256").update(JSON.stringify({ ...offered, root: "." })).digest("hex");
+  expect(wire.length).toBeGreaterThan(limit);
+  const checkSize = (input: string | NodeJS.ArrayBufferView) => {
+    const length = typeof input === "string" ? input.length : input.byteLength;
+    if (length > limit) throw new RangeError(`A ${length}-byte invocation operation exceeds ${limit} bytes.`);
+  };
+  const { parse, stringify } = JSON;
+  const update = Hash.prototype.update;
+  let chunks: string[];
+  let actualIdentity: string;
+  let decoded: ReturnType<typeof invocationPasses>;
+  try {
+    JSON.stringify = (...args) => {
+      const encoded: string = Reflect.apply(stringify, JSON, args);
+      if (encoded !== undefined) checkSize(encoded);
+      return encoded;
+    };
+    JSON.parse = (encoded, reviver) => {
+      checkSize(encoded);
+      return parse(encoded, reviver);
+    };
+    Hash.prototype.update = function (this: Hash, input: string | NodeJS.ArrayBufferView, encoding?: BufferEncoding) {
+      checkSize(input);
+      return Reflect.apply(update, this, encoding === undefined ? [input] : [input, encoding]);
+    };
+    chunks = [...invocationChunks(offered)];
+    chunks.forEach(checkSize);
+    actualIdentity = invocationIdentity(offered);
+    decoded = invocationPasses(fragments(wire, 97), root, runtime, scripts, assigned);
+  } finally {
+    Hash.prototype.update = update;
+    JSON.parse = parse;
+    JSON.stringify = stringify;
+  }
+  expect(chunks.join("")).toBe(wire);
+  expect(actualIdentity).toBe(identity);
+  expect(decoded).toEqual(new Map(entries.map(([test, { verdict }]) => [test, { ...verdict, seconds: 0 }])));
 });

@@ -1,10 +1,12 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, readSync, rmSync, writeFileSync } from "node:fs";
 
 // Plain text files a launcher reads and writes outside a snapshot: configs, baselines, spec listings and the
 // directories a command fills for itself.
 export interface TextFiles {
   read(path: string): string;
+  readChunks(path: string): Iterable<string>;
   write(path: string, text: string): void;
+  writeChunks(path: string, chunks: Iterable<string>): void;
   exists(path: string): boolean;
   entries(path: string): readonly { readonly name: string; readonly directory: boolean; readonly file: boolean }[];
   directory(path: string): void;
@@ -13,8 +15,31 @@ export interface TextFiles {
 
 export const textFiles: TextFiles = {
   read: (path) => readFileSync(path, "utf8"),
+  *readChunks(path) {
+    const file = openSync(path, "r");
+    try {
+      const buffer = new Uint8Array(64 * 1024);
+      const decoder = new TextDecoder("utf-8", { ignoreBOM: true });
+      for (let size = readSync(file, buffer); size > 0; size = readSync(file, buffer)) {
+        const chunk = decoder.decode(buffer.subarray(0, size), { stream: true });
+        if (chunk.length > 0) yield chunk;
+      }
+      const tail = decoder.decode();
+      if (tail.length > 0) yield tail;
+    } finally {
+      closeSync(file);
+    }
+  },
   write(path, text) {
     writeFileSync(path, text);
+  },
+  writeChunks(path, chunks) {
+    const file = openSync(path, "w");
+    try {
+      for (const chunk of chunks) writeFileSync(file, chunk);
+    } finally {
+      closeSync(file);
+    }
   },
   exists: (path) => existsSync(path),
   entries: (path) =>
