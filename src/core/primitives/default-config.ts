@@ -31,6 +31,9 @@ export interface KitConfig {
   readonly bootstraps?: readonly string[];
   // The size limits an app opts into; a limit it doesn't declare is not checked.
   readonly limits?: { readonly functionLines: number };
+  // The ceilings an app declares for named measures: a measured finding the baseline records nothing for is
+  // admitted while each of its measures is within its ceiling.
+  readonly measures?: MeasureCeilings;
   // The rules an app switches off, each with the reason it declares; only the rules that read what tests ran may be.
   // The authority rules a test may need, to drive a browser or the runtime, may instead be scoped to production
   // code, with the reason they are off on tests.
@@ -132,3 +135,6 @@ export type ScopedRule = "native-authority" | "ambient-global";
 // A claim awaiting its proof, named by its topic file and anchor as `<file>:<anchor>`, or a test awaiting its
 // claim's new anchor, named by its path; either with the reason it is pending.
 export type Pending = { readonly claim: string; readonly reason: string } | { readonly test: string; readonly reason: string };
+
+// Each named measure's ceiling, a whole number from zero, keyed by the measure's name.
+export type MeasureCeilings = Readonly<Record<string, { readonly ceiling: number }>>;
