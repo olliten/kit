@@ -85,7 +85,7 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
   }));
   let invocation: ReadonlyMap<string, Verdict> | undefined;
   try {
-    invocation = evidencePath === undefined ? undefined : invocationPasses(textFiles.read(evidencePath), root, runtime, scripts, commands);
+    invocation = evidencePath === undefined ? undefined : invocationPasses(textFiles.readChunks(evidencePath), root, runtime, scripts, commands);
   } catch (error) {
     return { stdout, stderr: `Kit evidence: ${error instanceof Error ? error.message : String(error)}\n`, exitCode: 2 };
   }
