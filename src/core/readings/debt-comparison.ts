@@ -1,5 +1,7 @@
 import type { DebtPolicy } from "../primitives/debt-policy.js";
+import type { MeasureCeilings } from "../primitives/default-config.js";
 import { type Finding, byDebtKey, finding } from "./finding.js";
+import { admitted } from "./measure-ceilings.js";
 import { measuresOf, reduces, widens } from "./measures.js";
 import type { GateFinding } from "./ratchet.js";
 
@@ -44,17 +46,24 @@ function reductions(
   });
 }
 
-// The candidate cannot authorize its own new debt. Paydown is judged against actual findings on the
-// supplied footprint, never the candidate's smaller-looking JSON or an unobserved execution obligation.
+// The candidate cannot authorize its own new debt. A new entry is not debt only when the app's ceilings admit
+// what it records and what its finding measures now, so the ceilings, never the candidate, allow it. Paydown is
+// judged against actual findings on the supplied footprint, never the candidate's smaller-looking JSON or an
+// unobserved execution obligation.
 export function debtPolicyFindings(
   findings: readonly GateFinding[],
   candidate: Entries,
   reference: Entries,
   policy: DebtPolicy,
   waiting: readonly string[] = [],
+  ceilings: MeasureCeilings = {},
 ): GateFinding[] {
+  const current = new Map(findings.map((item) => [item.debtKey, item]));
   const failures = Object.entries(candidate).flatMap(([key, entry]) => {
     if (Object.hasOwn(reference, key) && !widens(entry, reference[key])) return [];
+    const now = current.get(key);
+    if (!Object.hasOwn(reference, key) && admitted(measuresOf(entry), ceilings) &&
+      (now === undefined || admitted(measuresOf(now), ceilings))) return [];
     return [violation(finding(
       "R4", "baseline-reference", key.split(":")[2] ?? "kit/debt",
       Object.hasOwn(reference, key)

@@ -52,15 +52,25 @@ export function widens(candidate: unknown, reference: unknown): boolean {
     paired(asked, approved).some(([, value, recorded]) => value > recorded);
 }
 
+// An entry recording `now` in the fields baselines hold, beside what else `entry` carries, such as its reason: a
+// module's own statements are held as the calls its statements make into placed code.
+export function recordedEntry(entry: unknown, now: Measures): Record<string, unknown> {
+  const { own, ...fields } = now;
+  const statements = fields["statements"];
+  return {
+    ...(typeof entry === "object" && entry !== null ? entry : {}),
+    ...fields,
+    ...(own === undefined || statements === undefined ? {} : { calls: statements - own }),
+  };
+}
+
 // What the baseline keeps for an entry: the smaller of each measure it records and the finding measures now,
 // in the fields it already holds, so a size that shrank can't grow back. An entry recording none of them is
 // kept as it is, since adding them would record what never passed.
 export function tightenedEntry(entry: unknown, now: Measures): unknown {
   const base = measuresOf(entry);
   if (Object.keys(now).length === 0 || unrecorded(now, base) || typeof entry !== "object" || entry === null) return entry;
-  const { own, ...least } = Object.fromEntries(
+  return recordedEntry(entry, Object.fromEntries(
     paired(now, base).map(([name, value, recorded]) => [name, Math.min(value, recorded)]),
-  );
-  const statements = least["statements"];
-  return { ...entry, ...least, ...(own === undefined || statements === undefined ? {} : { calls: statements - own }) };
+  ));
 }
