@@ -91,7 +91,10 @@ so a later gate runs only what an edit can have changed.
   reuse also holds the exact invocation evidence input but the root's location: runtime and scripts, and each test's
   command, held states, named functions and attributable execution context. That input omits elapsed time;
   durations remain diagnostic data in the persistent passes. Serialization orders its identities and offers
-  only those fields. `--plan` can reuse an after-test check only when every selected test already has a valid
+  only those fields. Kit hashes and writes the canonical version 1 JSON in pieces and reads a test record at a
+  time, so the complete artifact does not have to fit in one string. The artifact bytes and root-independent
+  identity stay the same. A malformed or truncated artifact, or a duplicate envelope field or test identity,
+  grants no invocation credit. `--plan` can reuse an after-test check only when every selected test already has a valid
   pass establishing that same input; otherwise it plans to run the check.
   `--fresh` reuses and keeps nothing persistently, but supplies its own passing test evidence to checks run
   after tests. Their command may use `{evidence}` for this invocation's evidence file; `kit check --evidence`
