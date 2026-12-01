@@ -1,7 +1,7 @@
 import type { DebtPolicy } from "../primitives/debt-policy.js";
 import { type Finding, byDebtKey, finding } from "./finding.js";
-import { recordedLines } from "./line-ratchet.js";
-import { type GateFinding, recordedSize } from "./ratchet.js";
+import { measuresOf, reduces, widens } from "./measures.js";
+import type { GateFinding } from "./ratchet.js";
 
 type Entries = Readonly<Record<string, unknown>>;
 
@@ -24,20 +24,6 @@ export function debtPolicyOf(args: readonly string[], footprint: unknown): DebtP
   return { mode, footprint: paths };
 }
 
-// The measured ceilings have rule-specific meaning: lines, or total and own statements. Reasons and
-// other descriptive metadata are not budgets and do not establish architectural progress.
-function weaker(candidate: unknown, reference: unknown): boolean {
-  const lines = recordedLines(candidate);
-  const approvedLines = recordedLines(reference);
-  if (lines !== approvedLines && (lines === undefined || approvedLines === undefined || lines > approvedLines))
-    return true;
-  const size = recordedSize(candidate);
-  const approvedSize = recordedSize(reference);
-  if (size === undefined || approvedSize === undefined) return size !== approvedSize;
-  return size.statements > approvedSize.statements ||
-    size.statements - size.calls > approvedSize.statements - approvedSize.calls;
-}
-
 function violation(item: Finding): GateFinding {
   return { ...item, category: "placed-violation", status: "violation", blocking: true, limit: "" };
 }
@@ -54,11 +40,7 @@ function reductions(
     if (!footprint.has(key.split(":")[2] ?? "") || waiting.some((prefix) => key.startsWith(prefix))) return [];
     const now = current.get(key);
     if (now === undefined) return [key];
-    const lines = recordedLines(entry);
-    if (lines !== undefined && now.lines !== undefined && now.lines < lines) return [key];
-    const size = recordedSize(entry);
-    return size !== undefined && now.statements !== undefined && now.calls !== undefined &&
-      now.statements - now.calls < size.statements - size.calls ? [key] : [];
+    return reduces(measuresOf(now), measuresOf(entry)) ? [key] : [];
   });
 }
 
@@ -72,7 +54,7 @@ export function debtPolicyFindings(
   waiting: readonly string[] = [],
 ): GateFinding[] {
   const failures = Object.entries(candidate).flatMap(([key, entry]) => {
-    if (Object.hasOwn(reference, key) && !weaker(entry, reference[key])) return [];
+    if (Object.hasOwn(reference, key) && !widens(entry, reference[key])) return [];
     return [violation(finding(
       "R4", "baseline-reference", key.split(":")[2] ?? "kit/debt",
       Object.hasOwn(reference, key)

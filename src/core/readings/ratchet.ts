@@ -1,6 +1,6 @@
 import type { KitConfig } from "../primitives/default-config.js";
 import type { Finding } from "./finding.js";
-import { lineFailure, recordedLines, tightenedLines } from "./line-ratchet.js";
+import { type Measures, exceeds, measuresOf, shrunk, tightenedEntry, unrecorded } from "./measures.js";
 
 export interface GateFinding extends Finding {
   readonly category: "legacy-debt" | "proof-debt" | "checker-limit" | "placed-violation" | "pending";
@@ -19,25 +19,9 @@ export interface GateFinding extends Finding {
 // A baseline names each debt key it holds; it is a record, or a plain list of keys in a test.
 export type Baseline = Readonly<Record<string, unknown>> | readonly string[];
 
-export type Size = { readonly statements: number; readonly calls: number };
-
 const isKeyList = (baseline: Baseline): baseline is readonly string[] => Array.isArray(baseline);
 const recorded = (baseline: Baseline): Readonly<Record<string, unknown>> =>
   isKeyList(baseline) ? Object.fromEntries(baseline.map((key) => [key, null])) : baseline;
-
-export function recordedSize(entry: unknown): Size | undefined {
-  if (typeof entry !== "object" || entry === null) return undefined;
-  const statements: unknown = Reflect.get(entry, "statements");
-  const calls: unknown = Reflect.get(entry, "calls");
-  return Number.isInteger(statements) &&
-    Number.isInteger(calls) &&
-    typeof statements === "number" &&
-    typeof calls === "number" &&
-    calls >= 0 &&
-    calls <= statements
-    ? { statements, calls }
-    : undefined;
-}
 
 // The entrypoints inside a code root or legacy location, whose limits the ratchet holds like placed code's.
 export function startupCheckRoots(config: KitConfig): string[] {
@@ -50,24 +34,29 @@ export function startupCheckRoots(config: KitConfig): string[] {
 }
 
 // A legacy module may gain statements that only call into placed code, which is how new placed code is wired in
-// from where the app starts; its other statements may only shrink. A module the baseline holds no size for is
-// new debt.
-function sizeFailure(
-  item: GateFinding & Size,
+// from where the app starts; its own statements, like a legacy function's lines, may only shrink. A finding whose
+// entry records none of its measures is new debt.
+function measureFailure(
+  item: GateFinding,
+  now: Measures,
   baseline: Readonly<Record<string, unknown>>,
 ): GateFinding | undefined {
-  const base = Object.hasOwn(baseline, item.debtKey) ? recordedSize(baseline[item.debtKey]) : undefined;
-  if (base === undefined)
+  const base = Object.hasOwn(baseline, item.debtKey) ? measuresOf(baseline[item.debtKey]) : {};
+  const spans = now["lines"] !== undefined;
+  if (unrecorded(now, base))
     return {
       ...item,
-      fix: `This legacy module has no recorded size, so its ${item.statements} statements are new debt: place it.`,
+      fix: spans
+        ? `${item.fix} The baseline records no lines for it, so it is new debt.`
+        : `This legacy module has no recorded size, so its ${now["statements"]} statements are new debt: place it.`,
     };
-  if (item.statements - item.calls <= base.statements - base.calls) return undefined;
+  if (!exceeds(now, base)) return undefined;
   return {
     ...item,
-    fix:
-      `This legacy module has ${item.statements - item.calls} statements of its own; its baseline records ` +
-      `${base.statements - base.calls}. Move the new code into a placed module and call it from here.`,
+    fix: spans
+      ? `${item.fix} Its baseline records ${base["lines"]}, and a legacy function may only shrink.`
+      : `This legacy module has ${now["own"]} statements of its own; its baseline records ` +
+        `${base["own"]}. Move the new code into a placed module and call it from here.`,
   };
 }
 
@@ -122,17 +111,14 @@ export function ratchetFindings(
     if (item.category === "checker-limit") return reachable.has(item.path) ? [item] : [];
     if (item.category === "pending") return [];
     if (item.category === "placed-violation") return [item];
-    const { statements, calls, lines } = item;
-    if (statements !== undefined && calls !== undefined)
-      return sizeFailure({ ...item, statements, calls }, entries) ?? [];
-    if (lines !== undefined) return lineFailure({ ...item, lines }, entries) ?? [];
+    const now = measuresOf(item);
+    if (Object.keys(now).length > 0) return measureFailure(item, now, entries) ?? [];
     return keys.has(item.debtKey) ? [] : [item];
   });
 }
 
-// The baseline only shrinks: a key whose legacy or proof debt is paid leaves it, and a legacy module's size entry takes the
-// smaller of what it records and what the module holds now, for its statements and for those that are not
-// calls into placed code, as a legacy function's entry does for its lines. Nothing is added, so growth is never
+// The baseline only shrinks: a key whose legacy or proof debt is paid leaves it, and an entry's measures take the
+// smaller of what it records and what its finding measures now. Nothing is added, so growth is never
 // recorded. A key starting with a waiting prefix stays as it is: its rule did not read the tree, so it found
 // nothing paid.
 export function tightenedBaseline(
@@ -149,13 +135,7 @@ export function tightenedBaseline(
     Object.entries(recorded(baseline)).flatMap(([key, entry]) => {
       const now = current.get(key);
       if (now === undefined) return waiting.some((prefix) => key.startsWith(prefix)) ? [[key, entry]] : [];
-      if (now.lines !== undefined) return [[key, tightenedLines(entry, now.lines)]];
-      const base = now.statements === undefined ? undefined : recordedSize(entry);
-      if (base === undefined || now.statements === undefined || now.calls === undefined) return [[key, entry]];
-      const statements = Math.min(base.statements, now.statements);
-      const unplaced = Math.min(base.statements - base.calls, now.statements - now.calls);
-      const kept = typeof entry === "object" && entry !== null ? entry : {};
-      return [[key, { ...kept, statements, calls: statements - unplaced }]];
+      return [[key, tightenedEntry(entry, measuresOf(now))]];
     }),
   );
 }
@@ -179,7 +159,7 @@ export function reasonOf(baseline: Readonly<Record<string, unknown>>, key: strin
 }
 
 // An entry is paid exactly when tightening would change it: its key left with no legacy or proof debt finding,
-// a legacy size larger than the module now is, or a legacy function's lines more than it now spans. A paid entry left in place would let that debt come back
+// or a measure larger than its finding now holds. A paid entry left in place would let that debt come back
 // unnoticed, so it fails until the baseline records what is owed now. The keys of a rule that waits, starting with
 // a waiting prefix, are not judged.
 export function paidDebt(
@@ -195,26 +175,18 @@ export function paidDebt(
       const owed = reason === undefined ? {} : { reason };
       if (!Object.hasOwn(tightened, key))
         return [{ debtKey: key, fix: `No finding has this debt key any more. ${tighten}`, ...owed }];
-      const lines = recordedLines(baseline[key]);
-      const linesNow = recordedLines(tightened[key]);
-      if (lines !== undefined && linesNow !== undefined && linesNow < lines)
-        return [
-          {
-            debtKey: key,
-            fix: `This legacy function has shrunk: its baseline records ${lines} lines, and it now spans ${linesNow}. ${tighten}`,
-            ...owed,
-          },
-        ];
-      const before = recordedSize(baseline[key]);
-      const after = recordedSize(tightened[key]);
-      if (before === undefined || after === undefined) return [];
-      if (before.statements === after.statements && before.calls === after.calls) return [];
+      const before = measuresOf(baseline[key]);
+      const after = measuresOf(tightened[key]);
+      const less = shrunk(after, before);
+      if (less === undefined) return [];
       return [
         {
           debtKey: key,
           fix:
-            `This legacy module has shrunk: its baseline records ${before.statements - before.calls} statements of ` +
-            `its own in ${before.statements}, and it now owes ${after.statements - after.calls} in ${after.statements}. ${tighten}`,
+            less === "lines"
+              ? `This legacy function has shrunk: its baseline records ${before["lines"]} lines, and it now spans ${after["lines"]}. ${tighten}`
+              : `This legacy module has shrunk: its baseline records ${before["own"]} statements of ` +
+                `its own in ${before["statements"]}, and it now owes ${after["own"]} in ${after["statements"]}. ${tighten}`,
           ...owed,
         },
       ];

@@ -67,7 +67,7 @@ compositions wire the others into behaviour.
   a violation when placed, and otherwise legacy debt whose recorded lines may shrink but never grow, so a legacy
   function the baseline records no lines for fails. The limit is a whole number above zero; without one no
   function is measured. · {#function-bodies-stay-within-the-limit}
-  - Implementation: {{function-size}}, {{line-ratchet}}, {{limit-configuration}}, {{function-recorder}}, {{kit-configuration}}, {{config-schema}}, {{gate}}, {{ratchet}}
+  - Implementation: {{function-size}}, {{measures}}, {{limit-configuration}}, {{function-recorder}}, {{kit-configuration}}, {{config-schema}}, {{gate}}, {{ratchet}}
   - Proof: {{source-fixture}}
 
 ## Authority
