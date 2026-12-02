@@ -106,8 +106,8 @@ so a later gate runs only what an edit can have changed.
   every pass and keeps no new one. · {#verdicts-hold-while-their-reads-hold}
   - Implementation: {{verify-run}}, {{check-run}}, {{invocation-evidence}}, {{invocation-passes}}, {{verdict-reuse}}, {{verdict}}, {{evidence-store}}, {{filesystem}}, {{toolchain}}, {{processes}}, {{read-recorder}}, {{stopwatch}}, {{text-files}}
   - Proof: {{temporary-project}}
-- A pass is kept under the recording format, a version Kit declares and changes only when how a pass's states,
-  a script's ran code or their digests are recorded changes, never under Kit's source as a whole: a release of a
+- A pass is kept under the recording format, a version Kit declares and changes only when what a pass keeps, or how its states,
+  a script's ran code or their digests are recorded, changes, never under Kit's source as a whole: a release of a
   Kit, under the same format, reuses every pass that used none of its files. A Kit installed among the app's
   packages is recorded as the app's own files are, so a check whose processes read or loaded one of its files,
   other than the recorder and coverage provider it runs under, such as a check that runs `kit check` or a test
@@ -190,6 +190,17 @@ so a later gate runs only what an edit can have changed.
   provider depends on vitest 1.x's coverage provider interface and worker message; `{test}` serves any
   runner. · {#a-group-runs-its-tests-in-one-runner}
   - Implementation: {{verify-run}}, {{batch-attribution}}, {{coverage-provider}}, {{read-recorder}}
+  - Proof: {{temporary-project}}
+- A test a `{tests}` group runs may record measures, whole numbers from zero by subject,
+  `{<subject>: {<measure>: <number>}}`, as `kitMeasures` on the meta of its vitest file, suite or test task, and
+  Kit's coverage provider writes them into the test's own directory under `{dir}`. A test's records are merged,
+  and one that is no such mapping, or gives one subject's measure two values, fails the test. Its pass keeps them
+  as an output, as it keeps its duration, never as an input its reuse holds, so a reused pass replays them
+  exactly. `kit check` turns each subject into proof debt keyed `M:measure:<proof path>:<subject>`, held by the
+  baseline and the ceilings as any measured finding, whose entry records them under `measures` in the baseline
+  file of the proof's path; a test with no pass leaves its entries as they are. The evidence a check after the
+  tests is kept under holds every test's measures, so it runs again when one changes. · {#tests-record-measures}
+  - Implementation: {{test-measures}}, {{coverage-provider}}, {{verify-run}}, {{check-run}}, {{verdict-reuse}}, {{invocation-passes}}, {{measures}}, {{ratchet}}, {{finding}}
   - Proof: {{temporary-project}}
 - `kit verify` runs its commands within a capacity, the machine's parallelism unless `verify` declares one: a
   whole-tree check or a test its group runs alone takes one of it, and a chunk, up to 64 of a group's due tests
