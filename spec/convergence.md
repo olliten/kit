@@ -9,7 +9,7 @@ and its size are debt that may only shrink, and placed code is held to every rul
   module roots or acquiring layers. Existing unplaced code inside a target root remains ordinary debt;
   location debt and architectural debt drain independently. Neither a legacy location nor its baseline
   can waive a placed violation or reachable checker limit. · {#legacy-locations-stay-under-the-ratchet}
-  - Implementation: {{layout-check}}, {{legacy-size}}, {{capability-context}}, {{placement-of}}, {{read-snapshot}}, {{source-size}}, {{access-authority}}, {{authority-graph}}, {{zone-authority-check}}, {{zone-permission}}, {{ratchet}}, {{measures}}
+  - Implementation: {{layout-check}}, {{legacy-size}}, {{capability-context}}, {{placement-of}}, {{read-snapshot}}, {{source-size}}, {{access-authority}}, {{authority-graph}}, {{zone-authority-check}}, {{zone-permission}}, {{ratchet}}, {{measure-ceilings}}, {{measures}}
   - Proof: {{source-fixture}}
 
 - A finding carries its rule, path and fix, and a debt key made of rule, check, path and detail
@@ -22,20 +22,20 @@ and its size are debt that may only shrink, and placed code is held to every rul
 - A legacy zone row may list exact legacy files instead of a prefix: only those files take its zone, a new file
   beside them takes none, and each listed file is debt, so the row may shrink but a file added to it is new debt
   the ratchet rejects; a listed path that is placed or missing is a finding ({{registration-check}}, {{capability-context}}, {{finding}}). · {#legacy-zone-rows-only-shrink}
-  - Implementation: {{edge-check}}, {{dependency-check}}, {{ratchet}}, {{measures}}, {{import-recorder}}, {{fact-walk}}, {{compiler}}, {{legacy-zone-configuration}}, {{config-values}}
+  - Implementation: {{edge-check}}, {{dependency-check}}, {{ratchet}}, {{measure-ceilings}}, {{measures}}, {{import-recorder}}, {{fact-walk}}, {{compiler}}, {{legacy-zone-configuration}}, {{config-values}}
   - Proof: {{recorded-imports}}, {{project-snapshot}}
 - Code outside the zones, legacy or a declared entrypoint, hands placed code data or a registered adapter's
   contract, never other behaviour. Its runtime import of a placed export that takes a callable, an accessor or
   an object with operations, through a parameter, a writable property or a mutable collection, is a finding
   keyed by the importer and the export: debt in legacy code, a violation in an entrypoint. A type-only import
   is none. · {#outside-code-hands-placed-code-data}
-  - Implementation: {{handover-check}}, {{import-recorder}}, {{fact-walk}}, {{compiler}}, {{finding}}, {{ratchet}}, {{measures}}
+  - Implementation: {{handover-check}}, {{import-recorder}}, {{fact-walk}}, {{compiler}}, {{finding}}, {{ratchet}}, {{measure-ceilings}}, {{measures}}
   - Proof: {{recorded-imports}}, {{project-snapshot}}
 - A claim proof's own violations, and the checker limits reachable only through proofs, are debt keyed by the
   proof: the baseline holds them, they may only shrink, and a new proof starts exact. A limit also reachable
   from placed code or a declared entrypoint stays an obligation no baseline waives, so a proof's debt never
   covers the code it proves. · {#proofs-converge-under-the-ratchet}
-  - Implementation: {{ratchet}}, {{measures}}, {{capability-context}}, {{placement-of}}, {{finding}}
+  - Implementation: {{ratchet}}, {{measure-ceilings}}, {{measures}}, {{capability-context}}, {{placement-of}}, {{finding}}
   - Proof: {{source-fixture}}
 - A legacy module's size is debt that may only shrink. A change may add to a legacy module only statements
   that call into placed modules; new code is placed first ({{legacy-size}}, {{source-size}},
@@ -47,7 +47,15 @@ and its size are debt that may only shrink, and placed code is held to every rul
   tightening keeps the smaller of each, and a reference counts any larger measure as growth. Entries keep the
   fields baselines have always held, `lines`, or `statements` and `calls`, so a baseline written before reads,
   fails and tightens as it did. · {#sizes-are-named-measures}
-  - Implementation: {{measures}}, {{ratchet}}, {{debt-comparison}}, {{baseline-files}}, {{finding}}
+  - Implementation: {{measure-ceilings}}, {{measures}}, {{ratchet}}, {{debt-comparison}}, {{baseline-files}}, {{finding}}
+- An app may declare a ceiling for a named measure, `measures: {<name>: {ceiling: <whole number>}}`, from zero.
+  A measured finding whose baseline entry records none of its measures, each of which has a ceiling and is
+  within it, is admitted: it does not fail, `--tighten` records it, and `--baseline-reference` accepts its new
+  entry as not debt, judged by the ceilings and the finding, never by the baseline. A measure above its ceiling
+  or with none is new debt that tightening never records; a recorded measure still fails when it grows, within
+  its ceiling or not, and paydown counts one lowered as a real reduction. · {#ceilings-admit-measures}
+  - Implementation: {{measure-ceilings}}, {{measures}}, {{ratchet}}, {{debt-comparison}}, {{kit-configuration}}, {{config-schema}}, {{check-run}}
+  - Proof: {{temporary-project}}
 - A baseline may be a directory holding one file per finding path, each with the debt keys and sizes of the
   findings on that path, read together as one record; a baseline file ending `.json` is read whole as before.
   Tightening rewrites only the files whose keys changed and removes a file left with none, so agents paying down

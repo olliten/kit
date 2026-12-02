@@ -17,6 +17,7 @@ A config's YAML fence declares only these keys. Any other key, at any level, is 
 | `ignore` | Relative paths the walk never lists or reads; an import into one is an error. |
 | `exceptions` | Exact executable entrypoints outside every zone. |
 | `limits.functionLines` | The most lines a named function's body may span; without it no function is measured. |
+| `measures` | A ceiling for each named measure, as `<name>: {ceiling: <whole number from zero>}`; a measured finding the baseline records nothing for is admitted while each of its measures is within its ceiling. |
 | `rules` | Rules switched off, each the rule's name mapped to `off` and the reason, such as `excerpt-cohesion: {off: <reason>}`; only `ungoverned-function` and `excerpt-cohesion` may be, and a switched-off rule reports no finding. The authority rules `native-authority` and `ambient-global` may instead be scoped to production code, as `native-authority: {tests: off, reason: <reason>}`: the rule then reports nothing on a test file (`<name>.test.<extension>`) and everything else as before. |
 | `pending` | Rows each naming a `claim` awaiting its proof, as `<topic file>:<anchor>`, or a `test` awaiting its claim's new anchor, as its path, and a nonempty `reason`, such as `- {claim: spec/proof.md:claims-have-one-home, reason: <reason>}`; its missing proof or unknown claim is reported as `Kit pending <key>: <reason>` and never fails, and a row whose finding is gone fails as `R3:paid-pending` until removed. |
 | `packages` | Package contracts: `name`, `capabilities`, and optionally `entrypointExports`. |
@@ -152,6 +153,28 @@ fits depends on the app.
 A placed function over the limit is a violation. A legacy one is debt whose baseline entry records its lines,
 such as `"R3:function-size:src/old/plan.ts:plan": { "lines": 140 }`: it fails when it grows past them or when
 the baseline records none, and `--tighten` lowers the record when it shrinks.
+
+## Measure ceilings
+
+```yaml
+measures:
+  lines: {ceiling: 60}
+  statements: {ceiling: 40}
+  own: {ceiling: 20}
+```
+
+A baseline records each size of a finding as a named measure: a legacy function's `lines`, and a legacy module's
+`statements` and `own`, its statements that are not calls into placed modules. Without a ceiling, a measured
+finding the baseline records nothing for is new debt. With one, a finding whose entry records none of its
+measures, each of which has a ceiling and is within it, is admitted: it does not fail, `kit check --tighten`
+records it, and `--baseline-reference` accepts the new entry as not debt. The ceilings decide that, never the
+baseline: an entry recording more than a ceiling, or a measure with none, is still a new obligation, and so is an
+entry whose finding is above a ceiling.
+
+A measure above its ceiling is new debt whose fix names the ceiling, and tightening never records it. Once
+recorded, a measure is held to its entry like any other: raising it fails even within its ceiling, a smaller one
+is paid until tightened, and `--debt-mode paydown` counts it as a reduction. A ceiling of zero admits only a
+measure of zero.
 
 ## Dependency exclusions
 
