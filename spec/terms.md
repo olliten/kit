@@ -436,7 +436,7 @@
 - **verdict-reuse** — how a check's processes used each path, the paths a process other than the test's loaded, the key each path is kept under and what it holds, the key an installed package is held under, the mark a path holds where it spells the root's own location and where such a path is, a stored verdict read back, the recording format a pass is kept under, whether a check's command runs package scripts and the runtime it is kept under, where a check's passes are kept, the key a Kit's own source is held under, the kept entry whose paths all still hold, where an entry is kept among its subject's, and what each test ran from its pass that still holds.
   - Role: derived
   - Zone: core
-  - From: {{execution-context}}, {{fact-keys}}, {{runs}}, {{verdict}}
+  - From: {{execution-context}}, {{fact-keys}}, {{runs}}, {{test-measures}}, {{verdict}}
 - **verification-configuration** — the gate an app declares under `verify`, checked as it is read.
   - Role: derived
   - Zone: core

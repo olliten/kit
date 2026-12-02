@@ -2,6 +2,7 @@ import type { Runs } from "../primitives/runs.js";
 import type { Verdict } from "../primitives/verdict.js";
 import { digest } from "./fact-keys.js";
 import { executionContextOf } from "./execution-context.js";
+import { isTestMeasures } from "./test-measures.js";
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -126,19 +127,23 @@ export function verdictOf(text: string): Verdict | null {
   if (ran !== undefined && !(isRecord(ran) && Object.values(ran).every(listed))) return null;
   const execution = parsed["execution"] === undefined ? undefined : executionContextOf(parsed["execution"]);
   if (parsed["execution"] !== undefined && execution === undefined) return null;
+  const measures = parsed["measures"];
+  if (measures !== undefined && !isTestMeasures(measures)) return null;
   return {
     check: parsed["check"],
     seconds: parsed["seconds"],
     states: Object.fromEntries(Object.entries(states).map(([path, state]) => [path, String(state)])),
     ...(isRecord(ran) ? { ran: Object.fromEntries(Object.entries(ran).flatMap(([module, keys]) => (listed(keys) ? [[module, keys]] : []))) } : {}),
     ...(execution === undefined ? {} : { execution }),
+    ...(measures === undefined ? {} : { measures }),
   };
 }
 
-// How a pass is recorded: the keys its states are kept under, a state's text, a script's ran code and their
-// digests, here and in what records them. A pass is kept under this version, not under Kit's source, so a Kit
-// release reuses every pass; it changes only when a pass recorded before could be misread after.
-export const RECORDING_FORMAT = 6;
+// How a pass is recorded: what it keeps, such as a test's measures, the keys its states are kept under, a
+// state's text, a script's ran code and their digests, here and in what records them. A pass is kept under this
+// version, not under Kit's source, so a Kit release reuses every pass; it changes only when a pass recorded
+// before could be misread after, as one kept before measures were would replay none.
+export const RECORDING_FORMAT = 7;
 
 // The key a pass holds the source of a Kit outside the app under, when its processes loaded that Kit's code: no
 // path in the app is written so.
