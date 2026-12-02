@@ -1,6 +1,7 @@
-// The finding format: the rule it serves, the module's path, the named fix, and a stable debt key a debt
+// The finding format: the rule it serves, or the measure it holds, the module's path, the named fix, and a stable debt key a debt
 // list can hold.
-export type Rule = "R1" | "R2" | "R3" | "R4";
+// `M` is a measure a test recorded, which no rule demands but the ratchet holds.
+export type Rule = "R1" | "R2" | "R3" | "R4" | "M";
 
 export interface Finding {
   readonly rule: Rule;

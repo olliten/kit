@@ -13,6 +13,8 @@ export interface GateFinding extends Finding {
   readonly calls?: number;
   // A legacy function's size: the lines its body spans.
   readonly lines?: number;
+  // What a test recorded of one subject, each measure by its name.
+  readonly measures?: Readonly<Record<string, number>>;
   // Why a pending finding is pending, as its row declares.
   readonly reason?: string;
 }
@@ -46,6 +48,7 @@ function measureFailure(
 ): GateFinding | undefined {
   const base = Object.hasOwn(baseline, item.debtKey) ? measuresOf(baseline[item.debtKey]) : {};
   const spans = now["lines"] !== undefined;
+  const sized = spans || now["statements"] !== undefined;
   if (Object.keys(base).length === 0 && admitted(now, ceilings)) return undefined;
   if (unrecorded(now, base)) {
     const above = aboveCeilings(now, ceilings)
@@ -55,13 +58,18 @@ function measureFailure(
       ...item,
       fix: (spans
         ? `${item.fix} The baseline records no lines for it, so it is new debt.`
-        : `This legacy module has no recorded size, so its ${now["statements"]} statements are new debt: place it.`) + above,
+        : !sized
+          ? `${item.fix} The baseline records no ${Object.keys(now).filter((name) => base[name] === undefined).join(", ")} for it, so it is new debt.`
+          : `This legacy module has no recorded size, so its ${now["statements"]} statements are new debt: place it.`) + above,
     };
   }
   if (!exceeds(now, base)) return undefined;
+  const grown = Object.entries(now).filter(([name, value]) => (base[name] ?? value) < value);
   return {
     ...item,
-    fix: spans
+    fix: !sized
+      ? `${item.fix} Its baseline records ${grown.map(([name]) => `${name} ${base[name]}`).join(", ")}, and a measure may only shrink.`
+      : spans
       ? `${item.fix} Its baseline records ${base["lines"]}, and a legacy function may only shrink.`
       : `This legacy module has ${now["own"]} statements of its own; its baseline records ` +
         `${base["own"]}. Move the new code into a placed module and call it from here.`,
@@ -163,6 +171,9 @@ export interface PaidDebt {
   readonly reason?: string;
 }
 
+// The measures a legacy module's or function's size is held in, whose fixes say what to move.
+const SIZED = new Set(["lines", "statements", "own"]);
+
 const tighten = "Run `kit check --tighten` to drop paid debt.";
 
 // Why an entry is owed, when it says: a `reason` beside the value it records. No entry needs one, since a
@@ -200,7 +211,9 @@ export function paidDebt(
         {
           debtKey: key,
           fix:
-            less === "lines"
+            !SIZED.has(less)
+              ? `This measure has shrunk: its baseline records ${less} ${before[less]}, and it now measures ${after[less]}. ${tighten}`
+              : less === "lines"
               ? `This legacy function has shrunk: its baseline records ${before["lines"]} lines, and it now spans ${after["lines"]}. ${tighten}`
               : `This legacy module has shrunk: its baseline records ${before["own"]} statements of ` +
                 `its own in ${before["statements"]}, and it now owes ${after["own"]} in ${after["statements"]}. ${tighten}`,

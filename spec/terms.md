@@ -106,7 +106,7 @@
   - Role: fact
   - Zone: core
   - Of: []
-- **verdict** — a check that passed, with the state of every path inside the app its run read, how long it took, and for a test, what it ran.
+- **verdict** — a check that passed, with the state of every path inside the app its run read, how long it took, and for a test, what it ran and the measures it recorded.
   - Role: fact
   - Zone: core
   - Of: {{runs}}
@@ -305,7 +305,7 @@
   - Role: derived
   - Zone: core
   - From: {{config-values}}, {{default-config}}, {{measures}}
-- **measures** — a finding's sizes by name, read from a finding or baseline entry in the fields baselines hold: whether one is unrecorded, held measures grown or reduced, the smaller that tightening keeps, the entry that records them, and a budget wider than an approved one.
+- **measures** — a finding's sizes by name, read from a finding or baseline entry in the fields baselines hold, a measure a test recorded under `measures`: whether one is unrecorded, held measures grown or reduced, the smaller that tightening keeps, the entry that records them, and a budget wider than an approved one.
   - Role: derived
   - Zone: core
   - From: []
@@ -401,6 +401,10 @@
   - Role: derived
   - Zone: core
   - From: {{default-config}}, {{import}}, {{placement-of}}
+- **test-measures** — the measures a test recorded, merged from its records by subject and checked as whole numbers from zero, and the findings `kit check` makes of a test's pass: one per subject, keyed by the proof and the subject, holding its measures.
+  - Role: derived
+  - Zone: core
+  - From: {{finding}}, {{ratchet}}, {{verdict}}
 - **test-roots** — the directories a test runner discovers: the proof root and the legacy test roots an app declares.
   - Role: derived
   - Zone: core
@@ -416,7 +420,7 @@
 - **verdict-reuse** — how a check's processes used each path, the paths a process other than the test's loaded, the key each path is kept under and what it holds, the key an installed package is held under, the mark a path holds where it spells the root's own location and where such a path is, a stored verdict read back, the recording format a pass is kept under, whether a check's command runs package scripts and the runtime it is kept under, where a check's passes are kept, the key a Kit's own source is held under, the kept entry whose paths all still hold, where an entry is kept among its subject's, and what each test ran from its pass that still holds.
   - Role: derived
   - Zone: core
-  - From: {{execution-context}}, {{fact-keys}}, {{runs}}, {{verdict}}
+  - From: {{execution-context}}, {{fact-keys}}, {{runs}}, {{test-measures}}, {{verdict}}
 - **verification-configuration** — the gate an app declares under `verify`, checked as it is read.
   - Role: derived
   - Zone: core
@@ -449,7 +453,7 @@
   - Role: adapter
   - Zone: substrate
   - Of: {{code-token}}, {{function-span}}
-- **coverage-provider** — a vitest 1.x coverage provider that writes each test file's result, coverage and executed scripts apart.
+- **coverage-provider** — a vitest 1.x coverage provider that writes each test file's result, coverage, executed scripts and recorded measures apart.
   - Role: adapter
   - Zone: substrate
   - Of: []
@@ -527,7 +531,7 @@
 - **check-run** — the `kit check` workflow: read the governed root, run the gate and fail on what the baseline doesn't hold and on what it holds that is paid.
   - Role: composition
   - Zone: substrate
-  - Of: {{baseline-files}}, {{check-paths}}, {{claim-runs}}, {{command}}, {{debt-comparison}}, {{debt-policy}}, {{evidence-store}}, {{gate}}, {{held-state}}, {{independent-runs}}, {{invocation-passes}}, {{placement-of}}, {{proof-reach}}, {{ratchet}}, {{read-config}}, {{read-snapshot}}, {{rule-switch}}, {{stopwatch}}, {{test-groups}}, {{text-files}}, {{toolchain}}, {{verdict}}, {{verdict-reuse}}, {{verification-configuration}}
+  - Of: {{baseline-files}}, {{check-paths}}, {{claim-runs}}, {{command}}, {{debt-comparison}}, {{debt-policy}}, {{evidence-store}}, {{gate}}, {{held-state}}, {{independent-runs}}, {{invocation-passes}}, {{placement-of}}, {{proof-reach}}, {{ratchet}}, {{read-config}}, {{read-snapshot}}, {{rule-switch}}, {{stopwatch}}, {{test-groups}}, {{test-measures}}, {{text-files}}, {{toolchain}}, {{verdict-reuse}}, {{verdict}}, {{verification-configuration}}
 - **configuration-runner** — the workflow that loads the configuration readers once for an app's scripts that run under plain Node.
   - Role: composition
   - Zone: substrate
@@ -671,7 +675,7 @@
 - **verify-run** — the `kit verify` workflow: run each declared check and test whose last pass read paths that changed since, and keep each pass with the state of what it read.
   - Role: composition
   - Zone: substrate
-  - Of: {{batch-attribution}}, {{calendar}}, {{command}}, {{command-schedule}}, {{compiler}}, {{config-values}}, {{coverage-provider}}, {{coverage-report}}, {{evidence-store}}, {{execution-context}}, {{fact-keys}}, {{filesystem}}, {{held-state}}, {{invocation-evidence}}, {{invocation-passes}}, {{pass-sharing}}, {{processes}}, {{ran-code}}, {{read-config}}, {{read-recorder}}, {{read-snapshot}}, {{runs}}, {{selection}}, {{shared-passes}}, {{stopwatch}}, {{test-groups}}, {{test-runs}}, {{text-files}}, {{toolchain}}, {{verdict}}, {{verdict-reuse}}, {{verification-configuration}}, {{verification-selection}}
+  - Of: {{batch-attribution}}, {{calendar}}, {{command-schedule}}, {{command}}, {{compiler}}, {{config-values}}, {{coverage-provider}}, {{coverage-report}}, {{evidence-store}}, {{execution-context}}, {{fact-keys}}, {{filesystem}}, {{held-state}}, {{invocation-evidence}}, {{invocation-passes}}, {{pass-sharing}}, {{processes}}, {{ran-code}}, {{read-config}}, {{read-recorder}}, {{read-snapshot}}, {{runs}}, {{selection}}, {{shared-passes}}, {{stopwatch}}, {{test-groups}}, {{test-measures}}, {{test-runs}}, {{text-files}}, {{toolchain}}, {{verdict-reuse}}, {{verdict}}, {{verification-configuration}}, {{verification-selection}}
 
 ## Supporting vocabulary and roles
 

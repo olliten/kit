@@ -13,6 +13,7 @@ import { proofOf } from "../../core/readings/placement-of.js";
 import { paidDebt, ratchetFindings, reasonOf, startupCheckRoots, tightenedBaseline } from "../../core/readings/ratchet.js";
 import { engagedRules } from "../../core/readings/rule-switch.js";
 import { capabilityModules, testGroups } from "../../core/readings/test-groups.js";
+import { measureFindings, measureKeyPrefix } from "../../core/readings/test-measures.js";
 import { holding, keptRuns, runtimeOf, verdictKind, verdictOf } from "../../core/readings/verdict-reuse.js";
 import { testLine } from "../../core/readings/verification-configuration.js";
 import { evidenceStore } from "../adapters/evidence-store.js";
@@ -121,12 +122,16 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
     ).map(({ module }) => `R4:excerpt-cohesion:${module}:`),
     ...(["ungoverned-function", "excerpt-cohesion"] as const)
       .filter((rule) => config.rules?.[rule] !== undefined).map((rule) => `R4:${rule}:`),
+    // A test with no pass recorded nothing this run can read, so its measures' entries are not judged paid.
+    ...tests.filter((test) => passes.get(test) === undefined).map(measureKeyPrefix),
   ];
   const read = stopwatch.now();
   const result = gate({ ...snapshot, runs }, config);
   const receipt = { ...extraction, seconds: (read - started) / 1000, checkSeconds: (stopwatch.now() - read) / 1000 };
   const checked = { result, receipt };
-  const { findings, placedPaths, imports, requiredLimits } = checked.result;
+  const { placedPaths, imports, requiredLimits } = checked.result;
+  // What each test's pass recorded is measured debt beside what the rules find, replayed alike from a reused pass.
+  const findings = [...checked.result.findings, ...measureFindings(passes)];
   // A baseline is one file of debt keys, or a directory of one such file per finding path. The report reads it
   // only for the reasons its entries carry, so a report needs none.
   const single = baselinePath.endsWith(".json");
