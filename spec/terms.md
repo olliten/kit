@@ -204,7 +204,7 @@
 - **debt-comparison** — the findings from comparing actual obligations and the candidate baseline with an approved reference under ratchet or bounded paydown mode.
   - Role: derived
   - Zone: core
-  - From: {{debt-policy}}, {{finding}}, {{measure-ceilings}}, {{measures}}, {{ratchet}}
+  - From: {{debt-policy}}, {{default-config}}, {{finding}}, {{measure-ceilings}}, {{measures}}, {{ratchet}}
 - **deferred-group-fixture** — the grouped test identities, configuration and source texts supplied to group-deferral proofs.
   - Role: derived
   - Zone: core
