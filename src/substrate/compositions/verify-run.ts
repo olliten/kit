@@ -1,5 +1,5 @@
 import type { CommandRequest, CommandResponse } from "../../core/primitives/command.js";
-import type { Verdict } from "../../core/primitives/verdict.js";
+import type { TestMeasures, Verdict } from "../../core/primitives/verdict.js";
 import type { InvocationEvidence } from "../../core/primitives/invocation-evidence.js";
 import type { ExecutionContext } from "../../core/primitives/runs.js";
 import { deferredGroupSelection, verificationSelection } from "../../core/readings/verification-selection.js";
@@ -10,6 +10,7 @@ import { normalizedPath } from "../../core/readings/config-values.js";
 import { digest } from "../../core/readings/fact-keys.js";
 import { chunkWeight, schedule } from "../../core/readings/command-schedule.js";
 import { capabilityModules, testGroups } from "../../core/readings/test-groups.js";
+import { testMeasures } from "../../core/readings/test-measures.js";
 import { testRuns } from "../../core/readings/test-runs.js";
 import { ranLines } from "../../core/readings/coverage-report.js";
 import { functionsRun } from "../../core/readings/ran-code.js";
@@ -383,6 +384,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
         lcov: readonly string[],
         ownV8: readonly string[],
         supplemental: readonly ExecutionContext[],
+        measures: TestMeasures | undefined,
       ): void => {
         lines.push(`passed ${check.id}`);
         passed.add(check.id);
@@ -415,7 +417,8 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
           unrecordedChecks.push({ id: check.id, reason: "invalidated", path: changed });
           return;
         }
-        const verdict: Verdict = { check: check.id, seconds, states: Object.fromEntries(after) };
+        // Measures are kept as the duration is, beside the states and never among them, so a reused pass replays them.
+        const verdict: Verdict = { check: check.id, seconds, states: Object.fromEntries(after), ...(measures === undefined ? {} : { measures }) };
         const report =
           check.test !== undefined && check.records === true && code !== undefined
             ? testRuns([{ test: check.test, lcov, v8: ownV8 }], code.files, root, loaded.config, code.functions, code.texts)[0]
@@ -486,16 +489,24 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
           return { complete: false, loaded: [], runtime };
         });
       };
+      // What a test recorded through the provider, read from its own directory: none when it recorded nothing, and the
+      // reason it fails when its records can't be held.
+      const measuresIn = (test: string | undefined): { readonly measures?: TestMeasures; readonly failure?: string } => {
+        const path = `${coverage}/${encodeURIComponent(test ?? "")}/measures.json`;
+        return test === undefined || !textFiles.exists(path) ? {} : testMeasures(textFiles.read(path));
+      };
       const again: Check[] = [];
       if (!batch) {
         if (check !== undefined) {
+          const recorded = measuresIn(check.test);
           if (result?.status !== 0) fail(check, result);
+          else if (recorded.failure !== undefined) fail(check, { stdout: "", stderr: recorded.failure });
           else {
             const lcov = check.records === true ? filesIn(coverage) : [];
             const recordings = namedIn(directory);
             const v8 = check.records === true ? namedIn(`${coverage}/v8`) : [];
             const beside = check.test === undefined ? new Set<string>() : loadedBeside(recordings, v8, check.test, root);
-            settle(check, seconds, pathUses(recordings.map((each) => each.text)), beside, lcov, v8.map((each) => each.text), supplementalContexts(`${coverage}/${encodeURIComponent(check.test ?? "")}`, check));
+            settle(check, seconds, pathUses(recordings.map((each) => each.text)), beside, lcov, v8.map((each) => each.text), supplementalContexts(`${coverage}/${encodeURIComponent(check.test ?? "")}`, check), recorded.measures);
           }
         }
       } else {
@@ -523,12 +534,14 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
         for (const outcome of outcomes) {
           const each = checks.find((item) => item.test === outcome.test);
           if (each === undefined) continue;
-          if (outcome.outcome === "passed") {
+          const recorded = measuresIn(outcome.test);
+          if (outcome.outcome === "passed" && recorded.failure !== undefined) fail(each, { stdout: "", stderr: recorded.failure });
+          else if (outcome.outcome === "passed") {
             const lcov = filesIn(`${coverage}/${encodeURIComponent(outcome.test)}`);
             const children = namedIn(`${coverage}/v8/${encodeURIComponent(outcome.test)}`);
             const beside = loadedBeside([], children, outcome.test, root);
             const ownRun = own(outcome.test, "execution.json");
-            settle(each, seconds, outcome.uses, beside, lcov, [...children.map((child) => child.text), ...(ownRun === undefined ? [] : [ownRun])], supplementalContexts(`${coverage}/${encodeURIComponent(outcome.test)}`, each));
+            settle(each, seconds, outcome.uses, beside, lcov, [...children.map((child) => child.text), ...(ownRun === undefined ? [] : [ownRun])], supplementalContexts(`${coverage}/${encodeURIComponent(outcome.test)}`, each), recorded.measures);
           } else if (outcome.outcome === "failed") fail(each, result);
           else again.push(each);
         }

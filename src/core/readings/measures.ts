@@ -6,14 +6,22 @@ const field = (record: unknown, name: string): unknown =>
 const counts = (value: unknown, least: number): value is number =>
   typeof value === "number" && Number.isInteger(value) && value >= least;
 
+// The fields baselines have always held their sizes in, which every other measure is recorded beside.
+const SIZES = new Set(["lines", "statements", "own"]);
+
 // The measures a finding or a baseline entry records, in the fields baselines have always held: a legacy
 // function's lines, and a legacy module's statements with its own, those that are not calls into placed code,
-// held as its statements and calls. A field that is not such a count records nothing.
+// held as its statements and calls. Any other measure, such as one a test recorded, is held by its name under
+// `measures`. A field that is not such a count records nothing.
 export function measuresOf(record: unknown): Measures {
   const lines = field(record, "lines");
   const statements = field(record, "statements");
   const calls = field(record, "calls");
+  const named = field(record, "measures");
   return {
+    ...(typeof named === "object" && named !== null && !Array.isArray(named)
+      ? Object.fromEntries(Object.entries(named).filter(([name, value]) => !SIZES.has(name) && counts(value, 0)))
+      : {}),
     ...(counts(lines, 1) ? { lines } : {}),
     ...(counts(statements, 0) && counts(calls, 0) && calls <= statements ? { statements, own: statements - calls } : {}),
   };
@@ -55,22 +63,25 @@ export function widens(candidate: unknown, reference: unknown): boolean {
 // An entry recording `now` in the fields baselines hold, beside what else `entry` carries, such as its reason: a
 // module's own statements are held as the calls its statements make into placed code.
 export function recordedEntry(entry: unknown, now: Measures): Record<string, unknown> {
-  const { own, ...fields } = now;
-  const statements = fields["statements"];
+  const { own, lines, statements } = now;
+  const named = Object.entries(now).filter(([name]) => !SIZES.has(name));
   return {
     ...(typeof entry === "object" && entry !== null ? entry : {}),
-    ...fields,
+    ...(lines === undefined ? {} : { lines }),
+    ...(statements === undefined ? {} : { statements }),
     ...(own === undefined || statements === undefined ? {} : { calls: statements - own }),
+    ...(named.length === 0 ? {} : { measures: Object.fromEntries(named) }),
   };
 }
 
 // What the baseline keeps for an entry: the smaller of each measure it records and the finding measures now,
 // in the fields it already holds, so a size that shrank can't grow back. An entry recording none of them is
-// kept as it is, since adding them would record what never passed.
+// kept as it is, since adding them would record what never passed, and a measure the finding no longer holds
+// keeps what the entry records, since dropping it would widen the budget.
 export function tightenedEntry(entry: unknown, now: Measures): unknown {
   const base = measuresOf(entry);
   if (Object.keys(now).length === 0 || unrecorded(now, base) || typeof entry !== "object" || entry === null) return entry;
   return recordedEntry(entry, Object.fromEntries(
-    paired(now, base).map(([name, value, recorded]) => [name, Math.min(value, recorded)]),
+    Object.entries(base).map(([name, recorded]) => [name, Math.min(now[name] ?? recorded, recorded)]),
   ));
 }
