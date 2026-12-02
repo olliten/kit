@@ -391,6 +391,32 @@ does when it failed without a test failing or with unhandled errors; the summary
 The provider uses vitest 1.x's coverage provider interface and its worker message, so it is tied to that
 version; `{test}` works with any runner.
 
+### Measures from tests
+
+A test in a `{tests}` group can record whole numbers by subject, which the ratchet then holds like a legacy
+size. It sets them on the meta of its test, suite or file task, and the provider writes them into the test's own
+directory under `{dir}`:
+
+```ts
+test("checkout stays linear", ({ task }) => {
+  Object.assign(task.meta, { kitMeasures: { "checkout.submit": { opsH: 120, ops2H: 240, copies: 0 } } });
+});
+```
+
+A test's records are merged; one that is no such mapping, or gives a subject's measure two values, fails the
+test. The pass keeps the measures as it keeps its duration: they are never part of what its reuse holds, so a
+reused pass replays them exactly and `kit check` finds the same whether the test ran or was reused. `kit check`
+makes each subject a proof-debt finding, `M:measure:<proof path>:<subject>`, whose baseline entry records its
+measures under `measures`, in the baseline file of the proof's path:
+
+```json
+{ "M:measure:oracle/speed/checkout.test.ts:checkout.submit": { "measures": { "opsH": 120, "ops2H": 240, "copies": 0 } } }
+```
+
+A measure the entry records may only shrink, and a new subject is new debt unless the ceilings admit each of
+its measures. A test with no current pass leaves its entries unjudged. The evidence `kit check` runs after the
+tests under holds every test's measures, so it reruns when one changes.
+
 ## Capacity and order
 
 ```yaml

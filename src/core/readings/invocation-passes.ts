@@ -109,7 +109,7 @@ export function invocationPasses(
         if (!record(entry) || entry["command"] !== command || Object.keys(entry).some((key) => !["command", "verdict"].includes(key)))
           throw new Error(`Invocation evidence for ${test} does not describe its current test command.`);
         const supplied = entry["verdict"];
-        if (!record(supplied) || Object.keys(supplied).some((key) => !["check", "states", "ran", "execution"].includes(key)))
+        if (!record(supplied) || Object.keys(supplied).some((key) => !["check", "states", "ran", "execution", "measures"].includes(key)))
           throw new Error(`Invocation evidence for ${test} holds unsupported verdict fields.`);
         const execution = supplied["execution"];
         if (execution !== undefined && (!record(execution) || Object.keys(execution).some((key) => !["complete", "runtime", "loaded"].includes(key))))
@@ -135,6 +135,10 @@ export const invocationIdentity = (evidence: InvocationEvidence): string => dige
 
 export const invocationText = (evidence: InvocationEvidence): string => [...invocationChunks(evidence)].join("");
 
+// A record with its keys in order, each value as `each` gives it.
+const sortedRecord = <T, U>(record: Readonly<Record<string, T>>, each: (value: T) => U): Record<string, U> =>
+  Object.fromEntries(Object.entries(record).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, value]) => [key, each(value)]));
+
 // Every offered byte is an input of post-test checks. Keep diagnostics outside this public artifact rather
 // than hashing a projection of fields a consumer can still read from the actual file.
 export function* invocationChunks({ version, root, runtime, scripts, tests }: InvocationEvidence): Iterable<string> {
@@ -152,6 +156,8 @@ export function* invocationChunks({ version, root, runtime, scripts, tests }: In
         ...(verdict.execution === undefined ? {} : { execution: {
           complete: verdict.execution.complete, runtime: verdict.execution.runtime, loaded: [...new Set(verdict.execution.loaded)].sort(),
         } }),
+        // A test's measures are what a check after the tests reads of it, so they are part of its input.
+        ...(verdict.measures === undefined ? {} : { measures: sortedRecord(verdict.measures, (measures) => sortedRecord(measures, (value) => value)) }),
       },
     })}`;
     separator = ",";

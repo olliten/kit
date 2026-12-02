@@ -5,9 +5,10 @@ import { fileURLToPath } from "node:url";
 // A coverage provider for vitest 1.x, named to it as a custom provider module, that runs the installed
 // `@vitest/coverage-v8` and writes what each test file ran on its own: under the reports directory, `batch.json`
 // with the run's unhandled errors, and a directory per test file, named by its path inside the app, holding its
-// LCOV report and `run.json`, the test's result and every script it executed. A test file's coverage is told
-// apart by the one test of the run among the scripts it executed; one whose coverage names none or several is
-// written without scripts. Importing it to find its path changes nothing.
+// LCOV report and `run.json`, the test's result and every script it executed, and `measures.json`, the measures
+// its file, suites and tests recorded as `kitMeasures` on their meta, when any did. A test file's coverage is
+// told apart by the one test of the run among the scripts it executed; one whose coverage names none or several
+// is written without scripts. Importing it to find its path changes nothing.
 
 // The installed provider, which an app installs beside the Kit it runs.
 const installed = async () => (await import("@vitest/coverage-v8")).default;
@@ -32,6 +33,17 @@ const scriptsOf = (coverage) => {
   return [...new Set(files)].sort();
 };
 
+// The measures a task and the tasks it holds recorded, in the order the runner holds them. The runner sends each
+// task's meta back from the test's process, so a record is data, never code the provider runs.
+/** @param {unknown} task @returns {unknown[]} */
+const recordedMeasures = (task) => {
+  if (!isRecord(task)) return [];
+  const meta = task["meta"];
+  const own = isRecord(meta) && meta["kitMeasures"] !== undefined ? [meta["kitMeasures"]] : [];
+  const tasks = task["tasks"];
+  return [...own, ...(Array.isArray(tasks) ? tasks.flatMap(recordedMeasures) : [])];
+};
+
 /**
  * @typedef {{
  *   readonly location: string,
@@ -53,7 +65,7 @@ export const coverageProvider = {
     const report = provider.reportCoverage.bind(provider);
     /** @typedef {Parameters<typeof keep>[0]} Meta */
     // The run's test files, each with its result.
-    const files = () => provider.ctx.state.getFiles().map((task) => ({ file: task.filepath, state: task.result?.state }));
+    const files = () => provider.ctx.state.getFiles().map((task) => ({ file: task.filepath, state: task.result?.state, measures: recordedMeasures(task) }));
     /** @type {Map<string, Meta[]>} */
     const runs = new Map();
     /** @param {Meta} meta */
@@ -70,10 +82,11 @@ export const coverageProvider = {
       const reports = all.reportsDirectory;
       fs.mkdirSync(reports, { recursive: true });
       fs.writeFileSync(join(reports, "batch.json"), JSON.stringify({ errors: provider.ctx.state.getUnhandledErrors().length }));
-      for (const { file, state } of files()) {
+      for (const { file, state, measures } of files()) {
         const test = relative(root, file);
         const directory = join(reports, encodeURIComponent(test));
         fs.mkdirSync(directory, { recursive: true });
+        if (measures.length > 0) fs.writeFileSync(join(directory, "measures.json"), JSON.stringify(measures));
         const [meta, ...more] = runs.get(file) ?? [];
         const single = more.length === 0 ? meta : undefined;
         fs.writeFileSync(join(directory, "run.json"), JSON.stringify({ test, state: state ?? null, scripts: single === undefined ? null : scriptsOf(single.coverage) }));
