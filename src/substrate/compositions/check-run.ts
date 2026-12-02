@@ -133,12 +133,13 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
   const report = args.includes("--report");
   const kept = baselineTexts(baselinePath, report || !single);
   const recorded = mergedBaseline(kept);
-  const tightened = tightenedBaseline(recorded, findings, resting);
+  const ceilings = config.measures ?? {};
+  const tightened = tightenedBaseline(recorded, findings, resting, ceilings);
   const left = !report && args.includes("--tighten") ? tightened : recorded;
   let compared: ReturnType<typeof debtPolicyFindings> = [];
   try {
     if (referencePath !== undefined)
-      compared = debtPolicyFindings(findings, left, mergedBaseline(baselineTexts(referencePath, false)), policy, resting);
+      compared = debtPolicyFindings(findings, left, mergedBaseline(baselineTexts(referencePath, false)), policy, resting, ceilings);
   } catch (error) {
     return { stdout, stderr: `Kit debt: ${error instanceof Error ? error.message : String(error)}\n`, exitCode: 2 };
   }
@@ -150,7 +151,7 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
     const stale = paidDebt(recorded, findings, resting);
     return { stdout: stdout + JSON.stringify({ findings: reasoned, stale, ...(referencePath === undefined ? {} : { policyFailures: compared }), receipt: checked.receipt }, null, 2) + "\n", stderr, exitCode: 0 };
   }
-  const ratcheted = ratchetFindings(findings, recorded, placedPaths, imports, startupCheckRoots(config));
+  const ratcheted = ratchetFindings(findings, recorded, placedPaths, imports, startupCheckRoots(config), ceilings);
   const failures = [...new Map([...ratcheted, ...requiredLimits, ...compared].map((item) => [item.debtKey, item])).values()];
   if (args.includes("--tighten")) {
     if (single) {

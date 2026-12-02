@@ -1,6 +1,7 @@
-import type { KitConfig } from "../primitives/default-config.js";
+import type { KitConfig, MeasureCeilings } from "../primitives/default-config.js";
 import type { Finding } from "./finding.js";
-import { type Measures, exceeds, measuresOf, shrunk, tightenedEntry, unrecorded } from "./measures.js";
+import { aboveCeilings, admitted } from "./measure-ceilings.js";
+import { type Measures, exceeds, measuresOf, recordedEntry, shrunk, tightenedEntry, unrecorded } from "./measures.js";
 
 export interface GateFinding extends Finding {
   readonly category: "legacy-debt" | "proof-debt" | "checker-limit" | "placed-violation" | "pending";
@@ -35,21 +36,28 @@ export function startupCheckRoots(config: KitConfig): string[] {
 
 // A legacy module may gain statements that only call into placed code, which is how new placed code is wired in
 // from where the app starts; its own statements, like a legacy function's lines, may only shrink. A finding whose
-// entry records none of its measures is new debt.
+// entry records none of its measures is new debt, unless each of them is within the ceiling the app declares for
+// it; once recorded, a measure is held to its entry whatever its ceiling.
 function measureFailure(
   item: GateFinding,
   now: Measures,
   baseline: Readonly<Record<string, unknown>>,
+  ceilings: MeasureCeilings,
 ): GateFinding | undefined {
   const base = Object.hasOwn(baseline, item.debtKey) ? measuresOf(baseline[item.debtKey]) : {};
   const spans = now["lines"] !== undefined;
-  if (unrecorded(now, base))
+  if (Object.keys(base).length === 0 && admitted(now, ceilings)) return undefined;
+  if (unrecorded(now, base)) {
+    const above = aboveCeilings(now, ceilings)
+      .map(([name, value, ceiling]) => ` Its ${name}, ${value}, is above the ceiling of ${ceiling}.`)
+      .join("");
     return {
       ...item,
-      fix: spans
+      fix: (spans
         ? `${item.fix} The baseline records no lines for it, so it is new debt.`
-        : `This legacy module has no recorded size, so its ${now["statements"]} statements are new debt: place it.`,
+        : `This legacy module has no recorded size, so its ${now["statements"]} statements are new debt: place it.`) + above,
     };
+  }
   if (!exceeds(now, base)) return undefined;
   return {
     ...item,
@@ -96,13 +104,15 @@ export function withProofDebt(
 }
 
 // What fails: every placed violation, every limit reachable from placed code or an entrypoint, new legacy
-// or proof debt, and a legacy module or function grown beyond its baseline. A pending finding never fails.
+// or proof debt, and a legacy module or function grown beyond its baseline. A pending finding never fails, nor does
+// one whose measures its ceilings admit.
 export function ratchetFindings(
   findings: readonly GateFinding[],
   baseline: Baseline,
   placedPaths: readonly string[],
   imports: Imports,
   requiredRoots: readonly string[] = [],
+  ceilings: MeasureCeilings = {},
 ): GateFinding[] {
   const entries = recorded(baseline);
   const keys = new Set(Object.keys(entries));
@@ -112,32 +122,39 @@ export function ratchetFindings(
     if (item.category === "pending") return [];
     if (item.category === "placed-violation") return [item];
     const now = measuresOf(item);
-    if (Object.keys(now).length > 0) return measureFailure(item, now, entries) ?? [];
+    if (Object.keys(now).length > 0) return measureFailure(item, now, entries, ceilings) ?? [];
     return keys.has(item.debtKey) ? [] : [item];
   });
 }
 
 // The baseline only shrinks: a key whose legacy or proof debt is paid leaves it, and an entry's measures take the
-// smaller of what it records and what its finding measures now. Nothing is added, so growth is never
-// recorded. A key starting with a waiting prefix stays as it is: its rule did not read the tree, so it found
-// nothing paid.
+// smaller of what it records and what its finding measures now. The only entries added record a finding its
+// ceilings admit, which the config allows already, so growth beyond a ceiling or an entry is never recorded. A key
+// starting with a waiting prefix stays as it is: its rule did not read the tree, so it found nothing paid.
 export function tightenedBaseline(
   baseline: Baseline,
   findings: readonly GateFinding[],
   waiting: readonly string[] = [],
+  ceilings: MeasureCeilings = {},
 ): Record<string, unknown> {
   const current = new Map(
     findings
       .filter((item) => item.category === "legacy-debt" || item.category === "proof-debt")
       .map((item) => [item.debtKey, item]),
   );
-  return Object.fromEntries(
-    Object.entries(recorded(baseline)).flatMap(([key, entry]) => {
-      const now = current.get(key);
-      if (now === undefined) return waiting.some((prefix) => key.startsWith(prefix)) ? [[key, entry]] : [];
-      return [[key, tightenedEntry(entry, measuresOf(now))]];
-    }),
-  );
+  const entries = recorded(baseline);
+  const kept = Object.entries(entries).flatMap(([key, entry]): [string, unknown][] => {
+    const now = current.get(key);
+    if (now === undefined) return waiting.some((prefix) => key.startsWith(prefix)) ? [[key, entry]] : [];
+    const measures = measuresOf(now);
+    const fresh = Object.keys(measuresOf(entry)).length === 0 && admitted(measures, ceilings);
+    return [[key, fresh ? recordedEntry(entry, measures) : tightenedEntry(entry, measures)]];
+  });
+  const added = [...current.values()].flatMap((item): [string, unknown][] => {
+    const measures = measuresOf(item);
+    return Object.hasOwn(entries, item.debtKey) || !admitted(measures, ceilings) ? [] : [[item.debtKey, recordedEntry(null, measures)]];
+  });
+  return Object.fromEntries([...kept, ...added.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))]);
 }
 
 export interface PaidDebt {
