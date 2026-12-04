@@ -31,7 +31,7 @@ so a later gate runs only what an edit can have changed.
   which may also write the test's coverage into `{dir}`, or several test files `{tests}` with Kit's coverage
   provider `{provider}` writing into `{dir}`, for every test under one or more relative directories, and
   optionally the modules inside the app and the capabilities of registered adapters whose reach selects it, and
-  optionally `share`, the ref prefix on `origin` its passes are shared under, and `capacity`, how much runs at
+  optionally `share`, the ref prefix on `origin` its passes and facts are shared under, and `capacity`, how much runs at
   once. A check may name the checks it `needs`, and a group its own `capacity`. A malformed declaration, or group,
   a capacity that is no positive whole number, a need no declared check meets, one of a check run with the tests
   on a check run after them, or needs in a cycle, or a capability no adapter registers fails configuration naming
