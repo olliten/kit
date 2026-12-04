@@ -1,11 +1,13 @@
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, readSync, rmSync, writeFileSync } from "node:fs";
 
-// Plain text files a launcher reads and writes outside a snapshot: configs, baselines, spec listings and the
-// directories a command fills for itself.
+// Plain text files a launcher reads and writes outside a snapshot: configs, baselines, spec listings, the
+// directories a command fills for itself, and a new file created only when none exists.
 export interface TextFiles {
   read(path: string): string;
   readChunks(path: string): Iterable<string>;
   write(path: string, text: string): void;
+  // Creates the file with this text, and answers false, writing nothing, when anything already exists at the path.
+  create(path: string, text: string): boolean;
   writeChunks(path: string, chunks: Iterable<string>): void;
   exists(path: string): boolean;
   entries(path: string): readonly { readonly name: string; readonly directory: boolean; readonly file: boolean }[];
@@ -32,6 +34,15 @@ export const textFiles: TextFiles = {
   },
   write(path, text) {
     writeFileSync(path, text);
+  },
+  create(path, text) {
+    try {
+      writeFileSync(path, text, { flag: "wx" });
+      return true;
+    } catch (error) {
+      if (error instanceof Error && Reflect.get(error, "code") === "EEXIST") return false;
+      throw error;
+    }
   },
   writeChunks(path, chunks) {
     const file = openSync(path, "w");
