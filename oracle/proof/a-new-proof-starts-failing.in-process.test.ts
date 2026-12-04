@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { expect, test } from "vitest";
 import { sourceLoader } from "../../src/substrate/adapters/source-loader.mjs";
@@ -32,10 +32,16 @@ const fixture: Readonly<Record<string, string>> = {
   "spec/history.md":
     "# History\n\n- Old receipts are kept for a year · {#old-receipts-are-kept}\n  - The year counts from the day of the sale.\n",
   "spec/archive/sealed.md": "# Sealed\n\n- Archived receipts are sealed. · {#archived-receipts-are-sealed}\n",
+  // A claim alone in a nested topic folder: the binder names a proof by one topic segment, so it binds no test.
+  "spec/archive/vault.md": "# Vault\n\n- Vaulted receipts are locked. · {#vaulted-receipts-are-locked}\n",
   "spec/ledger.md": "# Ledger\n\n- Archived receipts are sealed. · {#archived-receipts-are-sealed}\n",
   // An ignored spec folder is never read, so its claim is no claim.
   "spec/drafts/draft.md": "# Draft\n\n- A drafted receipt. · {#a-drafted-receipt}\n",
 };
+
+// Every path in the project, so a refusal is seen to write nothing.
+const paths = (project: TemporaryProject): string[] =>
+  readdirSync(project.root, { recursive: true, encoding: "utf8" }).sort();
 
 async function withProject(run: (project: TemporaryProject) => Promise<void>): Promise<void> {
   const project = temporaryProjects.open("kit-new-proof-in-process-");
@@ -110,5 +116,35 @@ test("a malformed command answers with its usage, and a different root needs its
     const rootOnly = await run(["proof", anchor, "--root", "."]);
     expect(rootOnly.exitCode).toBe(1);
     expect(rootOnly.stderr).toMatch(/--config/u);
+  });
+});
+
+test("a --root or --config with no value after it is a malformed command and writes nothing", async () => {
+  await withProject(async (project) => {
+    const before = paths(project);
+    for (const args of [
+      ["proof", anchor, "--root"],
+      ["proof", anchor, "--config"],
+      ["proof", anchor, "--root", ".", "--config"],
+      ["proof", anchor, "--config", "kit/config.md", "--root"],
+    ]) {
+      const refused = await runNewProof({ engineRoot: engine, args, cwd: project.root });
+      expect(refused.exitCode, args.join(" ")).toBe(1);
+      expect(refused.stdout, args.join(" ")).toBe("");
+      expect(refused.stderr, args.join(" ")).toMatch(/Usage: kit new proof/u);
+      expect(paths(project)).toEqual(before);
+    }
+    expect(existsSync(join(engine, "oracle/receipts"))).toBe(false);
+  });
+});
+
+test("a claim alone in a nested topic folder takes no test, since the binder binds no path to it", async () => {
+  await withProject(async (project) => {
+    const before = paths(project);
+    const nested = await newProof(project, ["vaulted-receipts-are-locked"]);
+    expect(nested.exitCode).toBe(1);
+    expect(nested.stdout).toBe("");
+    expect(nested.stderr).toContain("The binder cannot bind oracle/archive/vault/vaulted-receipts-are-locked.test.ts");
+    expect(paths(project)).toEqual(before);
   });
 });
