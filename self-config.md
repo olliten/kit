@@ -31,11 +31,13 @@ exceptions:
   - scripts/kit-verify.mjs
   - scripts/kit-refs.mjs
   - scripts/kit-proof.mjs
+  - scripts/kit-new.mjs
 bootstraps:
   - scripts/kit-check.mjs
   - scripts/kit-consumers.mjs
   - scripts/kit-verify.mjs
   - scripts/kit-refs.mjs
+  - scripts/kit-new.mjs
 dependency-exclusions:
   - from: src
     to: oracle

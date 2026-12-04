@@ -95,6 +95,12 @@ a claim depends on are named in it, so each module's claims are found from its n
   counts as used whole. · {#claims-that-share-no-code-share-no-module}
   - Implementation: {{claim-cohesion}}, {{proof-reach}}, {{placement-of}}, {{read-snapshot}}, {{test-reach}}
   - Proof: {{source-fixture}}
+- `kit new proof <anchor> [variant]` writes one new test for a topic claim, at the path and name the binder
+  expects for that claim and variant. It refuses a claim the binder cannot bind and never replaces an existing
+  file. The new test fails until its proof is written, so an empty proof never passes. Existing tests keep running
+  as before. · {#a-new-proof-starts-failing}
+  - Implementation: {{new-proof-run}}, {{new-proof-path}}, {{text-files}}, {{source-loader}}
+  - Proof: {{temporary-project}}, {{processes}}
 
 ## Runs
 
