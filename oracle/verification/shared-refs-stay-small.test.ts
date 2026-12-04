@@ -1,8 +1,10 @@
-import { join } from "node:path";
+import { readdirSync } from "node:fs";
+import { join, relative } from "node:path";
 import { afterEach, expect, test } from "vitest";
 import type { CommandResponse } from "../../src/core/primitives/command.js";
 import { sharedRefs } from "../../src/core/readings/shared-passes.js";
 import { calendar } from "../../src/substrate/adapters/calendar.js";
+import { evidenceStore } from "../../src/substrate/adapters/evidence-store.js";
 import { processes } from "../../src/substrate/adapters/processes.js";
 import { toolchain } from "../../src/substrate/adapters/toolchain.js";
 import { runCheck } from "../../src/substrate/compositions/check-run.js";
@@ -118,6 +120,30 @@ const limitLines = (said: CommandResponse, unsaid: CommandResponse): string[] =>
 };
 const escaped = (text: string): string => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+// The entries a ref's tree holds.
+const entriesOn = (origin: string, ref: string): string[] => git(origin, "ls-tree", "-r", "--name-only", ref).split("\n").filter(Boolean);
+
+// The facts a clone's store holds, each at the path its kind and key give in a shared tree: the store's layout
+// without the fan-out directory.
+function factsIn(root: string): string[] {
+  const store = evidenceStore.directory(root);
+  const walk = (directory: string): string[] =>
+    readdirSync(directory, { withFileTypes: true }).flatMap((entry) =>
+      entry.isDirectory() ? walk(join(directory, entry.name)) : entry.isFile() ? [join(directory, entry.name)] : [],
+    );
+  let found: string[];
+  try {
+    found = walk(store);
+  } catch {
+    return [];
+  }
+  return found
+    .map((path) => relative(store, path).split("/"))
+    .filter((parts) => ["facts", "project", "reaches"].includes(parts[0] ?? "") && parts.at(-1)?.endsWith(".json"))
+    .map((parts) => [...parts.slice(0, -2), parts.at(-1)].join("/"))
+    .sort();
+}
+
 // Refs on origin, each a commit of one small entry: so a ref is a ref Git can delete, and its tip names it alone.
 function seed(origin: string, refs: readonly string[]): void {
   for (const ref of refs) {
@@ -219,7 +245,7 @@ test("with a tiny verify.shareLimit, an addition that would pass the limit is no
   expect.soft(verdictsOf(told)).toEqual(verdictsOf(unshared));
 }, 180_000);
 
-test("a refused deletion is said, and the run goes on with its own store, status and findings", async () => {
+test("a refused deletion is said, and the run still adds to today's ref, with its own status and findings", async () => {
   const { origin, lane } = remote();
   // Origin refuses every deletion and takes every other update.
   const marker = "kit-oracle: deletions are closed here";
@@ -232,20 +258,33 @@ test("a refused deletion is said, and the run goes on with its own store, status
   const runtime = toolchain.runtime(one.root);
   const { stale } = seedDays(origin, runtime);
   const said = new RegExp([marker, ...stale].map(escaped).join("|"));
+  const today = dayRef(runtime, 0);
+  expect(refsOn(origin)).not.toContain(today);
 
+  // The check's deletions are refused, and still it adds what it computed and keeps to today's ref.
   const checked = await one.check();
   expect(reportOf(checked).receipt.files.computed).toBeGreaterThan(0);
+  const checkedFacts = factsIn(one.root);
+  expect(checkedFacts).not.toEqual([]);
   for (const ref of stale) expect(refsOn(origin)).toContain(ref);
   expect.soft(checked.stdout).toMatch(said);
+  expect(refsOn(origin), "today's ref after a check whose deletions were refused").toContain(today);
+  expect.soft(entriesOn(origin, today)).toEqual(expect.arrayContaining(checkedFacts));
   const alone = await one.check("--no-share", "--fresh");
   expect.soft(checked.exitCode).toBe(alone.exitCode);
   expect.soft(reportOf(checked).findings).toEqual(reportOf(alone).findings);
 
   const two = lane("two");
   two.write(LEAF);
+  const tip = tipOf(origin, today);
+  // The verify's deletions are refused too, and still it adds the fact it computed to today's ref.
   const verified = await two.verify();
+  const verifiedFacts = factsIn(two.root);
+  expect(verifiedFacts.filter((path) => !checkedFacts.includes(path))).not.toEqual([]);
   for (const ref of stale) expect(refsOn(origin)).toContain(ref);
   expect.soft(verified.stdout).toMatch(said);
+  expect.soft(tipOf(origin, today), "today's tip after a verify whose deletions were refused").not.toBe(tip);
+  expect.soft(entriesOn(origin, today)).toEqual(expect.arrayContaining(verifiedFacts));
   const unshared = await two.verify("--no-share", "--fresh");
   expect.soft(verified.exitCode).toBe(unshared.exitCode);
   expect.soft(verdictsOf(verified)).toEqual(verdictsOf(unshared));
