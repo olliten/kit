@@ -44,7 +44,7 @@ function git(cwd: string, ...args: string[]): string {
   return result.stdout.trim();
 }
 
-function remote(): { origin: string; lane: (name: string) => Lane } {
+function remote(app: Readonly<Record<string, string>> = APP): { origin: string; lane: (name: string) => Lane } {
   const project = temporaryProjects.open("kit-share-shapes-");
   projects.push(project);
   const origin = join(project.root, "origin.git");
@@ -52,7 +52,7 @@ function remote(): { origin: string; lane: (name: string) => Lane } {
   return {
     origin,
     lane(name) {
-      project.write(Object.fromEntries(Object.entries(APP).map(([path, text]) => [`${name}/${path}`, text])));
+      project.write(Object.fromEntries(Object.entries(app).map(([path, text]) => [`${name}/${path}`, text])));
       const root = join(project.root, name);
       git(root, "init", "--quiet");
       git(root, "remote", "add", "origin", origin);
@@ -212,8 +212,16 @@ test("facts shared in a shape no read writes are counted as rejected, and the re
 
 // What a read computes and keeps is of the shape a read takes back: every entry a fresh read writes under each fact
 // kind, read as the store's reader reads it, passes storedFact. A field Kit writes but storedFact rejects fails here.
+// The app with a source holding what SMALL_APP has none of, an escape and a clock access, so every list a file's
+// facts hold has an element in some file, and an element of the wrong shape in any of them would be seen.
+const STAMP = "src/core/readings/stamp.ts";
+const FILLED_APP: Readonly<Record<string, string>> = {
+  ...APP,
+  [STAMP]: "export const stamp = (): number => Date.now() as any;\n",
+};
+
 test("every fact a read keeps is of the shape storedFact takes for its kind", async () => {
-  const { lane } = remote();
+  const { lane } = remote(FILLED_APP);
   const one = lane("one");
   await one.report("--no-share");
   const store = evidenceStore.directory(one.root);
@@ -225,4 +233,16 @@ test("every fact a read keeps is of the shape storedFact takes for its kind", as
   expect(reaches.flatMap((kind) => read.get(kind) ?? []).length).toBeGreaterThan(0);
   for (const [kind, values] of read)
     values.forEach((value, index) => expect.soft(storedFact(kind, value), `${kind} entry ${index}: ${JSON.stringify(value)}`).toBe(true));
+  // Each list a file's facts hold has an element in at least one file's facts, so storedFact's check of its elements
+  // is exercised: a list empty in every file would pass whatever shape its elements took.
+  const isBody = (value: unknown): value is Body => typeof value === "object" && value !== null && !Array.isArray(value);
+  const elements = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+  const files = (read.get("facts") ?? []).filter(isBody);
+  const lists = [...new Set(files.flatMap(arrays))].sort();
+  expect(lists).toEqual(expect.arrayContaining(["escapes", "accesses"]));
+  for (const list of lists)
+    expect.soft(files.some((value) => elements(value[list]).length > 0), `${list} is empty in every file's facts`).toBe(true);
+  const entries = (list: string): Body[] => files.flatMap((value) => elements(value[list]).filter(isBody));
+  expect.soft(entries("escapes").filter((escape) => String(escape.file).endsWith(STAMP)).length).toBeGreaterThan(0);
+  expect.soft(entries("accesses").some((access) => String(access.file).endsWith(STAMP) && access.kind === "clock")).toBe(true);
 }, 120_000);
