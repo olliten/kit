@@ -25,14 +25,18 @@ function markdown(root: string, folder: string, ignore: readonly string[]): stri
 // binder binds to that claim, refusing a claim it cannot bind and never replacing a file already there.
 export async function runNewProof({ engineRoot, args: given, cwd }: CommandRequest): Promise<CommandResponse> {
   const args = [...given];
-  const option = (name: string): string | undefined => {
+  // A flag's value, or null when the flag is given with no value after it.
+  const option = (name: string): string | null | undefined => {
     const index = args.indexOf(`--${name}`);
-    return index < 0 ? undefined : args.splice(index, 2)[1];
+    if (index < 0) return undefined;
+    const [, value] = args.splice(index, 2);
+    return value === undefined || value.startsWith("--") ? null : value;
   };
   const chosen = option("root");
   const config = option("config");
   const [command, anchor, variant, ...extra] = args;
-  if (command !== "proof" || !anchor || extra.length > 0 || args.some((arg) => arg.startsWith("--")))
+  if (chosen === null || config === null || command !== "proof" || !anchor || extra.length > 0 ||
+      args.some((arg) => arg.startsWith("--")))
     return refused(USAGE);
   if (chosen !== undefined && config === undefined)
     return refused("A different governed root requires its --config path.");
@@ -47,7 +51,7 @@ export async function runNewProof({ engineRoot, args: given, cwd }: CommandReque
   const proof = newProofPath(loaded.config, topics, anchor, variant);
   if ("refusal" in proof) return refused(proof.refusal);
   const target = `${root}/${proof.path}`;
-  if (textFiles.exists(target)) return refused(`A test already exists at ${proof.path}.`);
+  // A file already there has its folder, so making the folder first leaves nothing behind on a refusal.
   textFiles.directory(target.slice(0, target.lastIndexOf("/")));
   if (!textFiles.create(target, proof.text)) return refused(`A test already exists at ${proof.path}.`);
   return { stdout: `${proof.path}\n`, stderr: "", exitCode: 0 };
