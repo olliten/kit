@@ -2,6 +2,9 @@ import { heldKey, storedFact, verdictOf } from "./verdict-reuse.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 const ENTRY = /^(verdicts\/[0-9a-f]{64})\/([0-9a-f]{64})\.json$/;
+// The last part of a day's ref: its date, then the first 16 hex digits of a runtime.
+const DAY_REF = /^(\d{4}-\d{2}-\d{2})-[0-9a-f]{16}$/;
+const MEGABYTE = 1024 * 1024;
 
 // The refs passes are shared on for a runtime at a time: today's, which a run adds to, then yesterday's, so a run
 // just after midnight still finds the day's passes. A pass on another runtime is never shared into this one.
@@ -9,6 +12,27 @@ export function sharedRefs(prefix: string, runtime: string, now: number): readon
   const ref = (time: number): string => `${prefix}/${new Date(time).toISOString().slice(0, 10)}-${runtime.slice(0, 16)}`;
   return [ref(now), ref(now - DAY)];
 }
+
+// The day refs among these that lie under the prefix today's ref lies under, of any runtime, dated before the day
+// before today's ref's: a run deletes them, so only today's and yesterday's stay. A ref of another form stays.
+export function staleRefs(today: string, refs: readonly string[]): string[] {
+  const at = today.lastIndexOf("/");
+  const prefix = today.slice(0, at + 1);
+  const date = DAY_REF.exec(today.slice(at + 1))?.[1];
+  if (at < 0 || date === undefined) return [];
+  const yesterday = new Date(Date.parse(date) - DAY).toISOString().slice(0, 10);
+  return refs.filter((ref) => {
+    const day = ref.startsWith(prefix) ? DAY_REF.exec(ref.slice(prefix.length))?.[1] : undefined;
+    return day !== undefined && day < yesterday;
+  });
+}
+
+// The most bytes of entries a shared ref holds, given `verify.shareLimit` in megabytes: 1024 when not declared.
+export const shareBytes = (megabytes: number = 1024): number => megabytes * MEGABYTE;
+
+// The bytes of entries a ref would hold after an addition: the bytes it holds and each added text's.
+export const bytesAfter = (held: number, added: readonly { readonly text: string }[]): number =>
+  added.reduce((total, entry) => total + new TextEncoder().encode(entry.text).length, held);
 
 // Where a kept pass lies in a shared tree: its kind and key, as the store lays them out without the fan-out.
 export const sharedPath = (kind: string, key: string): string => `${kind}/${key}.json`;

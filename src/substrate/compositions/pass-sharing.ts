@@ -1,4 +1,4 @@
-import { sharedPass, sharedPlace, unshared } from "../../core/readings/shared-passes.js";
+import { bytesAfter, shareBytes, sharedPass, sharedPlace, staleRefs, unshared } from "../../core/readings/shared-passes.js";
 import { evidenceStore } from "../adapters/evidence-store.js";
 import { gitRefs } from "../adapters/git-refs.js";
 
@@ -16,9 +16,15 @@ export interface SharedEntries {
 const PASSES: SharedEntries = { place: sharedPlace, entry: sharedPass };
 
 // What a reading of the shared refs found: how many entries the store gained and how many it rejected, the first
-// ref's tip and the paths its tree holds, which a publish starts from, or why nothing could be read.
+// ref's tip, the paths its tree holds and their bytes, which a publish starts from, or why nothing could be read.
 export type SharedReading =
-  | { readonly read: number; readonly rejected: number; readonly tip: string | null; readonly held: readonly string[] }
+  | {
+      readonly read: number;
+      readonly rejected: number;
+      readonly tip: string | null;
+      readonly held: readonly string[];
+      readonly bytes: number;
+    }
   | { readonly read: 0; readonly rejected: 0; readonly failure: string };
 
 // Keeps in the store every pass on the refs that the store lacks, the first ref's first, so a pass another clone
@@ -52,16 +58,46 @@ export function readShared(root: string, store: string, refs: readonly string[],
       read++;
     });
     const first = tips[0] ?? null;
-    return { read, rejected, tip: first?.tip ?? null, held: first?.files.map((file) => file.path) ?? [] };
+    return { read, rejected, tip: first?.tip ?? null, ...holding(first) };
   } catch (error) {
     return { read: 0, rejected: 0, failure: error instanceof Error ? error.message : String(error) };
   }
 }
 
-// What an addition published, or why not.
+// The paths a ref's tree holds and the bytes of their entries.
+const holding = (
+  tip: { readonly files: readonly { readonly path: string; readonly bytes: number }[] } | null,
+): { readonly held: readonly string[]; readonly bytes: number } => ({
+  held: tip?.files.map((file) => file.path) ?? [],
+  bytes: tip?.files.reduce((total, file) => total + file.bytes, 0) ?? 0,
+});
+
+// The ref as a reading or the last addition left it: its tip, the paths its tree holds and their bytes.
+export type SeenRef = { readonly tip: string | null; readonly held: readonly string[]; readonly bytes?: number };
+
+// What an addition published, with the ref as it left it, or why nothing was.
 type Published =
-  | { readonly published: number; readonly tip: string | null; readonly held: readonly string[] }
+  | { readonly published: number; readonly tip: string | null; readonly held: readonly string[]; readonly bytes: number }
   | { readonly published: 0; readonly failure: string };
+
+// Deletes from origin, in one push, the day refs under the prefix the ref lies under, of any runtime, dated before
+// yesterday: a line saying the deletion was refused, or why the refs could not be listed, or nothing. A refusal
+// never keeps a run from adding to today's ref.
+export function pruneShared(root: string, ref: string): string | null {
+  const said = (error: unknown): string => (error instanceof Error ? error.message : String(error));
+  let stale: string[];
+  try {
+    stale = staleRefs(ref, gitRefs.list(root, ref.slice(0, ref.lastIndexOf("/"))));
+  } catch (error) {
+    return `Listed no stale refs: ${said(error)}\n`;
+  }
+  try {
+    gitRefs.remove(root, stale);
+    return null;
+  } catch (error) {
+    return `Deleted no stale refs: ${stale.length} dated before yesterday, refused: ${said(error)}\n`;
+  }
+}
 
 // Adds to the ref every pass its tree lacks, as one commit on the tip pushed without force, starting from the tip
 // a reading, or the last addition, saw. A moved tip is read again and added on top, a few times: the count
@@ -70,28 +106,34 @@ export const publishPasses = (
   root: string,
   ref: string,
   passes: readonly { readonly path: string; readonly text: string }[],
-  seen: { readonly tip: string | null; readonly held: readonly string[] },
-): Published => publishShared(root, ref, passes, seen, (count) => `kit verify: ${count} passes\n`);
+  seen: SeenRef,
+): Published => publishShared(root, ref, passes, seen, (count) => `kit verify: ${count} passes\n`, shareBytes());
 
 // Adds to the ref every entry its tree lacks, as an addition of passes does, its commit saying how many it adds.
+// An addition that would take the ref past `limit` bytes of entries is not made.
 export function publishShared(
   root: string,
   ref: string,
   entries: readonly { readonly path: string; readonly text: string }[],
-  seen: { readonly tip: string | null; readonly held: readonly string[] },
+  seen: SeenRef,
   message: (count: number) => string,
+  limit: number,
 ): Published {
   let tip = seen.tip;
   let held = seen.held;
+  let bytes = seen.bytes ?? 0;
   try {
     for (let attempt = 1; attempt <= ATTEMPTS; attempt++) {
       const add = unshared(held, entries);
-      if (add.length === 0) return { published: 0, tip, held };
+      if (add.length === 0) return { published: 0, tip, held, bytes };
+      const after = bytesAfter(bytes, add);
+      if (after > limit)
+        return { published: 0, failure: `${ref} would hold ${after} bytes, past the limit of ${limit / shareBytes(1)} megabytes, verify.shareLimit` };
       const advanced = gitRefs.advance(root, ref, tip, add, message(add.length));
-      if (advanced !== null) return { published: add.length, tip: advanced, held: [...held, ...add.map((entry) => entry.path)] };
+      if (advanced !== null) return { published: add.length, tip: advanced, held: [...held, ...add.map((entry) => entry.path)], bytes: after };
       const again = gitRefs.read(root, ref);
       tip = again?.tip ?? null;
-      held = again?.files.map((file) => file.path) ?? [];
+      ({ held, bytes } = holding(again));
     }
     return { published: 0, failure: `${ref} moved on each of ${ATTEMPTS} pushes` };
   } catch (error) {
