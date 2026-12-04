@@ -39,7 +39,14 @@ export function verification(declared: unknown, registered: readonly string[]): 
   )
     throw new Error("verify.share: declare the ref prefix on origin passes are shared under, such as refs/kit-passes, outside refs/heads/ so it is no branch.");
   const capacity = declared["capacity"];
-  const shared = { ...(shareRef === undefined ? {} : { share: shareRef }), ...(capacity === undefined ? {} : { capacity: counted(capacity, "verify.capacity") }) };
+  const limit = declared["shareLimit"];
+  if (limit !== undefined && (typeof limit !== "number" || !Number.isFinite(limit) || limit <= 0))
+    throw new Error("verify.shareLimit: declare the most a shared ref holds, in megabytes, a positive number.");
+  const shared = {
+    ...(shareRef === undefined ? {} : { share: shareRef }),
+    ...(typeof limit === "number" ? { shareLimit: limit } : {}),
+    ...(capacity === undefined ? {} : { capacity: counted(capacity, "verify.capacity") }),
+  };
   const tests = declared["tests"];
   if (tests === undefined) return { checks: rows, ...shared };
   if (Array.isArray(tests)) {

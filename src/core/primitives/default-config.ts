@@ -71,6 +71,8 @@ export interface KitConfig {
     // The ref prefix on `origin` under which kept passes are shared with every other clone, one ref per runtime
     // and day.
     readonly share?: string;
+    // The most a shared ref holds, in megabytes of entries; 1024 when not declared.
+    readonly shareLimit?: number;
   };
   readonly layerNames?: {
     readonly primitives: string;
