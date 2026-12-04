@@ -81,6 +81,10 @@ its config, and its debt in its own baseline.
   changes, and worktrees of one repository share the store. · {#facts-are-keyed-on-their-inputs}
   - Implementation: {{fact-keys}}, {{file-facts}}, {{project-facts}}, {{read-snapshot}}, {{evidence-store}}, {{root-token}}, {{fact-walk}}, {{compiler}}, {{toolchain}}, {{verdict-reuse}}
   - Proof: {{extraction-proof}}, {{small-app}}, {{temporary-project}}
+- Past its size limit the store drops the entries used longest ago, whichever way a run used them, read by
+  key or listed by kind, so what a run needs stays and what no run reads goes first. · {#the-store-keeps-what-runs-use}
+  - Implementation: {{evidence-store}}
+  - Proof: {{temporary-project}}
 - A read through the store equals a read without it, as a snapshot and in its findings, after any sequence of
   edits: the compiler's member and union order, which depends on what it checked first, is never kept. `kit
   check --fresh` reads without the store, and an entry the store can't read is computed again. · {#stored-equals-fresh}
