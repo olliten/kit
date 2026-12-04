@@ -1,4 +1,4 @@
-import { heldKey, verdictOf } from "./verdict-reuse.js";
+import { heldKey, storedFact, verdictOf } from "./verdict-reuse.js";
 
 const DAY = 24 * 60 * 60 * 1000;
 const ENTRY = /^(verdicts\/[0-9a-f]{64})\/([0-9a-f]{64})\.json$/;
@@ -27,19 +27,22 @@ export function sharedPass(path: string, text: string): { readonly kind: string;
   return place === null || verdict === null || heldKey(verdict) !== place.key ? null : place;
 }
 
-// Whether a shared file's text holds states that give the key it lies under, as a pass's or a test's reach must:
-// a key names the states an entry holds, so an entry under another's key is foreign.
-export function keptUnder(text: string, key: string): boolean {
+// Whether a shared fact's text is of the shape a read writes under its kind, and, where its key names the states it
+// holds, as a reach's does, whether they give that key: an entry under another's key is foreign. The text is read
+// as it lies, since the root a stored text stands for changes no shape.
+export function keptUnder(text: string, fact: { readonly kind: string; readonly key: string; readonly byStates: boolean }): boolean {
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
     return false;
   }
+  if (!storedFact(fact.kind, parsed)) return false;
+  if (!fact.byStates) return true;
   const states: unknown = typeof parsed === "object" && parsed !== null && "states" in parsed ? parsed.states : undefined;
   if (typeof states !== "object" || states === null) return false;
   const held = Object.entries(states).flatMap(([path, state]): [string, string][] => (typeof state === "string" ? [[path, state]] : []));
-  return held.length === Object.keys(states).length && heldKey({ states: Object.fromEntries(held) }) === key;
+  return held.length === Object.keys(states).length && heldKey({ states: Object.fromEntries(held) }) === fact.key;
 }
 
 // The passes a ref's tree lacks, by path: a pass already at a path stays, since a key names the states it holds.

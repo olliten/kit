@@ -572,6 +572,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   const failed = lines.filter((line) => line.startsWith("failed ")).length;
   const notes = [
     ...(shared !== undefined && "failure" in shared ? [`Shared no passes: ${shared.failure}\n`] : []),
+    ...(shared !== undefined && shared.rejected > 0 ? [`Shared ${shared.read} passes and facts · rejected ${shared.rejected}\n`] : []),
     ...(unpublished === undefined ? [] : [`Published no ${published > 0 ? "more " : ""}passes: ${unpublished}\n`]),
   ];
   const summary = {
@@ -591,7 +592,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
     unrecordedChecks,
     alone,
     unassigned: unassigned.length,
-    shared: { read: shared?.read ?? 0, published },
+    shared: { read: shared?.read ?? 0, rejected: shared?.rejected ?? 0, published },
     states: { ...held.receipt },
     seconds: (stopwatch.now() - started) / 1000,
   };

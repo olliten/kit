@@ -74,7 +74,10 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
     fresh ? undefined : { reuse: noted.reuse, engine: toolchain.extraction(engineRoot) },
   );
   if (refs !== undefined && shared !== undefined)
-    stdout += ("failure" in shared ? [`Shared no facts: ${shared.failure}\n`] : publishFacts(root, refs[0], noted.computed, shared)).join("");
+    stdout += ("failure" in shared
+      ? [`Shared no facts: ${shared.failure}\n`]
+      : [...(shared.rejected > 0 ? [`Shared ${shared.read} facts · rejected ${shared.rejected}\n`] : []), ...publishFacts(root, refs[0], noted.computed, shared)]
+    ).join("");
   if (!fresh) evidenceStore.prune(store);
   // Missing recording is missing proof, never permission to suspend an enabled execution rule. Each test's pass
   // belongs to the command of the group `kit verify` chose for it.

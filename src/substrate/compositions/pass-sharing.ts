@@ -5,19 +5,21 @@ import { gitRefs } from "../adapters/git-refs.js";
 const ATTEMPTS = 4;
 
 // Which entries of a shared tree a run takes: where each would lie in the store by its path alone, and by its text
-// too, null for a path or text not taken.
+// too, null for a path or text not taken; and, where a wanted entry not taken counts as rejected, the place by its
+// path that makes it so.
 export interface SharedEntries {
   place(path: string): { readonly kind: string; readonly key: string } | null;
   entry(path: string, text: string): { readonly kind: string; readonly key: string } | null;
+  readonly rejects?: (path: string) => { readonly kind: string; readonly key: string } | null;
 }
 
 const PASSES: SharedEntries = { place: sharedPlace, entry: sharedPass };
 
-// What a reading of the shared refs found: how many entries the store gained, the first ref's tip and the paths
-// its tree holds, which a publish starts from, or why nothing could be read.
+// What a reading of the shared refs found: how many entries the store gained and how many it rejected, the first
+// ref's tip and the paths its tree holds, which a publish starts from, or why nothing could be read.
 export type SharedReading =
-  | { readonly read: number; readonly tip: string | null; readonly held: readonly string[] }
-  | { readonly read: 0; readonly failure: string };
+  | { readonly read: number; readonly rejected: number; readonly tip: string | null; readonly held: readonly string[] }
+  | { readonly read: 0; readonly rejected: 0; readonly failure: string };
 
 // Keeps in the store every pass on the refs that the store lacks, the first ref's first, so a pass another clone
 // kept is reused as this clone's own. The clone's copies of other days' refs, which no reading asks for again, go.
@@ -38,17 +40,21 @@ export function readShared(root: string, store: string, refs: readonly string[],
     const files = [...wanted.values()];
     const texts = gitRefs.texts(root, files.map((file) => file.blob));
     let read = 0;
+    let rejected = 0;
     files.forEach((file, index) => {
       const text = texts[index] ?? "";
       const entry = taken.entry(file.path, text);
-      if (entry === null) return;
+      if (entry === null) {
+        if ((taken.rejects?.(file.path) ?? null) !== null) rejected++;
+        return;
+      }
       evidenceStore.write(store, entry.kind, entry.key, text);
       read++;
     });
     const first = tips[0] ?? null;
-    return { read, tip: first?.tip ?? null, held: first?.files.map((file) => file.path) ?? [] };
+    return { read, rejected, tip: first?.tip ?? null, held: first?.files.map((file) => file.path) ?? [] };
   } catch (error) {
-    return { read: 0, failure: error instanceof Error ? error.message : String(error) };
+    return { read: 0, rejected: 0, failure: error instanceof Error ? error.message : String(error) };
   }
 }
 
