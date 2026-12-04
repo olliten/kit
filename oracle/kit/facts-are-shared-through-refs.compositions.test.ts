@@ -194,3 +194,88 @@ test("no origin is said, and --fresh and --no-share neither read nor publish", a
   expect((await three.report("--no-share")).receipt.proofs.computed).toBeGreaterThan(0);
   expect(tipOf(origin, ref)).toBe(tip);
 }, 120_000);
+
+// A commit on the ref, on origin itself, that puts and removes files, as another clone's publish or a torn one would.
+function rewrite(origin: string, ref: string, put: Readonly<Record<string, string>>, drop: readonly string[] = []): void {
+  const data = (text: string): string => `data <<KIT_END\n${text}\nKIT_END\n`;
+  const stream =
+    `commit ${ref}\ncommitter Other <other@example.com> 0 +0000\n${data("other clone")}from ${tipOf(origin, ref)}\n` +
+    Object.entries(put).map(([path, text]) => `M 100644 inline ${path}\n${data(text)}`).join("") +
+    drop.map((path) => `D ${path}\n`).join("") +
+    "done\n";
+  const result = processes.run("git", ["fast-import", "--quiet", "--done"], origin, stream);
+  if (result.status !== 0) throw new Error(`git fast-import: ${result.stderr}`);
+}
+
+// Three entries at a fact's place that no read takes: a file's facts torn under their own key, a body of no fact's
+// shape under a key no file here has, and a reach whose proof is another's under a key its states don't give. The
+// reach the foreign one stands for is dropped, so it lies under no key the store could already hold. Returns the
+// paths no store may keep.
+function rejectThree(origin: string, ref: string): { readonly foreign: readonly string[] } {
+  const shared = factsOn(origin, ref);
+  const torn = shared.find((path) => path.startsWith("facts/"));
+  const reach = shared.find((path) => path.startsWith("reaches/"));
+  if (torn === undefined || reach === undefined) throw new Error(`too few facts: ${shared.join(", ")}`);
+  const kept: { proof: Record<string, unknown>; states: unknown } = JSON.parse(git(origin, "cat-file", "blob", `${ref}:${reach}`));
+  const shapeless = `facts/${sha("no fact's shape")}.json`;
+  const foreignReach = `${reach.slice(0, reach.lastIndexOf("/"))}/${sha("foreign reach")}.json`;
+  rewrite(
+    origin,
+    ref,
+    {
+      [torn]: "{",
+      [shapeless]: JSON.stringify({ unexpected: 1 }),
+      [foreignReach]: JSON.stringify({ ...kept, proof: { ...kept.proof, reached: [], whole: [], declarations: [], uses: [] } }),
+    },
+    [reach],
+  );
+  return { foreign: [shapeless, foreignReach] };
+}
+
+const REJECTED_LINE = /^Shared \d+ (?:passes and )?facts · rejected \d+$/m;
+const verifySummary = (response: CommandResponse): { readonly shared: Record<string, unknown> } => {
+  const line = response.stdout.split("\n").find((each) => each.startsWith("Kit verify {"));
+  if (line === undefined) throw new Error(`no summary: ${response.stdout}${response.stderr}`);
+  return JSON.parse(line.slice("Kit verify ".length));
+};
+
+test("kit check says how many shared facts it took and how many it rejected, and keeps none it rejected", async () => {
+  const { origin, lane } = remote();
+  const one = lane("one");
+  await one.report();
+  const ref = today(one.root);
+
+  // Nothing rejected: no line says so.
+  const clean = await lane("clean").check();
+  expect.soft(clean.stdout).not.toMatch(REJECTED_LINE);
+
+  const { foreign } = rejectThree(origin, ref);
+  const tampered = factsOn(origin, ref);
+  const two = lane("two");
+  const said = await two.check("--report");
+  // Every entry on the ref but the three is taken.
+  expect.soft(said.stdout).toMatch(new RegExp(`^Shared ${tampered.length - 3} facts · rejected 3\\n`, "m"));
+  expect.soft(reportOf(said).findings).toEqual((await two.report("--fresh")).findings);
+  for (const path of foreign) expect.soft(factsIn(two.root)).not.toContain(path);
+}, 120_000);
+
+test("kit verify says how many shared passes and facts it took and how many facts it rejected, in its summary too", async () => {
+  const { origin, lane } = remote();
+  const one = lane("one");
+  await one.verify();
+  const ref = today(one.root);
+
+  // Nothing rejected: the summary says 0 and no line says so.
+  const clean = await lane("clean").verify();
+  expect.soft(clean.stdout).not.toMatch(REJECTED_LINE);
+  expect.soft(verifySummary(clean).shared).toMatchObject({ rejected: 0 });
+
+  const { foreign } = rejectThree(origin, ref);
+  const two = lane("two");
+  const said = await two.verify();
+  const summary = verifySummary(said);
+  expect.soft(summary.shared).toMatchObject({ rejected: 3 });
+  expect.soft(summary.shared["read"]).toBeGreaterThan(0);
+  expect.soft(said.stdout).toMatch(new RegExp(`^Shared ${String(summary.shared["read"])} passes and facts · rejected 3\\n`, "m"));
+  for (const path of foreign) expect.soft(factsIn(two.root)).not.toContain(path);
+}, 120_000);
