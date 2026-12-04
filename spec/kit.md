@@ -86,6 +86,14 @@ its config, and its debt in its own baseline.
   check --fresh` reads without the store, and an entry the store can't read is computed again. · {#stored-equals-fresh}
   - Implementation: {{project-facts}}, {{read-snapshot}}, {{check-run}}, {{evidence-store}}, {{toolchain}}, {{stopwatch}}
   - Proof: {{extraction-proof}}, {{small-app}}, {{snapshot-comparison}}
+- Facts are shared between clones the way passes are. `kit check` and `kit verify` read the facts on the
+  shared ref that the store lacks, and add to the ref the facts they computed that it lacks. A shared fact is
+  used only under the key a fact computed here would have, so a read with shared facts equals a read without
+  them, and every rule still judges the whole snapshot. The ref keeps each fact once by key and drops facts by
+  age. No origin, a refused push or a lost race is said in the output, and the run goes on with its own store.
+  `--fresh` and `--no-share` neither read nor publish. · {#facts-are-shared-through-refs}
+  - Implementation: {{fact-sharing}}, {{shared-facts}}, {{pass-sharing}}, {{shared-passes}}, {{git-refs}}, {{calendar}}, {{check-run}}, {{verify-run}}, {{evidence-store}}, {{toolchain}}, {{verification-configuration}}
+  - Proof: {{temporary-project}}
 - A path the config ignores is never listed or read by {{read-snapshot}}, and an import into it is an error,
   never a missing edge. · {#ignored-paths-are-unread}
   - Implementation: {{kit-configuration}}, {{read-snapshot}}, {{ignored-import}}
