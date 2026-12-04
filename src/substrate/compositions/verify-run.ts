@@ -26,8 +26,9 @@ import { readRecorder } from "../adapters/read-recorder.mjs";
 import { stopwatch } from "../adapters/stopwatch.js";
 import { textFiles } from "../adapters/text-files.js";
 import { toolchain } from "../adapters/toolchain.js";
+import { notingFacts, PASSES_AND_FACTS } from "./fact-sharing.js";
 import { heldStates } from "./held-state.js";
-import { publishPasses, readSharedPasses } from "./pass-sharing.js";
+import { publishShared, readShared } from "./pass-sharing.js";
 import { readConfig } from "./read-config.js";
 import { readStoredSnapshot } from "./read-snapshot.js";
 
@@ -44,8 +45,9 @@ const SKIP = /^(?:node_modules|\..*)$/;
 // finishes, and a check once the checks it needs have passed. A test no group takes fails the gate, since it
 // would never run.
 // `--fresh` reuses and keeps nothing, and `--plan` says what would run without running it. With `share` declared,
-// passes on `origin`'s refs for this runtime join the store before planning, and the run's own are added once each
-// chunk's are kept; sharing that can't happen is said and never fails the gate.
+// passes and facts on `origin`'s refs for this runtime join the store before the read and planning, and the facts
+// the read computed and the run's own passes are added once each chunk's are kept; sharing that can't happen is said
+// and never fails the gate.
 export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Promise<CommandResponse> {
   const option = (name: string): string | undefined => {
     const index = args.indexOf(`--${name}`);
@@ -81,11 +83,13 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   const groups = policy.tests ?? [];
   for (const directory of new Set(groups.flatMap((group) => group.under))) walk(directory);
   const store = evidenceStore.directory(root);
+  const runtime = toolchain.runtime(root);
+  const noted = notingFacts(store);
   // The snapshot is read once, through the store, and only when a group is chosen by reach or a test's coverage is
   // read against the code it ran; it is let go once neither needs it, so the tests run without it held.
   let read: ReturnType<typeof readStoredSnapshot>["snapshot"] | undefined;
   const snapshot = () =>
-    (read ??= readStoredSnapshot(root, loaded.config, { reuse: evidenceStore.at(store), engine: toolchain.extraction(engineRoot) }).snapshot);
+    (read ??= readStoredSnapshot(root, loaded.config, { reuse: noted.reuse, engine: toolchain.extraction(engineRoot) }).snapshot);
   const found = [...new Set(tests)].sort();
   let selection: ReturnType<typeof verificationSelection>;
   let deferredGroup: string | undefined;
@@ -107,6 +111,10 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   } catch (error) {
     return { stdout: "", stderr: `${String(error)}\n`, exitCode: 2 };
   }
+  const share = fresh || args.includes("--no-share") ? undefined : policy.share;
+  const refs = share === undefined ? undefined : sharedRefs(share, runtime, calendar.now());
+  // The passes and facts on the refs join the store before the snapshot is read or a check planned.
+  const shared = refs === undefined ? undefined : readShared(root, store, refs, PASSES_AND_FACTS);
   const chosen = testGroups(found, groups, groups.some((group) => group.reaching !== undefined || group.capabilities !== undefined) ? snapshot().imports : [], capabilityModules(loaded.config));
   if (deferredGroup !== undefined) selection = deferredGroupSelection(deferredGroup, found, groups, chosen);
   const unassigned = found.filter((test) => !chosen.has(test));
@@ -132,7 +140,6 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   const last: Check[] = policy.checks.filter((check) => check.after === "tests").map((check) => ({ id: check.id, line: check.command, afterTests: true }));
   if (!first.some((check) => check.records === true)) read = undefined;
 
-  const runtime = toolchain.runtime(root);
   const kit = toolchain.kit(engineRoot, root);
   // A check whose command runs package scripts is kept under them besides.
   const scripts = toolchain.scripts(root);
@@ -156,10 +163,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
     textFiles.remove(marker);
     return time;
   };
-  const share = fresh || args.includes("--no-share") ? undefined : policy.share;
-  const refs = share === undefined ? undefined : sharedRefs(share, runtime, calendar.now());
-  const shared = refs === undefined ? undefined : readSharedPasses(root, store, refs);
-  // The passes this run kept or reused, as today's shared ref would hold them.
+  // The passes this run kept or reused, as today's shared ref would hold them, beside the facts its read computed.
   const passes: { readonly path: string; readonly text: string }[] = [];
   // Today's ref as the last reading or addition left it, how many passes were added to it, and why the run stopped
   // adding, if it did. The passes kept so far are added once each chunk's are kept, so a run stopped later has
@@ -169,7 +173,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   let unpublished: string | undefined;
   const publish = (): void => {
     if (refs === undefined || seen === undefined || unpublished !== undefined) return;
-    const result = publishPasses(root, refs[0], passes, seen);
+    const result = publishShared(root, refs[0], [...noted.computed, ...passes], seen, (count) => `kit verify: ${count} passes and facts\n`);
     if ("failure" in result) unpublished = result.failure;
     else {
       published += result.published;
