@@ -321,6 +321,10 @@
   - Role: derived
   - Zone: core
   - From: {{claim-proof-binder}}, {{finding}}, {{placement-of}}, {{snapshot}}
+- **new-proof-path** — where a new test for one topic claim and variant goes, the failing test it starts as, or why the claim cannot take one.
+  - Role: derived
+  - Zone: core
+  - From: {{claim-inventory}}, {{claim-proof-binder}}, {{placement-of}}
 - **package-contract** — The literal external import's package root and its selected exact or fallback global contract.
   - Role: derived
   - Zone: core
@@ -521,7 +525,7 @@
   - Role: adapter
   - Zone: substrate
   - Of: []
-- **text-files** — access to plain text files outside a snapshot: configs, baselines and spec listings.
+- **text-files** — access to plain text files outside a snapshot: configs, baselines, spec listings, and a new file created only when none exists.
   - Role: adapter
   - Zone: substrate
   - Of: []
@@ -616,6 +620,10 @@
   - Role: composition
   - Zone: substrate
   - Of: {{compiler-facts}}, {{program-scope}}
+- **new-proof-run** — the `kit new proof` workflow: write one failing test for a topic claim, refusing a claim it cannot bind and a file that already exists.
+  - Role: composition
+  - Zone: substrate
+  - Of: {{command}}, {{config-values}}, {{read-config}}, {{new-proof-path}}, {{text-files}}
 - **pass-sharing** — the workflow that lists the passes on `origin`'s shared refs by kind, fetches those a plan asks for as checked passes, and adds a run's passes to today's ref, again on a moved tip after a growing pause that differs by clone, from the tip the last reading or addition left.
   - Role: composition
   - Zone: substrate
