@@ -210,5 +210,5 @@ so a later gate runs only what an edit can have changed.
   yesterday, so only today's and yesterday's refs remain. A ref holds at most `verify.shareLimit` megabytes of
   entries, 1024 by default; an addition that would pass the limit is not published, and the run says so. A
   deletion or addition that is refused is said in the output, and the run goes on with its own store. · {#shared-refs-stay-small}
-  - Implementation: {{pass-sharing}}, {{git-refs}}, {{shared-passes}}, {{calendar}}, {{verification-configuration}}
+  - Implementation: {{pass-sharing}}, {{git-refs}}, {{shared-passes}}, {{calendar}}, {{check-run}}, {{verify-run}}, {{evidence-store}}, {{toolchain}}, {{verification-configuration}}
   - Proof: {{temporary-project}}
