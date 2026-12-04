@@ -206,3 +206,9 @@ so a later gate runs only what an edit can have changed.
   published. A reading removes the clone's copies of every other ref beside the two it reads. `--plan` reads and does not publish, and `--fresh` and `--no-share` neither read nor publish. · {#passes-are-shared-through-refs}
   - Implementation: {{pass-sharing}}, {{shared-passes}}, {{git-refs}}, {{calendar}}, {{verify-run}}, {{evidence-store}}, {{toolchain}}, {{verification-configuration}}
   - Proof: {{temporary-project}}
+- Shared refs stay small. A run that publishes deletes from `origin` each ref under the share prefix dated before
+  yesterday, so only today's and yesterday's refs remain. A ref holds at most `verify.shareLimit` megabytes of
+  entries, 1024 by default; an addition that would pass the limit is not published, and the run says so. A
+  deletion or addition that is refused is said in the output, and the run goes on with its own store. · {#shared-refs-stay-small}
+  - Implementation: {{pass-sharing}}, {{fact-sharing}}, {{git-refs}}, {{shared-passes}}, {{calendar}}, {{check-run}}, {{verify-run}}, {{evidence-store}}, {{toolchain}}, {{verification-configuration}}
+  - Proof: {{temporary-project}}

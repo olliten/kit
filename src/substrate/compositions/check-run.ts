@@ -12,7 +12,7 @@ import { claimReach } from "../../core/readings/proof-reach.js";
 import { proofOf } from "../../core/readings/placement-of.js";
 import { paidDebt, ratchetFindings, reasonOf, startupCheckRoots, tightenedBaseline } from "../../core/readings/ratchet.js";
 import { engagedRules } from "../../core/readings/rule-switch.js";
-import { sharedRefs } from "../../core/readings/shared-passes.js";
+import { shareBytes, sharedRefs } from "../../core/readings/shared-passes.js";
 import { capabilityModules, testGroups } from "../../core/readings/test-groups.js";
 import { measureFindings, measureKeyPrefix } from "../../core/readings/test-measures.js";
 import { holding, keptRuns, runtimeOf, verdictKind, verdictOf } from "../../core/readings/verdict-reuse.js";
@@ -76,7 +76,10 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
   if (refs !== undefined && shared !== undefined)
     stdout += ("failure" in shared
       ? [`Shared no facts: ${shared.failure}\n`]
-      : [...(shared.rejected > 0 ? [`Shared ${shared.read} facts · rejected ${shared.rejected}\n`] : []), ...publishFacts(root, refs[0], noted.computed, shared)]
+      : [
+          ...(shared.rejected > 0 ? [`Shared ${shared.read} facts · rejected ${shared.rejected}\n`] : []),
+          ...publishFacts(root, refs[0], noted.computed, shared, shareBytes(config.verify?.shareLimit)),
+        ]
     ).join("");
   if (!fresh) evidenceStore.prune(store);
   // Missing recording is missing proof, never permission to suspend an enabled execution rule. Each test's pass

@@ -41,6 +41,7 @@ const CONFIG_KEYS: Keys = {
       checks: { rows: { id: null, command: null, after: null, needs: null } },
       tests: { keys: GROUP, rows: GROUP },
       share: null,
+      shareLimit: null,
       capacity: null,
     },
   },

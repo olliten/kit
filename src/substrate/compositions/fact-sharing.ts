@@ -1,7 +1,7 @@
 import { factKind, factPlace, sharedFact } from "../../core/readings/shared-facts.js";
 import { keptUnder, sharedPass, sharedPath, sharedPlace } from "../../core/readings/shared-passes.js";
 import { evidenceStore } from "../adapters/evidence-store.js";
-import { type SharedEntries, type SharedReading, publishShared, readShared } from "./pass-sharing.js";
+import { type SeenRef, type SharedEntries, type SharedReading, publishShared, pruneShared, readShared } from "./pass-sharing.js";
 
 // A shared fact is taken only in the shape a read writes and under the key a fact computed here would have: a
 // file's or a project's facts lie under the key of the inputs they are read from, which a read here asks for only
@@ -47,14 +47,17 @@ export function notingFacts(store: string): {
   };
 }
 
-// Adds to today's ref the computed facts its tree lacks, from the tip the reading saw: a line to say why none could
-// be added, or nothing.
+// Deletes the day refs dated before yesterday, then adds to today's ref the computed facts its tree lacks, from the
+// tip the reading saw, up to `limit` bytes of entries: a line saying a deletion was refused, a line saying why no
+// facts could be added, or nothing.
 export function publishFacts(
   root: string,
   ref: string,
   facts: readonly { readonly path: string; readonly text: string }[],
-  seen: { readonly tip: string | null; readonly held: readonly string[] },
+  seen: SeenRef,
+  limit: number,
 ): string[] {
-  const result = publishShared(root, ref, facts, seen, (count) => `kit: ${count} facts\n`);
-  return "failure" in result ? [`Published no facts: ${result.failure}\n`] : [];
+  const pruned = pruneShared(root, ref);
+  const result = publishShared(root, ref, facts, seen, (count) => `kit: ${count} facts\n`, limit);
+  return [...(pruned === null ? [] : [pruned]), ...("failure" in result ? [`Published no facts: ${result.failure}\n`] : [])];
 }

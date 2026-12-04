@@ -14,7 +14,7 @@ import { testMeasures } from "../../core/readings/test-measures.js";
 import { testRuns } from "../../core/readings/test-runs.js";
 import { ranLines } from "../../core/readings/coverage-report.js";
 import { functionsRun } from "../../core/readings/ran-code.js";
-import { sharedPath, sharedRefs } from "../../core/readings/shared-passes.js";
+import { shareBytes, sharedPath, sharedRefs } from "../../core/readings/shared-passes.js";
 import { appPath, heldKey, heldKeys, heldPath, holding, loadedBeside, pathUses, runtimeOf, verdictKind, verdictOf } from "../../core/readings/verdict-reuse.js";
 import { testLine } from "../../core/readings/verification-configuration.js";
 import { calendar } from "../adapters/calendar.js";
@@ -28,7 +28,7 @@ import { textFiles } from "../adapters/text-files.js";
 import { toolchain } from "../adapters/toolchain.js";
 import { notingFacts, PASSES_AND_FACTS } from "./fact-sharing.js";
 import { heldStates } from "./held-state.js";
-import { publishShared, readShared } from "./pass-sharing.js";
+import { type SeenRef, publishShared, pruneShared, readShared } from "./pass-sharing.js";
 import { readConfig } from "./read-config.js";
 import { readStoredSnapshot } from "./read-snapshot.js";
 
@@ -168,16 +168,21 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   // Today's ref as the last reading or addition left it, how many passes were added to it, and why the run stopped
   // adding, if it did. The passes kept so far are added once each chunk's are kept, so a run stopped later has
   // still shared them; after a failure the run adds nothing more.
-  let seen = shared === undefined || "failure" in shared ? undefined : { tip: shared.tip, held: shared.held };
+  // The run's first addition is preceded by its one deletion of the day refs dated before yesterday, whose refusal
+  // is a note and never stops an addition.
+  let seen: SeenRef | undefined = shared === undefined || "failure" in shared ? undefined : { tip: shared.tip, held: shared.held, bytes: shared.bytes };
+  const limit = shareBytes(policy.shareLimit);
   let published = 0;
   let unpublished: string | undefined;
+  let pruned: string | null | undefined;
   const publish = (): void => {
     if (refs === undefined || seen === undefined || unpublished !== undefined) return;
-    const result = publishShared(root, refs[0], [...noted.computed, ...passes], seen, (count) => `kit verify: ${count} passes and facts\n`);
+    pruned ??= pruneShared(root, refs[0]);
+    const result = publishShared(root, refs[0], [...noted.computed, ...passes], seen, (count) => `kit verify: ${count} passes and facts\n`, limit);
     if ("failure" in result) unpublished = result.failure;
     else {
       published += result.published;
-      seen = { tip: result.tip, held: result.held };
+      seen = { tip: result.tip, held: result.held, bytes: result.bytes };
     }
   };
   // The outermost functions a test ran in each file its coverage lists.
@@ -573,6 +578,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   const notes = [
     ...(shared !== undefined && "failure" in shared ? [`Shared no passes: ${shared.failure}\n`] : []),
     ...(shared !== undefined && shared.rejected > 0 ? [`Shared ${shared.read} passes and facts · rejected ${shared.rejected}\n`] : []),
+    ...(typeof pruned === "string" ? [pruned] : []),
     ...(unpublished === undefined ? [] : [`Published no ${published > 0 ? "more " : ""}passes: ${unpublished}\n`]),
   ];
   const summary = {
