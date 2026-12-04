@@ -11,7 +11,8 @@ export interface EvidenceStore {
   write(store: string, kind: string, key: string, text: string): void;
   // Every entry of one kind, each as its text.
   entries(store: string, kind: string): string[];
-  prune(store: string): void;
+  // Drops the entries used longest ago until the store fits `limit` bytes, by default KIT_STORE_MAX_BYTES or 2 GiB.
+  prune(store: string, limit?: number): void;
   // The store as one reader and writer of its entries, as extraction takes it.
   at(store: string): {
     read(kind: string, key: string): string | undefined;
@@ -114,8 +115,7 @@ export const evidenceStore: EvidenceStore = {
       entries: (kind) => evidenceStore.entries(store, kind),
     };
   },
-  prune(store) {
-    const limit = Number(process.env["KIT_STORE_MAX_BYTES"]) || DEFAULT_MAX_BYTES;
+  prune(store, limit = Number(process.env["KIT_STORE_MAX_BYTES"]) || DEFAULT_MAX_BYTES) {
     const entries = files(store).sort((a, b) => a.used - b.used);
     let total = entries.reduce((sum, entry) => sum + entry.bytes, 0);
     for (const entry of entries) {
