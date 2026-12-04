@@ -48,6 +48,23 @@ function files(directory: string): { readonly path: string; readonly bytes: numb
   });
 }
 
+// Reads an entry and marks it used now; undefined when it is gone.
+function use(path: string): string | undefined {
+  let text;
+  try {
+    text = readFileSync(path, "utf8");
+  } catch {
+    return undefined;
+  }
+  const now = new Date();
+  try {
+    utimesSync(path, now, now);
+  } catch {
+    // An entry another run evicted meanwhile was still read whole.
+  }
+  return text;
+}
+
 export const evidenceStore: EvidenceStore = {
   // Worktrees of one repository share the store through the common Git directory; outside Git it is per root.
   directory(root) {
@@ -71,20 +88,7 @@ export const evidenceStore: EvidenceStore = {
   },
   // A read marks the entry used, so eviction keeps what runs keep asking for.
   read(store, kind, key) {
-    const path = pathOf(store, kind, key);
-    let text;
-    try {
-      text = readFileSync(path, "utf8");
-    } catch {
-      return undefined;
-    }
-    const now = new Date();
-    try {
-      utimesSync(path, now, now);
-    } catch {
-      // An entry another run evicted meanwhile was still read whole.
-    }
-    return text;
+    return use(pathOf(store, kind, key));
   },
   // Written beside its place and renamed into it, so a reader never sees half an entry; a key names its content,
   // so two writers of one key write the same thing.
@@ -99,13 +103,11 @@ export const evidenceStore: EvidenceStore = {
       rmSync(temporary, { force: true });
     }
   },
+  // Listing an entry is a use of it too, so eviction keeps what runs list as well as what they read by key.
   entries(store, kind) {
     return files(join(store, kind)).flatMap((entry) => {
-      try {
-        return [readFileSync(entry.path, "utf8")];
-      } catch {
-        return [];
-      }
+      const text = use(entry.path);
+      return text === undefined ? [] : [text];
     });
   },
   at(store) {
