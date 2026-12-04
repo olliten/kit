@@ -187,3 +187,114 @@ export function holding<T extends Held>(entries: readonly T[], states: ReadonlyM
 // Where an entry is kept among its subject's: one per distinct set of states, so reads of one subject on different
 // trees, such as two worktrees' edits, each keep theirs.
 export const heldKey = (entry: Held): string => digest(JSON.stringify(Object.entries(entry.states).sort()));
+
+// A stored fact is read back only when it is exactly what a read writes, so a body another version, a torn writer
+// or a hand edit left under a valid key is computed again rather than used or crashing the read. Each shape is a
+// test of one parsed value; a record holds every field it requires, and no field it doesn't know.
+type Shape = (value: unknown) => boolean;
+type Fields = Readonly<Record<string, Shape>>;
+const text: Shape = (value) => typeof value === "string";
+const count: Shape = (value) => typeof value === "number";
+const flag: Shape = (value) => typeof value === "boolean";
+const only =
+  (...values: readonly unknown[]): Shape =>
+  (value) =>
+    values.includes(value);
+const orNull =
+  (shape: Shape): Shape =>
+  (value) =>
+    value === null || shape(value);
+const list =
+  (item: Shape): Shape =>
+  (value) =>
+    Array.isArray(value) && value.every(item);
+const fieldShape = (required: Fields, optional: Fields, name: string): Shape | undefined =>
+  Object.hasOwn(required, name) ? required[name] : Object.hasOwn(optional, name) ? optional[name] : undefined;
+const record =
+  (required: Fields, optional: Fields = {}): Shape =>
+  (value) =>
+    isRecord(value) &&
+    Object.keys(required).every((name) => Object.hasOwn(value, name)) &&
+    Object.entries(value).every(([name, field]) => fieldShape(required, optional, name)?.(field) === true);
+
+const named = record({ file: text, name: text });
+const native = { nativeAuthority: list(record({ root: named, bases: list(named) }, { windowOnly: only(true) })) };
+const diagnostic = record({
+  file: orNull(text),
+  code: count,
+  message: text,
+  start: orNull(count),
+  length: orNull(count),
+  category: only("warning", "error", "suggestion", "message"),
+});
+const FILE_FACTS = record({
+  diagnostics: list(diagnostic),
+  imports: list(
+    record({ file: text, specifier: text, target: orNull(text), typeOnly: flag }, { declarationTarget: text, namedImports: orNull(list(text)) }),
+  ),
+  exports: list(
+    record(
+      {
+        file: text,
+        name: text,
+        declarationFile: text,
+        explicit: flag,
+        any: flag,
+        unknown: flag,
+        primitive: flag,
+        union: flag,
+        satisfies: orNull(text),
+        resultType: orNull(named),
+      },
+      { acceptsBehaviour: only(true) },
+    ),
+  ),
+  globals: list(
+    record(
+      { file: text, name: text, start: count, declarationFile: orNull(text), runtime: flag },
+      { selection: text, value: flag, ...native },
+    ),
+  ),
+  escapes: list(
+    record({ file: text, start: count, kind: only("any", "assertion", "non-null", "ignore", "nocheck", "expect-error") }, { site: text }),
+  ),
+  parameters: list(
+    record({ file: text, start: count, name: text, callable: flag, accessor: flag, executable: flag, types: list(named) }, native),
+  ),
+  contracts: list(
+    record({ file: text, name: text, operations: list(text), type: orNull(named) }, { ports: list(named), ...native }),
+  ),
+  accesses: list(
+    record({ file: text, start: count, kind: only("clock", "randomness", "dynamic", "native") }, { site: text, ...native }),
+  ),
+  constructions: list(
+    record({ file: text, start: count, types: list(named), spread: flag, callable: flag }, { site: text }),
+  ),
+  termSources: list(record({ file: text, factOnly: flag })),
+  termTypes: list(
+    record({
+      file: text,
+      name: text,
+      properties: list(
+        record({ name: text, types: list(named), absence: list(only("undefined", "null")), other: flag, unsupported: flag }),
+      ),
+    }),
+  ),
+  functions: list(
+    record({ file: text, name: text, line: count, id: text, holder: orNull(text), lines: count }, { start: count, end: count }),
+  ),
+  size: orNull(record({ file: text, statements: count, calls: list(text) }, { forwards: list(text) })),
+});
+const PROJECT_FACTS = record({ diagnostics: list(diagnostic) });
+const REACH = record({
+  proof: record(
+    { file: text, reached: list(text), whole: list(text) },
+    { declarations: list(named), uses: list(record({ from: text, to: text })) },
+  ),
+  states: (value) => isRecord(value) && Object.values(value).every(text),
+});
+
+// Whether a parsed entry of a fact kind is of the shape a read writes under it: a file's facts, a project's own, or
+// a test's reach.
+export const storedFact = (kind: string, value: unknown): boolean =>
+  kind === "facts" ? FILE_FACTS(value) : kind === "project" ? PROJECT_FACTS(value) : kind.startsWith("reaches/") && REACH(value);
