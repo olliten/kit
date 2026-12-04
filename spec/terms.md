@@ -377,6 +377,10 @@
   - Role: derived
   - Zone: core
   - From: {{reference}}, {{topic}}, {{finding}}, {{snapshot}}
+- **shared-facts** — where facts are shared on `origin`: which entries of the store are facts a read computed, and which paths of a shared tree are facts, with the kind and key each lies under in the store.
+  - Role: derived
+  - Zone: core
+  - From: []
 - **shared-passes** — where passes are shared on `origin`: the refs a run reads and the one it adds to, the path of a pass in their trees, which shared entries are passes, and what a ref lacks.
   - Role: derived
   - Zone: core
@@ -449,7 +453,7 @@
   - Role: adapter
   - Zone: substrate
   - Of: {{browser-execution}}
-- **calendar** — access to the wall-clock time, which names the day a shared pass is published under.
+- **calendar** — access to the wall-clock time, which names the day a shared pass or fact is published under.
   - Role: adapter
   - Zone: substrate
   - Of: []
@@ -535,7 +539,7 @@
 - **check-run** — the `kit check` workflow: read the governed root, run the gate and fail on what the baseline doesn't hold and on what it holds that is paid.
   - Role: composition
   - Zone: substrate
-  - Of: {{baseline-files}}, {{check-paths}}, {{claim-runs}}, {{command}}, {{debt-comparison}}, {{debt-policy}}, {{evidence-store}}, {{gate}}, {{held-state}}, {{independent-runs}}, {{invocation-passes}}, {{placement-of}}, {{proof-reach}}, {{ratchet}}, {{read-config}}, {{read-snapshot}}, {{rule-switch}}, {{stopwatch}}, {{test-groups}}, {{test-measures}}, {{text-files}}, {{toolchain}}, {{verdict-reuse}}, {{verdict}}, {{verification-configuration}}
+  - Of: {{baseline-files}}, {{calendar}}, {{check-paths}}, {{claim-runs}}, {{command}}, {{debt-comparison}}, {{debt-policy}}, {{evidence-store}}, {{fact-sharing}}, {{gate}}, {{held-state}}, {{independent-runs}}, {{invocation-passes}}, {{placement-of}}, {{proof-reach}}, {{ratchet}}, {{read-config}}, {{read-snapshot}}, {{rule-switch}}, {{shared-passes}}, {{stopwatch}}, {{test-groups}}, {{test-measures}}, {{text-files}}, {{toolchain}}, {{verdict-reuse}}, {{verdict}}, {{verification-configuration}}
 - **configuration-runner** — the workflow that loads the configuration readers once for an app's scripts that run under plain Node.
   - Role: composition
   - Zone: substrate
@@ -560,6 +564,10 @@
   - Role: composition
   - Zone: substrate
   - Of: {{default-config}}, {{evidence-store}}, {{read-snapshot}}, {{small-app}}, {{snapshot}}, {{temporary-project}}
+- **fact-sharing** — the workflow that keeps the facts on `origin`'s shared refs that the store lacks before a read, hands the read a store that notes each fact it computes, and adds those to today's ref.
+  - Role: composition
+  - Zone: substrate
+  - Of: {{evidence-store}}, {{pass-sharing}}, {{shared-facts}}, {{shared-passes}}
 - **fact-walk** — the one walk over a program's checked sources that hands every node to each recorder it is given.
   - Role: composition
   - Zone: substrate
@@ -600,7 +608,7 @@
   - Role: composition
   - Zone: substrate
   - Of: {{command}}, {{config-values}}, {{read-config}}, {{new-proof-path}}, {{text-files}}
-- **pass-sharing** — the workflow that keeps the passes on `origin`'s shared refs in the local store, and adds a run's passes to today's ref, again on a moved tip, from the tip the last reading or addition left.
+- **pass-sharing** — the workflow that keeps the entries on `origin`'s shared refs a run takes, passes or facts, in the local store, and adds a run's entries to today's ref, again on a moved tip, from the tip the last reading or addition left.
   - Role: composition
   - Zone: substrate
   - Of: {{evidence-store}}, {{git-refs}}, {{shared-passes}}
@@ -683,7 +691,7 @@
 - **verify-run** — the `kit verify` workflow: run each declared check and test whose last pass read paths that changed since, and keep each pass with the state of what it read.
   - Role: composition
   - Zone: substrate
-  - Of: {{batch-attribution}}, {{calendar}}, {{command-schedule}}, {{command}}, {{compiler}}, {{config-values}}, {{coverage-provider}}, {{coverage-report}}, {{evidence-store}}, {{execution-context}}, {{fact-keys}}, {{filesystem}}, {{held-state}}, {{invocation-evidence}}, {{invocation-passes}}, {{pass-sharing}}, {{processes}}, {{ran-code}}, {{read-config}}, {{read-recorder}}, {{read-snapshot}}, {{runs}}, {{selection}}, {{shared-passes}}, {{stopwatch}}, {{test-groups}}, {{test-measures}}, {{test-runs}}, {{text-files}}, {{toolchain}}, {{verdict-reuse}}, {{verdict}}, {{verification-configuration}}, {{verification-selection}}
+  - Of: {{batch-attribution}}, {{calendar}}, {{command-schedule}}, {{command}}, {{compiler}}, {{config-values}}, {{coverage-provider}}, {{coverage-report}}, {{evidence-store}}, {{execution-context}}, {{fact-keys}}, {{fact-sharing}}, {{filesystem}}, {{held-state}}, {{invocation-evidence}}, {{invocation-passes}}, {{pass-sharing}}, {{processes}}, {{ran-code}}, {{read-config}}, {{read-recorder}}, {{read-snapshot}}, {{runs}}, {{selection}}, {{shared-passes}}, {{stopwatch}}, {{test-groups}}, {{test-measures}}, {{test-runs}}, {{text-files}}, {{toolchain}}, {{verdict-reuse}}, {{verdict}}, {{verification-configuration}}, {{verification-selection}}
 
 ## Supporting vocabulary and roles
 

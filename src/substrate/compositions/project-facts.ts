@@ -21,7 +21,7 @@ import { sourceSize } from "./source-size.js";
 import { syntaxReading } from "./syntax-reading.js";
 import { termRecorder } from "./term-recorder.js";
 import { testReach } from "./test-reach.js";
-import { heldKey, holding } from "../../core/readings/verdict-reuse.js";
+import { heldKey, holding, storedFact } from "../../core/readings/verdict-reuse.js";
 
 type Project = CompilerFacts["projects"][number];
 type Diagnostic = Project["diagnostics"][number];
@@ -253,15 +253,18 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
   // A reach recorded before it held its uses is never read back: the key names what a reach holds.
   const reachesOf = (path: string): string => `reaches/${digest(`reach-uses\u0000${keyOf(path)}`)}`;
 
-  const stored = <T>(kind: string, key: string): T | undefined => {
-    const text = reuse?.read(kind, key);
-    if (text === undefined) return undefined;
+  // An entry the store can't read as the fact a read writes under its kind is absent, so it is computed again.
+  const readBack = <T>(kind: string, text: string): T | undefined => {
     try {
       const value: T = JSON.parse(withRoot(text, appRoot));
-      return value;
+      return storedFact(kind, value) ? value : undefined;
     } catch {
       return undefined;
     }
+  };
+  const stored = <T>(kind: string, key: string): T | undefined => {
+    const text = reuse?.read(kind, key);
+    return text === undefined ? undefined : readBack<T>(kind, text);
   };
   const fileKeys = new Map(own.concat(walked.filter((sf) => sf.isDeclarationFile)).map((sf) => [local(sf.fileName), keyOf(local(sf.fileName))]));
   const facts = new Map<string, FileFacts>();
@@ -271,14 +274,8 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
   }
   const proofs = new Map<string, StoredProof>();
   for (const sf of proofFiles) {
-    const kept = (reuse?.entries(reachesOf(local(sf.fileName))) ?? []).flatMap((text) => {
-      try {
-        const value: StoredReach = JSON.parse(withRoot(text, appRoot));
-        return [value];
-      } catch {
-        return [];
-      }
-    });
+    const kind = reachesOf(local(sf.fileName));
+    const kept = (reuse?.entries(kind) ?? []).flatMap((text) => readBack<StoredReach>(kind, text) ?? []);
     const found = holding(kept, digests);
     if (found !== undefined) proofs.set(local(sf.fileName), found.proof);
   }

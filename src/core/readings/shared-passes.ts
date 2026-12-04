@@ -27,6 +27,21 @@ export function sharedPass(path: string, text: string): { readonly kind: string;
   return place === null || verdict === null || heldKey(verdict) !== place.key ? null : place;
 }
 
+// Whether a shared file's text holds states that give the key it lies under, as a pass's or a test's reach must:
+// a key names the states an entry holds, so an entry under another's key is foreign.
+export function keptUnder(text: string, key: string): boolean {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch {
+    return false;
+  }
+  const states: unknown = typeof parsed === "object" && parsed !== null && "states" in parsed ? parsed.states : undefined;
+  if (typeof states !== "object" || states === null) return false;
+  const held = Object.entries(states).flatMap(([path, state]): [string, string][] => (typeof state === "string" ? [[path, state]] : []));
+  return held.length === Object.keys(states).length && heldKey({ states: Object.fromEntries(held) }) === key;
+}
+
 // The passes a ref's tree lacks, by path: a pass already at a path stays, since a key names the states it holds.
 export function unshared(
   held: readonly string[],

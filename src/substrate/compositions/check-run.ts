@@ -12,14 +12,17 @@ import { claimReach } from "../../core/readings/proof-reach.js";
 import { proofOf } from "../../core/readings/placement-of.js";
 import { paidDebt, ratchetFindings, reasonOf, startupCheckRoots, tightenedBaseline } from "../../core/readings/ratchet.js";
 import { engagedRules } from "../../core/readings/rule-switch.js";
+import { sharedRefs } from "../../core/readings/shared-passes.js";
 import { capabilityModules, testGroups } from "../../core/readings/test-groups.js";
 import { measureFindings, measureKeyPrefix } from "../../core/readings/test-measures.js";
 import { holding, keptRuns, runtimeOf, verdictKind, verdictOf } from "../../core/readings/verdict-reuse.js";
 import { testLine } from "../../core/readings/verification-configuration.js";
+import { calendar } from "../adapters/calendar.js";
 import { evidenceStore } from "../adapters/evidence-store.js";
 import { stopwatch } from "../adapters/stopwatch.js";
 import { textFiles } from "../adapters/text-files.js";
 import { toolchain } from "../adapters/toolchain.js";
+import { notingFacts, publishFacts, readSharedFacts } from "./fact-sharing.js";
 import { heldStates } from "./held-state.js";
 import { readConfig } from "./read-config.js";
 import { readStoredSnapshot } from "./read-snapshot.js";
@@ -39,7 +42,9 @@ function baselineTexts(path: string, optional: boolean): { path: string; text: s
 // What each test ran comes from the passes `kit verify` kept, while each still holds.
 // A baseline entry whose debt is paid fails until `--tighten` shrinks the baseline to what is left. `--report`
 // prints the findings and the paid entries, each with the reason its entry carries. A pending finding is one
-// stdout line with its declared reason, and never fails.
+// stdout line with its declared reason, and never fails. With `share` declared, the facts on `origin`'s refs for
+// this runtime that the store lacks join it before the read, and the facts the read computed are added to today's;
+// sharing that can't happen is said and never changes the outcome. `--fresh` and `--no-share` share nothing.
 export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promise<CommandResponse> {
   let stdout = "";
   let stderr = "";
@@ -57,22 +62,24 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
   const { config } = loaded;
   const store = evidenceStore.directory(root);
   const started = stopwatch.now();
+  const runtime = toolchain.runtime(root);
+  const fresh = args.includes("--fresh");
+  const share = fresh || args.includes("--no-share") ? undefined : config.verify?.share;
+  const refs = share === undefined ? undefined : sharedRefs(share, runtime, calendar.now());
+  const shared = refs === undefined ? undefined : readSharedFacts(root, store, refs);
+  const noted = notingFacts(store);
   const { snapshot, receipt: extraction } = readStoredSnapshot(
     root,
     config,
-    args.includes("--fresh")
-      ? undefined
-      : {
-          reuse: evidenceStore.at(store),
-          engine: toolchain.extraction(engineRoot),
-        },
+    fresh ? undefined : { reuse: noted.reuse, engine: toolchain.extraction(engineRoot) },
   );
-  if (!args.includes("--fresh")) evidenceStore.prune(store);
+  if (refs !== undefined && shared !== undefined)
+    stdout += ("failure" in shared ? [`Shared no facts: ${shared.failure}\n`] : publishFacts(root, refs[0], noted.computed, shared)).join("");
+  if (!fresh) evidenceStore.prune(store);
   // Missing recording is missing proof, never permission to suspend an enabled execution rule. Each test's pass
   // belongs to the command of the group `kit verify` chose for it.
   const groups = config.verify?.tests ?? [];
   const records = groups.length > 0 && groups.every((group) => group.command.includes("{dir}"));
-  const runtime = toolchain.runtime(root);
   const scripts = toolchain.scripts(root);
   const kit = toolchain.kit(engineRoot, root);
   const states = new Map<string, string>();

@@ -246,4 +246,4 @@ The coverage provider runs inside vitest: it extends the installed `@vitest/cove
 beside Kit, and writes each test file's report apart, so it holds the file system the reports need.
 
 The git-refs adapter runs `git` against `origin` alone, so it holds the processes capability as the processes
-adapter does; the calendar reads the wall clock only to name the day a shared pass is published under.
+adapter does; the calendar reads the wall clock only to name the day a shared pass or fact is published under.
