@@ -478,6 +478,31 @@ export function testReach(
     }
     return piece;
   };
+  // The compiler widens a union of object literals by giving a literal that lacks a property an optional
+  // `undefined` one, kept for the whole program by name and declared by whichever literal it widened first. Such a
+  // property is borrowed: it declares nothing of its own receiver's.
+  const borrowed = (property: ts.Symbol): boolean =>
+    (property.flags & ts.SymbolFlags.Optional) !== 0 &&
+    (property.flags & ts.SymbolFlags.Transient) !== 0 &&
+    (checker.getTypeOfSymbol(property).flags & ts.TypeFlags.Undefined) !== 0 &&
+    (property.declarations ?? []).every((declaration) => ts.isObjectLiteralExpression(declaration.parent));
+  // The declarations a property read can run: those its receiver's type holds, part by part for a union, so
+  // what the checker happened to check first never adds a declaration.
+  const heldBy = (name: ts.Identifier, symbol: ts.Symbol): readonly ts.Declaration[] => {
+    if (!ts.isPropertyAccessExpression(name.parent)) return symbol.declarations ?? [];
+    const receiver = checker.getApparentType(
+      checker.getNonNullableType(checker.getTypeAtLocation(name.parent.expression)),
+    );
+    if (!receiver.isUnion()) return borrowed(symbol) ? [] : (symbol.declarations ?? []);
+    return [
+      ...new Set(
+        receiver.types.flatMap((part) => {
+          const property = checker.getPropertyOfType(checker.getApparentType(part), name.text);
+          return property === undefined || borrowed(property) ? [] : (property.declarations ?? []);
+        }),
+      ),
+    ];
+  };
   const code = (root: ts.Node): Piece => {
     const piece = empty();
     const sf = root.getSourceFile();
@@ -516,7 +541,7 @@ export function testReach(
           const property =
             (ts.isPropertyAccessExpression(node.parent) && node.parent.name === node) ||
             (ts.isQualifiedName(node.parent) && node.parent.right === node);
-          const declarations = symbol.declarations ?? [];
+          const declarations = property ? heldBy(node, symbol) : (symbol.declarations ?? []);
           if ((symbol.flags & ts.SymbolFlags.Alias) !== 0) piece.whole.add(local(sf.fileName));
           else if (!declarations.some((declaration) => within(declaration, root))) {
             const runtime = declarations.filter(
