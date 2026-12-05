@@ -1,4 +1,4 @@
-import { bytesAfter, shareBytes, sharedPass, sharedPlace, staleRefs, unshared } from "../../core/readings/shared-passes.js";
+import { aheadOf, bytesAfter, shareBytes, sharedPass, sharedPlace, staleRefs, unshared } from "../../core/readings/shared-passes.js";
 import { evidenceStore } from "../adapters/evidence-store.js";
 import { gitRefs } from "../adapters/git-refs.js";
 
@@ -81,16 +81,20 @@ type Published =
   | { readonly published: 0; readonly failure: string };
 
 // Deletes from origin, in one push, the day refs under the prefix the ref lies under, of any runtime, dated before
-// yesterday: a line saying the deletion was refused, or why the refs could not be listed, or nothing. A refusal
+// yesterday: a line saying the deletion was refused or held back, or why the refs could not be listed, or nothing.
+// While today is more than a day past the newest day ref, as under a clock set ahead, nothing is deleted. A refusal
 // never keeps a run from adding to today's ref.
 export function pruneShared(root: string, ref: string): string | null {
   const said = (error: unknown): string => (error instanceof Error ? error.message : String(error));
-  let stale: string[];
+  let listed: string[];
   try {
-    stale = staleRefs(ref, gitRefs.list(root, ref.slice(0, ref.lastIndexOf("/"))));
+    listed = gitRefs.list(root, ref.slice(0, ref.lastIndexOf("/")));
   } catch (error) {
     return `Listed no stale refs: ${said(error)}\n`;
   }
+  const newest = aheadOf(ref, listed);
+  if (newest !== null) return `Deleted no stale refs: the newest is dated ${newest}, more than a day before today\n`;
+  const stale = staleRefs(ref, listed);
   try {
     gitRefs.remove(root, stale);
     return null;

@@ -13,18 +13,41 @@ export function sharedRefs(prefix: string, runtime: string, now: number): readon
   return [ref(now), ref(now - DAY)];
 }
 
-// The day refs among these that lie under the prefix today's ref lies under, of any runtime, dated before the day
-// before today's ref's: a run deletes them, so only today's and yesterday's stay. A ref of another form stays.
-export function staleRefs(today: string, refs: readonly string[]): string[] {
+// The prefix today's ref lies under, with its closing slash, and today's date, or null when the ref is no day ref.
+function dayOf(today: string): { readonly prefix: string; readonly date: string } | null {
   const at = today.lastIndexOf("/");
-  const prefix = today.slice(0, at + 1);
   const date = DAY_REF.exec(today.slice(at + 1))?.[1];
-  if (at < 0 || date === undefined) return [];
-  const yesterday = new Date(Date.parse(date) - DAY).toISOString().slice(0, 10);
-  return refs.filter((ref) => {
+  return at < 0 || date === undefined ? null : { prefix: today.slice(0, at + 1), date };
+}
+
+// The date of each of these that is a day ref under the prefix, of any runtime; a ref of another form has none.
+const datesUnder = (prefix: string, refs: readonly string[]): string[] =>
+  refs.flatMap((ref) => {
     const day = ref.startsWith(prefix) ? DAY_REF.exec(ref.slice(prefix.length))?.[1] : undefined;
-    return day !== undefined && day < yesterday;
+    return day === undefined ? [] : [day];
   });
+
+const dayBefore = (date: string): string => new Date(Date.parse(date) - DAY).toISOString().slice(0, 10);
+
+// The date of the newest day ref among these under the prefix today's ref lies under, when today's ref is dated more
+// than a day past it, as under a clock set ahead; null otherwise, and when there is no such ref. Today's ref itself
+// never counts: a run's own earlier addition, under the same clock, says nothing of the date other clones keep.
+export function aheadOf(today: string, refs: readonly string[]): string | null {
+  const day = dayOf(today);
+  if (day === null) return null;
+  const others = refs.filter((ref) => ref !== today);
+  const newest = datesUnder(day.prefix, others).reduce<string | null>((latest, date) => (latest === null || date > latest ? date : latest), null);
+  return newest !== null && newest < dayBefore(day.date) ? newest : null;
+}
+
+// The day refs among these that lie under the prefix today's ref lies under, of any runtime, dated before the day
+// before today's ref's: a run deletes them, so only today's and yesterday's stay. A ref of another form stays. While
+// today's ref is dated more than a day past the newest of them, none is stale, so a clock set ahead deletes nothing.
+export function staleRefs(today: string, refs: readonly string[]): string[] {
+  const day = dayOf(today);
+  if (day === null || aheadOf(today, refs) !== null) return [];
+  const yesterday = dayBefore(day.date);
+  return refs.filter((ref) => datesUnder(day.prefix, [ref]).some((date) => date < yesterday));
 }
 
 // The most bytes of entries a shared ref holds, given `verify.shareLimit` in megabytes: 1024 when not declared.
