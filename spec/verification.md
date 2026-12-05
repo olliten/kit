@@ -208,9 +208,9 @@ so a later gate runs only what an edit can have changed.
   - Proof: {{temporary-project}}
 - Shared refs stay small. A run that publishes deletes from `origin` each ref under the share prefix dated before
   yesterday, so only today's and yesterday's refs remain. A run deletes nothing while its own date is more than a
-  day past the newest dated ref under the prefix, so a clock set ahead never drops the refs other clones read. A
-  ref holds at most `verify.shareLimit` megabytes of entries, 1024 by default; an addition that would pass the
-  limit is not published, and the run says so. A deletion or addition that is refused is said in the output, and
-  the run goes on with its own store. · {#shared-refs-stay-small}
+  day past the newest dated ref under the prefix, other than its own ref for today, so a clock set ahead never
+  drops the refs other clones read. A ref holds at most `verify.shareLimit` megabytes of entries, 1024 by default;
+  an addition that would pass the limit is not published, and the run says so. A deletion or addition that is
+  refused is said in the output, and the run goes on with its own store. · {#shared-refs-stay-small}
   - Implementation: {{pass-sharing}}, {{fact-sharing}}, {{git-refs}}, {{shared-passes}}, {{calendar}}, {{check-run}}, {{verify-run}}, {{evidence-store}}, {{toolchain}}, {{verification-configuration}}
   - Proof: {{temporary-project}}
