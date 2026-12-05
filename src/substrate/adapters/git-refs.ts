@@ -96,9 +96,9 @@ export const gitRefs: GitRefs = {
   },
   remove(root, refs) {
     if (refs.length === 0) return;
-    // A deletion carries no code, so the clone's own push hooks are not run, as for an addition. A deletion has no
-    // objects to negotiate, so the negotiation a clone may configure, and its warnings, are left out.
-    const push = git(root, ["-c", "push.negotiate=false", "push", "--quiet", "--no-verify", "origin", "--delete", ...refs]);
+    // The clone's own push hooks run, as for an addition. A deletion has no objects to negotiate, so the
+    // negotiation a clone may configure, and its warnings, are left out.
+    const push = git(root, ["-c", "push.negotiate=false", "push", "--quiet", "origin", "--delete", ...refs]);
     if (push.status !== 0) throw new Error(why(push.stderr));
   },
   forget(root, kept) {
@@ -147,8 +147,8 @@ export const gitRefs: GitRefs = {
     output(root, ["fast-import", "--quiet", "--force", "--date-format=now", "--done"], Buffer.concat(parts));
     const commit = output(root, ["rev-parse", scratch]).trim();
     output(root, ["update-ref", "-d", scratch]);
-    // A push of this ref carries no code, so the clone's own push hooks, which may run this gate, are not run.
-    const push = git(root, ["push", "--quiet", "--no-verify", "origin", `${commit}:${ref}`]);
+    // The clone's own push hooks run on this push as on any other: a hook that refuses it is a refusal, said.
+    const push = git(root, ["push", "--quiet", "origin", `${commit}:${ref}`]);
     if (push.status === 0) return commit;
     if (lostRace(push.stderr)) return null;
     throw new Error(`git push: ${said(push.stderr)}`);
