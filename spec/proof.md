@@ -5,11 +5,11 @@ a claim depends on are named in it, so each module's claims are found from its n
 
 ## Topics
 
-- A topic is a `# ` title, an intro of at most three sentences, then only `## ` sections and claims, presented
-  as list items or Markdown table rows. A list claim may follow its closing paragraph with one unordered
-  list of plain `Implementation:` and `Proof:` rows, each occurring at most once and containing a nonempty
-  comma-separated list of distinct module references. Other nested blocks, a module heading or prose after
-  the intro are findings. · {#topics-have-one-shape}
+- A topic is a `# ` title, an intro of at most three sentences, then only `## ` sections and claims, each a list
+  item. A claim may follow its closing paragraph with one table of its cases, whose header names each field
+  once, and then one unordered list of plain `Implementation:` and `Proof:` rows, each occurring at most once and
+  containing a nonempty comma-separated list of distinct module references. A table outside a claim, an anchor in
+  a table, other nested blocks, a module heading or prose after the intro are findings. · {#topics-have-one-shape}
   - Implementation: {{topic-shape}}, {{claim-inventory}}, {{finding}}
   - Proof: {{fixture-snapshot}}
 
@@ -20,15 +20,13 @@ a claim depends on are named in it, so each module's claims are found from its n
 
 ## Claims
 
-- A claim is a list item whose promise paragraph closes with its anchor, or a table data row whose final
-  cell closes with its anchor. Either is declared once and proved by one or more tests at
-  `oracle/<topic>/<anchor>.test.ts` or `oracle/<topic>/<anchor>.<variant>.test.ts`; a claim without a test,
-  a repeated claim and a test that names no claim of its topic are findings ({{claim}},
-  {{claim-inventory}}, {{claim-proof-binder}}). Implementation names modules providing the claimed
-  behavior, and Proof names shared proof machinery; neither relationship assigns a code root, and both
-  contribute to the same reference inventory. · {#claims-have-one-home}
+- A claim is a list item whose promise paragraph closes with its anchor, declared once and proved by one or more
+  tests at `oracle/<topic>/<anchor>.test.ts` or `oracle/<topic>/<anchor>.<variant>.test.ts`; a claim without a
+  test, a repeated claim and a test that names no claim of its topic are findings ({{claim}}, {{claim-inventory}}, {{claim-proof-binder}}).
+  Implementation names modules providing the claimed behavior, and Proof names shared proof machinery; neither
+  relationship assigns a code root, and both contribute to the same reference inventory. · {#claims-have-one-home}
   - Implementation: {{read-snapshot}}, {{module-references}}, {{finding}}
-  - Proof: {{binding-findings}}
+  - Proof: {{binding-findings}}, {{fixture-snapshot}}
 - A claim awaiting its proof, or a test awaiting its claim's new anchor, is pending only by declaration, with
   its reason: each row under `pending` names a `claim` as its topic file and anchor, such as
   `spec/proof.md:claims-have-one-home`, or a `test` path, and a nonempty `reason`. That claim's missing proof,
@@ -38,29 +36,14 @@ a claim depends on are named in it, so each module's claims are found from its n
   or repeating an earlier row is a configuration error naming its key. · {#a-pending-claim-is-declared}
   - Implementation: {{pending-claims}}, {{kit-configuration}}, {{config-schema}}, {{gate}}, {{ratchet}}, {{check-run}}
   - Proof: {{temporary-project}}, {{verify-run}}
-- A claim table has a header naming its fields and one claim per data row, with one cell for each header.
-  Every row has exactly one closing anchor; its cells together state that claim. Headers and separators declare no claims, and cells
-  are not separate claims. References and module names are read from every cell with the same rules as
-  list claims. Moving a claim between the two presentations keeps its anchor, proof binding and reference
-  relationships. A promise about row order or table completeness is a separate claim; layout alone declares
-  neither. · {#table-rows-present-claims}
-  - Implementation: {{topic-shape}}, {{claim-inventory}}, {{semantic-references}}, {{claim-proof-binder}}, {{module-references}}, {{finding}}, {{placement-of}}
-  - Proof: {{fixture-snapshot}}, {{binding-findings}}
-- A claim table may have at most one `Implementation` column and one `Proof` column. A nonempty cell in
-  either holds the same nonempty comma-separated list of distinct module references as that list-claim
-  annotation; an empty cell omits the relationship for that row. The row's closing anchor is not part of an
-  annotation value. The two presentations give the same relationships to the same reference inventory.
-  · {#table-annotations-keep-claim-relationships}
-  - Implementation: {{topic-shape}}, {{claim-inventory}}, {{claim-proof-binder}}, {{module-references}}, {{finding}}, {{placement-of}}
-  - Proof: {{fixture-snapshot}}, {{binding-findings}}
 - In a configured legacy area, an anchored paragraph followed by explanatory bullets, or a
   `### law · id — explanation` heading, declares a claim; new topics keep the strict grammar
   ({{claim-inventory}}). A legacy claim with Implementation or Proof rows follows the same module-reference,
   claim-proof and proof-reach rules as a topic claim; other legacy claims remain outside those checks. · {#legacy-claims-keep-their-grammar}
   - Implementation: {{claim-proof-binder}}, {{proof-reach}}, {{finding}}, {{placement-of}}
   - Proof: {{fixture-snapshot}}, {{temporary-project}}, {{processes}}
-- A claim's text is what its declaration holds, in source order: a list claim's promise paragraph, or a table
-  claim's cells, without its anchor and without its Implementation and Proof rows. A legacy claim adds its
+- A claim's text is what its declaration holds, in source order: a list claim's promise paragraph and the cells
+  of its cases, without its anchor and without its Implementation and Proof rows. A legacy claim adds its
   explanatory bullets or its law section, less any claim declared inside it; a bullet that is only a label, one
   word and a colon, is structure, not text. The inventory gives each declaration the ranges of its text, so a
   reader takes a claim's words without parsing its grammar again. · {#a-claim-has-its-text}

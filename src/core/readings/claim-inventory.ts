@@ -1,4 +1,4 @@
-import type { Nodes, Table, TableRow, Text } from "mdast";
+import type { Nodes, Table, Text } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmTableFromMarkdown } from "mdast-util-gfm-table";
 import { gfmTable } from "micromark-extension-gfm-table";
@@ -102,56 +102,33 @@ const lawText = (heading: Nodes, siblings: readonly Nodes[], id: string, text: s
   return ranges;
 };
 
-const rowText = (table: Table, row: TableRow, text: string, anchor: number, separator: string): Range[] =>
-  row.children.flatMap((cell, index) => {
-    const label = columnLabel(table, index);
+// A cell's plain words, so a value reads the same whether or not the spec marks it as code.
+const plain = (node: Nodes): string =>
+  node.type === "text" || node.type === "inlineCode"
+    ? node.value
+    : "children" in node ? node.children.map(plain).join("") : "";
+
+// A case table's rows, each keyed by its header's labels.
+export const caseRows = (table: Table): Readonly<Record<string, string>>[] =>
+  table.children.slice(1).map((row) =>
+    Object.fromEntries(row.children.map((cell, index) => [columnLabel(table, index), plain(cell).trim()])));
+
+const tableText = (table: Table, text: string): Range[] =>
+  table.children.slice(1).flatMap((row) => row.children.flatMap((cell) => {
     const range = inline(cell);
-    if (label === "Implementation" || label === "Proof" || range === null) return [];
-    return index === row.children.length - 1
-      ? span(text, range[0], Math.min(range[1], anchor), separator)
-      : span(text, range[0], range[1]);
-  });
+    return range === null ? [] : span(text, range[0], range[1]);
+  }));
 
-export function tableModules(
-  table: Table,
-  row: TableRow,
-  text: string,
-  anchor: string,
-  separator = "·",
-): Pick<ClaimMarker, "implementation" | "proof"> | null {
-  const roles: { implementation?: readonly string[]; proof?: readonly string[] } = {};
-  const seen = new Set<string>();
-  for (const index of (table.children[0]?.children ?? []).keys()) {
-    const label = columnLabel(table, index);
-    if (label !== "Implementation" && label !== "Proof") continue;
-    if (seen.has(label)) return null;
-    seen.add(label);
-    const valueCell = row.children[index];
-    if (valueCell === undefined) continue;
-    if (valueCell.children.some((child) => child.type !== "text")) return null;
-    if (valueCell.children.length === 0) continue;
-    const start = valueCell.children[0]?.position?.start.offset;
-    const end = valueCell.children.at(-1)?.position?.end.offset;
-    if (start === undefined || end === undefined) return null;
-    let value = text.slice(start, end).trim();
-    if (index === row.children.length - 1) {
-      value = value.replace(new RegExp(`${anchor}\\s*$`), "").trim();
-      if (separator && value.endsWith(separator)) value = value.slice(0, -separator.length).trim();
-    }
-    if (!value) continue;
-    const terms = moduleNames(value);
-    if (terms === null) return null;
-    roles[label === "Implementation" ? "implementation" : "proof"] = terms;
-  }
-  return roles;
-}
+// A claim's case table, the one table that may follow its closing paragraph.
+export const caseTable = (node: Nodes): Table | null =>
+  node.type === "listItem" && node.children[1]?.type === "table" ? node.children[1] : null;
 
-// Only these two exact metadata rows may follow a claim's closing paragraph. They describe
+// Only these two exact metadata rows may follow a claim's closing paragraph and its case table. They describe
 // relationships to modules, independently of where those modules live.
 export function claimModules(node: Nodes, text: string, legacy = false): Pick<ClaimMarker, "implementation" | "proof"> | null {
-  if (node.type !== "listItem" || node.children.length !== 2) return null;
-  const [paragraph, list] = node.children;
-  if (paragraph?.type !== "paragraph" || list?.type !== "list" || list.ordered) return null;
+  if (node.type !== "listItem") return null;
+  const [paragraph, list, ...rest] = node.children.filter((child) => child !== caseTable(node));
+  if (paragraph?.type !== "paragraph" || list?.type !== "list" || list.ordered || rest.length > 0) return null;
   const roles: { implementation?: readonly string[]; proof?: readonly string[] } = {};
   for (const item of list.children) {
     const row = item.children[0];
@@ -218,18 +195,21 @@ export function claimInventory(
     modules: Pick<ClaimMarker, "implementation" | "proof"> = {},
     promise: Nodes = node,
     words: (anchor: number) => Range[] = (anchor) => lead(node, anchor),
+    cases?: readonly Readonly<Record<string, string>>[],
   ): void => {
     if (!("children" in node)) return;
     const tail = node.children.at(-1);
     if (tail?.type !== "text") return;
-    const terms = [
-      ...new Set([...named(promise), ...(modules.implementation ?? []), ...(modules.proof ?? [])]),
-    ];
+    const terms = [...new Set([
+      ...named(node), ...(promise === node ? [] : named(promise)),
+      ...(modules.implementation ?? []), ...(modules.proof ?? []),
+    ])];
     for (const match of matches(tail.value)) {
       if (tail.value.slice(match.index + match[0].length).trim() !== "") continue;
       declared.set(tail, match.index);
       const at = { ...marker(tail, match), text: words(anchorOffset(tail, text, pattern) ?? text.length) };
-      const claim = terms.length === 0 ? at : { ...at, terms, ...modules };
+      const said = cases === undefined ? at : { ...at, cases };
+      const claim = terms.length === 0 ? said : { ...said, terms, ...modules };
       if (options.legacy && legacyHeading === claim.anchor && !headingMarkerConsumed) {
         headingMarkerConsumed = true;
         const index = declarations.findIndex(
@@ -243,23 +223,17 @@ export function claimInventory(
   };
   const visit = (node: Nodes, siblings: readonly Nodes[] = [], index = 0): void => {
     if (node.type === "code") return;
-    if (node.type === "table") {
-      for (const row of node.children.slice(1)) {
-        const cell = row.children.at(-1);
-        if (cell !== undefined)
-          close(cell, tableModules(node, row, text, pattern, options.separator) ?? {}, row, (anchor) =>
-            rowText(node, row, text, anchor, separator),
-          );
-      }
-    }
     if (node.type === "listItem") {
       const modules = claimModules(node, text, options.legacy);
+      const table = options.legacy ? null : caseTable(node);
       const paragraph =
-        options.legacy || modules !== null ? node.children[0] : node.children.at(-1);
+        options.legacy || modules !== null || table !== null ? node.children[0] : node.children.at(-1);
       const more = (): Range[] =>
-        options.legacy ? node.children.slice(1).flatMap((child) => explanation(child, text, pattern)) : [];
+        options.legacy ? node.children.slice(1).flatMap((child) => explanation(child, text, pattern))
+          : table === null ? [] : tableText(table, text);
       if (paragraph?.type === "paragraph")
-        close(paragraph, modules ?? {}, paragraph, (anchor) => [...lead(paragraph, anchor), ...more()]);
+        close(paragraph, modules ?? {}, table ?? paragraph, (anchor) => [...lead(paragraph, anchor), ...more()],
+          table === null ? undefined : caseRows(table));
     }
     if (node.type === "heading") {
       legacyHeading = null;

@@ -36,19 +36,22 @@ An app's plain-Node scripts read the config the way the commands do through
 `src/substrate/compositions/configuration-runner.mjs`: `await configuration()` answers `kitConfig`,
 `configuredKit` and `testRoots`.
 
-## Claims as table rows
+## A claim's cases
 
-A claim may be a table row. Each data row is one claim, with its anchor closing the final cell:
+A table is one claim. It sits under the claim's promise paragraph, before its module rows, and each data row is
+one case, keyed by the header's labels:
 
 ```markdown
-| Command | What it does | Available when |
-| --- | --- | --- |
-| Decline | Saves the reviewer's reason. | An article is open. · {#decline-needs-reason} |
+- Each command does what its row says. · {#commands}
+
+  | Command | What it does | Available when |
+  | --- | --- | --- |
+  | Decline | Saves the reviewer's reason. | An article is open. |
+  - Implementation: {{decline}}
 ```
 
-All cells together state the claim and contribute their references. The same anchor binds the same proof file
-whether the claim is a list item or a row. Optional `Implementation` and `Proof` columns hold comma-separated
-module references; an empty cell omits that relationship. Headers declare no claims.
+Rows carry no anchor and no module relationship. The claim's inventory entry holds its `cases`, so its test can
+read every row rather than restate it.
 
 `Implementation` names modules providing the claimed behaviour; `Proof` names reusable machinery used to establish
 it, such as shared generators, reference models or drivers. Each row appears at most once and lists distinct

@@ -91,34 +91,31 @@ describe("a list claim's text is its promise paragraph", () => {
   );
 });
 
-describe("a table claim's text is its cells, in order", () => {
+describe("a claim's text is its promise, then its cases' cells, in order", () => {
   const rows = [
     ["Complete {{complete}}", "Saves the result; see [[outcomes]].", "In Focus."],
     ["Skip", "", "Skips the `{#example}` item."],
     ["Archive", "Moves the item away, for good.", "Anywhere."],
   ];
   const separators = [" · ", " "];
-  const closings = [" |", ""];
+  const modules = ["", "  - Implementation: {{commands}}\n"];
   const cases = rows.flatMap((cells) =>
-    separators.flatMap((separator) => closings.map((closing) => ({ cells, separator, closing }))),
+    separators.flatMap((separator) => modules.map((module) => ({ cells, separator, module }))),
   );
 
-  test.each(cases)("without the anchor or delimiters: $cells|$separator|$closing", ({ cells, separator, closing }) => {
-    const row = `| ${cells.join(" | ")}${separator}{#row}${closing}`;
+  test.each(cases)("without the anchor, header, delimiters or modules: $cells|$separator|$module", ({ cells, separator, module }) => {
+    const row = `  | ${cells.join(" | ")} |`;
     const markdown = prose(
-      "# Commands\n\n## Available commands\n\n| Command | What it does | Available when |\n| --- | --- | --- |\n" +
-        `${row}\n| Stay | Stays put. | Always. · {#stay} |\n`,
+      `# Commands\n\n## Available commands\n\n- Each command does what its row says.${separator}{#row}\n\n` +
+        `  | Command | What it does | Available when |\n  | --- | --- | --- |\n${row}\n${module}` +
+        "- Stay stays put. · {#stay}\n",
     );
     const inventory = read(markdown, { separator: "·" });
     const claim = declared(inventory, "row");
-    expect(textWords(markdown, claim)).toEqual(cells.flatMap(words));
-    expect(textWords(markdown, declared(inventory, "stay"))).toEqual(words("Stay Stays put. Always."));
-    const start = markdown.indexOf(row);
-    for (const [from, to] of claim.text ?? []) {
-      expect(from).toBeGreaterThanOrEqual(start);
-      expect(to).toBeLessThanOrEqual(start + row.length);
-    }
-    for (const slice of slices(markdown, claim)) expect(slice).not.toMatch(/\||\{#row\}/);
+    expect(textWords(markdown, claim)).toEqual([...words("Each command does what its row says."), ...cells.flatMap(words)]);
+    expect(textWords(markdown, declared(inventory, "stay"))).toEqual(words("Stay stays put."));
+    for (const slice of slices(markdown, claim))
+      expect(slice).not.toMatch(/\||\{#row\}|Command|Implementation/);
   });
 });
 

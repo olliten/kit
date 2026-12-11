@@ -1,7 +1,7 @@
 import type { Nodes, Root } from "mdast";
 import type { Snapshot } from "../primitives/snapshot.js";
 import { type Finding, byDebtKey, finding } from "./finding.js";
-import { claimMarkdown, claimModules, tableModules } from "./claim-inventory.js";
+import { caseTable, claimMarkdown, claimModules } from "./claim-inventory.js";
 
 // A topic has one shape, so a requirement has nowhere to hide but a claim, and every claim is tested.
 const INTRO_SENTENCES = 3;
@@ -19,8 +19,9 @@ const sentences = (text: string): number =>
   (text.replace(/\b(?:e\.g|i\.e|etc|vs)\./g, "").match(/[.!?](?:\s|$)/g) ?? []).length;
 
 export function topicShape(snapshot: Snapshot): Finding[] {
-  const { termsFile, legacyAreas, anchor, claimSeparator } = snapshot.config;
+  const { termsFile, legacyAreas, anchor } = snapshot.config;
   const closes = new RegExp(`${anchor}\\s*$`);
+  const anchored = new RegExp(anchor);
   const findings: Finding[] = [];
   for (const { file, text } of snapshot.prose) {
     const name = file.split("/").at(-1) ?? "";
@@ -53,40 +54,25 @@ export function topicShape(snapshot: Snapshot): Finding[] {
             : "Use `## ` for a section; a topic has no deeper headings.",
         );
       if (node.type === "heading") continue;
-      if (node.type === "table") {
-        const header = node.children[0];
-        if (header?.children.some((cell) => !textOf(cell).trim()))
-          add(header, "Name each field in the claim table header.");
-        const roles = header?.children.map(textOf).filter((label) =>
-          label === "Implementation" || label === "Proof") ?? [];
-        if (new Set(roles).size !== roles.length)
-          add(header, "Use at most one Implementation column and one Proof column.");
-        for (const row of node.children.slice(1)) {
-          const final = row.children.at(-1);
-          const markers = row.children.flatMap((cell) =>
-            [...textOf(cell).matchAll(new RegExp(anchor, "g"))]);
-          if (
-            row.children.length !== header?.children.length ||
-            final === undefined || final.children.at(-1)?.type !== "text" ||
-            markers.length !== 1 || !closes.test(textOf(final)) ||
-            tableModules(node, row, text, anchor, claimSeparator) === null
-          )
-            add(row, "State one claim per table row, close its final cell with one anchor, and use only module references in Implementation and Proof columns.");
-        }
-        continue;
-      }
       if (node.type === "list") {
         for (const item of node.children) {
           const [paragraph, ...more] = item.children;
+          const table = caseTable(item);
           if (
             paragraph?.type !== "paragraph" ||
-            (more.length > 0 && claimModules(item, text) === null) ||
+            (more.length > (table === null ? 0 : 1) && claimModules(item, text) === null) ||
             !closes.test(textOf(paragraph))
           )
             add(
               item,
-              "Close the claim paragraph with its anchor; only Implementation and Proof module-reference rows may follow it.",
+              "Close the claim paragraph with its anchor; only a table of its cases, then Implementation and Proof module-reference rows, may follow it.",
             );
+          const labels = table?.children[0]?.children.map((cell) => textOf(cell).trim()) ?? [];
+          if (labels.some((label) => !label) || new Set(labels).size !== labels.length)
+            add(table ?? item, "Name each field of the cases once in the table header.");
+          for (const row of table?.children ?? [])
+            if (row.children.length !== labels.length || anchored.test(row.children.map(textOf).join(" ")))
+              add(row, "Give each case one cell per field and no anchor: the table is one claim, anchored on its paragraph.");
         }
         continue;
       }
@@ -94,7 +80,9 @@ export function topicShape(snapshot: Snapshot): Finding[] {
         node,
         node.type === "paragraph"
           ? "Move this prose into a claim, or into the intro."
-          : "A topic holds only headings and claims; move this into a claim or out of the topic.",
+          : node.type === "table"
+            ? "Make this table one claim: indent it under a claim paragraph that closes with its anchor, and drop the row anchors."
+            : "A topic holds only headings and claims; move this into a claim or out of the topic.",
       );
     }
   }
