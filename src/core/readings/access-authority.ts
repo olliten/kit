@@ -10,7 +10,8 @@ import {
 
 // What a module's own member accesses acquire: the native roots it reaches, and a clock or randomness sample,
 // which only the adapter declaring that primitive may take. Dynamic code has no authority identity. A native
-// handle reached in code an adapter runs inside the page is the page's, whose globals the adapter declares.
+// handle reached in code an adapter runs inside the page is the page's, whose globals the adapter declares, and
+// page code whose source the adapter's file doesn't hold can't be checked against them.
 export function accessAuthority(snapshot: Snapshot, context: CapabilityContext): AuthorityPart {
   const checked = new Set(context.files);
   const grants: { file: string; capability: string }[] = [];
@@ -51,7 +52,19 @@ export function accessAuthority(snapshot: Snapshot, context: CapabilityContext):
           ),
         );
       }
-    } else if (access.kind === "dynamic")
+    } else if (access.kind === "page")
+      findings.push(
+        capabilityFinding(
+          snapshot,
+          context.startups,
+          "R1",
+          "realm-unresolved",
+          access.file,
+          "Write this page code in the adapter's own file: inline in the page call, or as a function the call names.",
+          access.site ?? `${access.start}`,
+        ),
+      );
+    else if (access.kind === "dynamic")
       findings.push(
         capabilityLimit(
           "authority-entry",

@@ -91,7 +91,8 @@ Code an adapter runs inside the page, a function it hands a Playwright page call
 `addInitScript`, written there or named from its own file, is its own realm. It holds no authority in the
 adapter's process, and every host global it names must be declared in that adapter's own `globals`, where
 `document` and `globalThis.document` are the same entry; an undeclared one is `R1:realm-global`. The language's
-own globals, such as `Math` and `JSON`, need no entry.
+own globals, such as `Math` and `JSON`, need no entry. Page code handed over in any other form, such as a
+parameter, a function another file holds or one a call builds, is `R1:realm-unresolved`.
 
 ## Entrypoints
 

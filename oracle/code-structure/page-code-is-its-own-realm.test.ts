@@ -121,3 +121,36 @@ test("code outside a registered adapter keeps today's rules, even inside the pag
   expect(result.keys.some((key) => key.startsWith("R1:realm-global:"))).toBe(false);
   expect(result.inherited).toContain(WINDOW_AUTHORITY);
 });
+
+// Page code whose source the adapter's file doesn't hold can't be checked against its row, so it is a finding
+// rather than code checked as the adapter's own process.
+test.each([
+  ["a function the operation is handed", "", "page.evaluate(script)"],
+  ["a function a call builds", "const sent = (): (() => string) => () => 'title';", "page.evaluate(sent())"],
+  ["a function another file holds", "import { title } from '../primitives/title-script.js';", "page.evaluate(title)"],
+])("page code the adapter hands over as %s is unresolved", (_, head, call) => {
+  const source =
+    "import type { Page } from 'playwright-core';\n" +
+    `${head}\n` +
+    "export interface PageTitle { read(page: Page, script: () => string): Promise<string>; }\n" +
+    `export const pageTitle: PageTitle = { read: async (page, script) => { void script; return ${call}; } };\n`;
+  const keys = inspect(
+    { [path]: source, "src/substrate/primitives/title-script.ts": "export const title = (): string => 'title';\n" },
+    [row([])],
+  ).keys;
+  expect(keys.filter((key) => key.startsWith(`R1:realm-unresolved:${path}:`))).toHaveLength(1);
+});
+
+test("page code outside a registered adapter is never unresolved", () => {
+  const composition = "src/substrate/compositions/read-title.ts";
+  const keys = inspect(
+    {
+      [composition]:
+        "import type { Page } from 'playwright-core';\n" +
+        "export function readTitle(page: Page, script: () => string): Promise<string> { return page.evaluate(script); }\n",
+    },
+    [],
+    composition,
+  ).keys;
+  expect(keys.some((key) => key.startsWith("R1:realm-unresolved:"))).toBe(false);
+});
