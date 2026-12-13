@@ -9,7 +9,8 @@ import {
 } from "./capability-context.js";
 
 // What a module's own member accesses acquire: the native roots it reaches, and a clock or randomness sample,
-// which only the adapter declaring that primitive may take. Dynamic code has no authority identity.
+// which only the adapter declaring that primitive may take. Dynamic code has no authority identity. A native
+// handle reached in code an adapter runs inside the page is the page's, whose globals the adapter declares.
 export function accessAuthority(snapshot: Snapshot, context: CapabilityContext): AuthorityPart {
   const checked = new Set(context.files);
   const grants: { file: string; capability: string }[] = [];
@@ -19,6 +20,7 @@ export function accessAuthority(snapshot: Snapshot, context: CapabilityContext):
   for (const access of (snapshot.compiler?.projects ?? []).flatMap((project) => project.accesses)) {
     if (!checked.has(access.file)) continue;
     if (access.kind === "native") {
+      if (access.realm === true) continue;
       for (const authority of access.nativeAuthority ?? []) natives.push({ file: access.file, key: nativeKey(authority.root) });
       if ((access.nativeAuthority ?? []).length === 0)
         findings.push(

@@ -79,6 +79,8 @@ export interface CompilerFacts {
       // Where it is, by its enclosing names and syntax rather than its offset, so an edit elsewhere keeps it.
       readonly site?: string;
       readonly nativeAuthority?: readonly NativeAuthority[];
+      // In code a registered adapter runs inside the page, which is its own realm.
+      readonly realm?: true;
     }[];
     readonly constructions: readonly {
       readonly file: string;
@@ -124,6 +126,8 @@ export interface CompilerFacts {
       readonly nativeAuthority?: readonly NativeAuthority[];
       // A host value type such as URL, used as a value: it parses or transcodes and reaches no host.
       readonly value?: boolean;
+      // In code a registered adapter runs inside the page, which is its own realm.
+      readonly realm?: true;
     }[];
     readonly escapes: readonly {
       readonly file: string;
