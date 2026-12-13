@@ -231,6 +231,58 @@ test("a misspelled canonical contract is a finding, never an assumed-pure bounda
   );
 });
 
+// A contract is data its proofs share, so it may live in a primitive the adapter imports; anywhere else it stays
+// unresolved.
+const keyboard = {
+  module: "substrate/adapters/keyboard",
+  export: "keyboard",
+  capability: "keyboard.press",
+  kind: "external",
+  zones: ["substrate"],
+  contract: { type: "KeyboardHost" },
+} as const;
+const keyboardAdapter =
+  "export const keyboard: KeyboardHost = { press: () => {} };\n";
+
+test("an adapter's contract type imported from a placed primitive is that adapter's contract", () => {
+  const adapter = "src/substrate/adapters/keyboard.ts";
+  const composition = "src/substrate/compositions/type-key.ts";
+  const reading = "src/substrate/readings/key-name.ts";
+  const { result } = inspect(
+    {
+      "src/substrate/primitives/keyboard-host.ts": "export interface KeyboardHost { press(key: string): void; }\n",
+      [adapter]: `import type { KeyboardHost } from '../primitives/keyboard-host.js';\n${keyboardAdapter}`,
+      [composition]:
+        "import type { KeyboardHost } from '../primitives/keyboard-host.js';\n" +
+        "export function typeKey(host: KeyboardHost): void { host.press('a'); }\n",
+      [reading]:
+        "import type { KeyboardHost } from '../primitives/keyboard-host.js';\n" +
+        "export function keyName(host: KeyboardHost): string { host.press('a'); return 'a'; }\n",
+    },
+    { adapters: [keyboard] },
+  );
+  expect(result.findings.filter((row) => row.path === adapter)).toEqual([]);
+  expect(result.requirements.find((row) => row.path === composition)?.direct).toEqual(["keyboard.press"]);
+  expect(result.findings.filter((row) => row.path === composition)).toEqual([]);
+  expect(result.findings.filter((row) => row.path === reading).map((row) => row.debtKey)).toEqual([
+    `R1:reading-authority:${reading}:keyboard.press`,
+  ]);
+});
+
+test("an adapter's contract type imported from a placed module outside the primitives stays unresolved", () => {
+  const adapter = "src/substrate/adapters/keyboard.ts";
+  const { result } = inspect(
+    {
+      "src/substrate/compositions/keyboard-host.ts": "export interface KeyboardHost { press(key: string): void; }\n",
+      [adapter]: `import type { KeyboardHost } from '../compositions/keyboard-host.js';\n${keyboardAdapter}`,
+    },
+    { adapters: [keyboard] },
+  );
+  expect(result.findings.filter((row) => row.path === adapter).map((row) => row.debtKey)).toEqual([
+    `R1:adapter-contract:${adapter}:keyboard`,
+  ]);
+});
+
 test("core cannot host an external adapter even when configuration grants its zone", () => {
   const path = "src/core/adapters/clock.ts";
   const { result } = inspect(
