@@ -85,7 +85,8 @@ compositions wire the others into behaviour.
   {{native-reading}}). · {#authority-is-derived}
   - Implementation: {{capability-check}}, {{read-snapshot}}
   - Proof: {{fixture-config}}, {{source-fixture}}, {{capability-app}}, {{temporary-project}}
-- Only a registered adapter creates authority: it owns its raw operation and its contract in one file, a
+- Only a registered adapter creates authority: it owns its raw operation and its contract in one file, or
+  names as its contract a type it imports from a placed primitive, where its proofs share it as data; a
   runtime import or re-export inherits it, a reading can't import even its contract type, and the core
   hosts no external adapter. In an explicit root set, a registration names the root-qualified module
   identity rather than choosing a default root. A contract grants no host global: the window object reached

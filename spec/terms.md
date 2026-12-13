@@ -571,7 +571,7 @@
 - **contract-recorder** — the recorder of the contracts a file declares and the values of a named type it constructs.
   - Role: composition
   - Zone: substrate
-  - Of: {{behaviour-reading}}, {{compiler-facts}}, {{contract-reading}}, {{file-scope}}, {{native-reading}}, {{program-scope}}
+  - Of: {{behaviour-reading}}, {{compiler-facts}}, {{contract-reading}}, {{file-scope}}, {{native-reading}}, {{placement-of}}, {{program-scope}}
 - **escape-recorder** — the recorder of the escape hatches in a file: `any`, type and non-null assertions, and compiler directive comments.
   - Role: composition
   - Zone: substrate
