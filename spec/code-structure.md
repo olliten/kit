@@ -155,7 +155,9 @@ compositions wire the others into behaviour.
   - Implementation: {{package-contract}}, {{access-authority}}, {{global-authority}}, {{import-authority}}, {{capability-context}}, {{authority-graph}}, {{behaviour-check}}, {{finding}}, {{authority-recorder}}, {{import-recorder}}, {{contract-recorder}}, {{fact-walk}}, {{compiler}}
   - Proof: {{recorded-authority}}, {{recorded-imports}}, {{recorded-contracts}}, {{project-snapshot}}
 - An import between legacy and placed code obeys zone boundaries and carries capabilities transitively,
-  and a legacy module is not given a layer ({{authority-graph}}, {{edge-check}}, {{zone-authority-check}}, {{dependency-check}}). · {#legacy-edges-keep-zones}
+  and a legacy module is not given a layer ({{authority-graph}}, {{edge-check}}, {{zone-authority-check}}, {{dependency-check}}).
+  A legacy module with no declared zone may import placed code, since that is the direction legacy code shrinks
+  in; placed code importing legacy code with no declared zone is a limit. · {#legacy-edges-keep-zones}
   - Implementation: {{package-contract}}, {{capability-context}}, {{import-authority}}, {{zone-permission}}, {{import-recorder}}, {{fact-walk}}, {{compiler}}, {{finding}}
   - Proof: {{recorded-imports}}, {{project-snapshot}}
 - Imports through project references and path aliases carry the authority of the file they reach, and a

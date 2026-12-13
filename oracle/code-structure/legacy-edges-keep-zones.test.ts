@@ -85,7 +85,7 @@ describe("migration edges use actual zones and transitive capabilities", () => {
   });
 });
 
-test("recognizing a private local contract preserves the original migration limits", () => {
+test("recognizing a private local contract adds no migration limit to its legacy callers", () => {
   const localConsumer = "src/substrate/compositions/local-record.ts";
   const run = "src/substrate/compositions/run.ts";
   const files = {
@@ -119,10 +119,7 @@ test("recognizing a private local contract preserves the original migration limi
   let actual: ReturnType<typeof inspect> = { requirements: [], findings: [] };
   expect(() => { actual = inspect(files, config); }).not.toThrow();
   const migration = actual.findings.filter((item) => item.debtKey.includes("migration-zone"));
-  expect(migration.map((item) => item.debtKey)).toEqual([
-    `R1:migration-zone:legacy/index.ts:${localConsumer}`,
-    `R1:migration-zone:legacy/index.ts:${run}`,
-  ]);
+  expect(migration.map((item) => item.debtKey)).toEqual([]);
 });
 
 // Every possible declared origin admits an inward Core edge. An unknown legacy origin has no
@@ -148,11 +145,22 @@ test.each(originZones)("legacy origin %s may consume each pure Core layer", (zon
   }
 });
 
-test.each(["shell", "substrate"])("unknown legacy origin still needs a zone before importing %s", (zone) => {
+// Calls into placed code are the direction legacy code shrinks in, so a legacy origin needs no zone to make them.
+test.each(["shell", "substrate"])("unknown legacy origin may import placed %s code without a zone", (zone) => {
   const path = "legacy/read.ts";
   const target = `src/${zone}/readings/value.ts`;
   const result = inspect({
     [path]: `import { value } from '../${target.replace(/\.ts$/, ".js")}';\nexport function read(): number { return value(); }`,
+    [target]: "export function value(): number { return 1; }",
+  }, { ...DEFAULT_CONFIG, layout: { legacy: ["legacy"] } });
+  expect(result.findings.map((finding) => finding.debtKey)).toEqual([]);
+});
+
+test.each(["shell", "substrate"])("placed %s code still needs a zone for the unknown legacy code it imports", (zone) => {
+  const path = `src/${zone}/compositions/read.ts`;
+  const target = "legacy/value.ts";
+  const result = inspect({
+    [path]: "import { value } from '../../../legacy/value.js';\nexport function read(): number { return value(); }",
     [target]: "export function value(): number { return 1; }",
   }, { ...DEFAULT_CONFIG, layout: { legacy: ["legacy"] } });
   expect(result.findings.map((finding) => finding.debtKey)).toEqual([

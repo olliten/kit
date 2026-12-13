@@ -7,7 +7,8 @@ import { cycles } from "./dependency-check.js";
 // end has a declared zone or the target is inward for every zone, and the layered graph has no cycle.
 // Cross-zone failures are kept so the zone check doesn't report them again. Unplaced code a test, or placed
 // code under the proof root, imports is that code's
-// debt, not a boundary the importer establishes, so such an edge asks no zone of it.
+// debt, not a boundary the importer establishes, so such an edge asks no zone of it. Nor does a legacy module
+// importing a placed one: calls into placed code are how legacy code shrinks.
 export function edgeCheck(
   snapshot: Snapshot,
   context: CapabilityContext,
@@ -60,7 +61,7 @@ export function edgeCheck(
       const fromZone = zoneOf(snapshot, edge.file);
       const toZone = zoneOf(snapshot, edge.target);
       if (fromZone === undefined || toZone === undefined) {
-        if (toZone !== "core" && !intoDebt(edge.file, edge.target))
+        if (to === null && !intoDebt(edge.file, edge.target))
           unresolved(
             edge.file,
             "Declare the legacy prefix's actual zone before establishing this cross-placement boundary.",
