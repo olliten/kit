@@ -5,12 +5,15 @@ import {
   type CapabilityFinding,
   capabilityFinding,
   capabilityLimit,
+  placed,
 } from "./capability-context.js";
 import { packageContract } from "./package-contract.js";
 
 // What a module acquires by importing outside the checked code. A package an adapter declares is that adapter's
 // raw operation, whatever a package row says; an entrypoint package grants its capabilities only for selected
-// named exports at an exact entrypoint; a declared package grants its row; anything else is a limit.
+// named exports at an exact entrypoint; a declared package grants its row; anything else is a limit. A module
+// an adapter declares as page code is sent to the page by its source, so beyond a primitive's data it imports
+// nothing at runtime: an import would bring the process's authority with it.
 export function importAuthority(snapshot: Snapshot, context: CapabilityContext): AuthorityPart {
   const checked = new Set(context.files);
   const { startups } = context;
@@ -20,7 +23,26 @@ export function importAuthority(snapshot: Snapshot, context: CapabilityContext):
   const grant = (file: string, capabilities: readonly string[]): void => {
     for (const capability of capabilities) grants.push({ file, capability });
   };
+  const pageFiles = new Set(
+    context.adapters.filter(({ adapter }) => adapter.kind === "external" && adapter.realm === "page").map(({ path }) => path),
+  );
   for (const edge of (snapshot.compiler?.projects ?? []).flatMap((project) => project.imports)) {
+    if (
+      !edge.typeOnly &&
+      pageFiles.has(edge.file) &&
+      (edge.target === null || placed(snapshot, edge.target)?.layer !== "primitives")
+    )
+      findings.push(
+        capabilityFinding(
+          snapshot,
+          startups,
+          "R1",
+          "realm-import",
+          edge.file,
+          "Page code is sent by its source: import only a primitive's data, or take the value as the script's argument.",
+          edge.target ?? edge.specifier,
+        ),
+      );
     if (edge.typeOnly || !checked.has(edge.file) || (edge.target !== null && checked.has(edge.target))) continue;
     const { root: packageName, declaration } = packageContract(edge.specifier, snapshot.config.packages);
     const bound = context.adapters.filter(

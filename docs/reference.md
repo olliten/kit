@@ -81,6 +81,7 @@ adapters:
     globals: [fetch]        # host globals only this adapter may use
     packages: [some-sdk]    # packages only this adapter may import; their handles may be passed to it
     primitives: [clock]     # clock or randomness sampled here
+    realm: page             # the whole module is page code, run inside the page
 ```
 
 The contract type and every port its operations return are the only behaviour the core and readings may take,
@@ -92,7 +93,9 @@ Code an adapter runs inside the page, a function it hands a Playwright page call
 adapter's process, and every host global it names must be declared in that adapter's own `globals`, where
 `document` and `globalThis.document` are the same entry; an undeclared one is `R1:realm-global`. The language's
 own globals, such as `Math` and `JSON`, need no entry. Page code handed over in any other form, such as a
-parameter, a function another file holds or one a call builds, is `R1:realm-unresolved`.
+parameter, a function another file holds or one a call builds, is `R1:realm-unresolved`. A row declaring
+`realm: page` makes its whole module page code, such as page scripts a proof hands to the page: it is checked
+the same way, and a runtime import there of anything but a primitive's data is `R1:realm-import`.
 
 ## Entrypoints
 

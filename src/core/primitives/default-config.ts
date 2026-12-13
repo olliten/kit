@@ -98,6 +98,8 @@ export interface KitConfig {
     readonly globals?: readonly string[];
     // Packages only this adapter's module may import at runtime, granting its capability there.
     readonly packages?: readonly string[];
+    // The whole module is page code: its source runs inside the page, not in the adapter's process.
+    readonly realm?: "page";
   }[];
 }
 
