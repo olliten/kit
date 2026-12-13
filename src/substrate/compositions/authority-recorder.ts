@@ -1,5 +1,6 @@
 import ts from "typescript";
 import type { CompilerFacts } from "../../core/primitives/compiler-facts.js";
+import { moduleFileOf } from "../../core/readings/placement-of.js";
 import type { ProgramScope } from "../primitives/program-scope.js";
 import type { BehaviourReading } from "./behaviour-reading.js";
 import type { FileScope } from "./file-scope.js";
@@ -8,11 +9,16 @@ import type { SyntaxReading } from "./syntax-reading.js";
 
 type Project = CompilerFacts["projects"][number];
 
+// The Playwright calls that send a function's source to run inside the page.
+const PAGE_CALLS = new Set(["evaluate", "evaluateHandle", "evaluateAll", "$eval", "$$eval", "waitForFunction", "addInitScript"]);
+const PLAYWRIGHT = /(?:^|\/)node_modules\/(?:playwright|playwright-core|@playwright\/test)\//;
+
 // Where a file's code can acquire authority: the parameters of its exports and what their types grant, the
 // raw primitives, dynamic code and native members it reaches, and the ambient globals it names. Only the
-// window host has a global the worker host lacks.
+// window host has a global the worker host lacks. What a registered adapter runs inside the page, a function it
+// hands a Playwright page call, written there or named from its own file, is marked as the page's realm.
 export function authorityRecorder(
-  { checker, local, source }: ProgramScope,
+  { checker, config, local, source }: ProgramScope,
   workerGlobals: ReadonlySet<string>,
   { globalName, rawAccess }: SyntaxReading,
   { nativeLibrary, hostValue, nativeMember, nativeAuthorityOf, nativeMemberAuthority }: NativeReading,
@@ -52,16 +58,67 @@ export function authorityRecorder(
     bases: [],
     windowOnly: true,
   });
+  const adapterFiles = new Set(
+    (config.adapters ?? [])
+      .filter((adapter) => adapter.kind === "external")
+      .map((adapter) => moduleFileOf(adapter.module, config.srcRoot, config.layerNames)),
+  );
+  const pageBodies = (sf: ts.SourceFile): Set<ts.Node> => {
+    const bodies = new Set<ts.Node>();
+    const functionOf = (node: ts.Node | undefined): ts.Node | undefined => {
+      let value = node;
+      while (value !== undefined && ts.isParenthesizedExpression(value)) value = value.expression;
+      return value !== undefined && (ts.isArrowFunction(value) || ts.isFunctionExpression(value) || ts.isFunctionDeclaration(value))
+        ? value
+        : undefined;
+    };
+    const named = (argument: ts.Expression): (ts.Node | undefined)[] =>
+      ts.isIdentifier(argument)
+        ? (checker.getSymbolAtLocation(argument)?.declarations ?? [])
+            .filter((declaration) => declaration.getSourceFile() === sf)
+            .map((declaration) =>
+              functionOf(ts.isVariableDeclaration(declaration) ? declaration.initializer : declaration),
+            )
+        : [];
+    const visit = (node: ts.Node): void => {
+      if (
+        ts.isCallExpression(node) &&
+        ts.isPropertyAccessExpression(node.expression) &&
+        PAGE_CALLS.has(node.expression.name.text) &&
+        (checker.getSymbolAtLocation(node.expression.name)?.declarations ?? []).some((declaration) =>
+          PLAYWRIGHT.test(local(declaration.getSourceFile().fileName)),
+        )
+      )
+        for (const argument of node.arguments)
+          for (const body of [functionOf(argument), ...named(argument)]) if (body !== undefined) bodies.add(body);
+      ts.forEachChild(node, visit);
+    };
+    visit(sf);
+    return bodies;
+  };
+  let pageRealm = new Set<ts.Node>();
+  const inPage = (node: ts.Node): { realm?: true } => {
+    for (let at: ts.Node | undefined = node; at !== undefined; at = at.parent) if (pageRealm.has(at)) return { realm: true };
+    return {};
+  };
   return {
     parameters,
     accesses,
     globals,
     visit({ sf, path, site }: FileScope, node: ts.Node, runtime: boolean): void {
+      if (ts.isSourceFile(node)) pageRealm = adapterFiles.has(path) ? pageBodies(sf) : new Set();
       const access = (at: ts.Node, kind: "clock" | "randomness" | "dynamic"): void => {
-        accesses.push({ file: path, start: at.getStart(sf), kind, site: site(at, kind) });
+        accesses.push({ file: path, start: at.getStart(sf), kind, site: site(at, kind), ...inPage(at) });
       };
       const native = (at: ts.Node, nativeAuthority: readonly NativeAuthority[]): void => {
-        accesses.push({ file: path, start: at.getStart(sf), kind: "native", site: site(at, "native"), nativeAuthority });
+        accesses.push({
+          file: path,
+          start: at.getStart(sf),
+          kind: "native",
+          site: site(at, "native"),
+          nativeAuthority,
+          ...inPage(at),
+        });
       };
       if (
         ts.isFunctionDeclaration(node) &&
@@ -187,6 +244,7 @@ export function authorityRecorder(
             ...(hostValue(symbol) && (reached === null || reached === "prototype" || VALUE_STATICS.includes(reached))
               ? { value: true }
               : {}),
+            ...inPage(node),
           });
         }
       }
@@ -207,6 +265,7 @@ export function authorityRecorder(
             !workerGlobals.has(node.name.text)
               ? { nativeAuthority: [windowRoot(declaration)] }
               : {}),
+            ...inPage(node),
           });
         }
       }

@@ -102,6 +102,15 @@ compositions wire the others into behaviour.
   `globalThis.<name>` or through a cast of `globalThis`, it is a limit ({{global-authority}}, {{syntax-reading}}). · {#host-globals-need-an-adapter}
   - Implementation: {{access-authority}}, {{capability-context}}, {{finding}}, {{authority-recorder}}, {{fact-walk}}, {{compiler}}
   - Proof: {{recorded-authority}}, {{project-snapshot}}
+- Code a registered adapter runs inside the page, a function it hands a Playwright page call such as
+  `page.evaluate` or `addInitScript`, written there or named from its own file, is its own realm. It holds no
+  authority in the adapter's own process, and its globals are checked against that adapter's rows alone: each
+  host global it names, bare or as `globalThis.<name>`, which are the same global, must be declared there, or it
+  is a finding, and another adapter's declaration neither covers it nor charges it with that adapter's
+  capability. The language's own globals need no declaration, and outside the page nothing changes
+  ({{global-authority}}, {{authority-recorder}}, {{access-authority}}). · {#page-code-is-its-own-realm}
+  - Implementation: {{import-authority}}, {{authority-graph}}, {{zone-authority-check}}, {{zone-permission}}, {{capability-context}}, {{package-contract}}, {{finding}}, {{import-recorder}}, {{fact-walk}}, {{compiler}}, {{compiler-facts}}
+  - Proof: {{recorded-authority}}, {{recorded-imports}}, {{project-snapshot}}
 - A global package contract whose name equals the full import specifier is selected before the existing
   package-root contract. Names match literally, never by prefix or normalization. An exact subpath contract
   grants nothing to the root, siblings or descendants. Adapter package ownership takes precedence over

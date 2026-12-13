@@ -9,9 +9,16 @@ import {
   nativeKey,
 } from "./capability-context.js";
 
+// The language's own library: its globals exist in every realm and reach no host.
+const LANGUAGE_LIBRARY = /(?:^|\/)node_modules\/typescript\/lib\/lib\.(?:es|decorators)[\w.-]*\.d\.ts$/;
+
+const unprefixed = (name: string): string => (name.startsWith("globalThis.") ? name.slice("globalThis.".length) : name);
+
 // What a module acquires through ambient globals: an installed package's global, such as Node's process,
 // reaches the host without an import, so only an adapter declaring it may use it; a declared global grants its
-// adapter's capability, and outside that adapter it is a raw use.
+// adapter's capability, and outside that adapter it is a raw use. Code an adapter runs inside the page is its
+// own realm and acquires nothing here: each host global it names, bare or through `globalThis`, must be declared
+// on that adapter's own rows.
 export function globalAuthority(snapshot: Snapshot, context: CapabilityContext): AuthorityPart {
   const checked = new Set(context.files);
   const registered = context.adapters.map(({ adapter }) => adapter);
@@ -23,11 +30,40 @@ export function globalAuthority(snapshot: Snapshot, context: CapabilityContext):
   const globalWindow: string[] = [];
   const rawFailures: string[] = [];
   const findings: CapabilityFinding[] = [];
+  const realmUndeclared = new Set<string>();
   for (const project of snapshot.compiler?.projects ?? []) {
     const hostGlobals = new Set<string>();
     for (const global of project.globals) {
       if (!global.runtime || !checked.has(global.file)) continue;
-      const name = global.name.startsWith("globalThis.") ? global.name.slice("globalThis.".length) : global.name;
+      const name = unprefixed(global.name);
+      if (global.realm === true) {
+        // A member reached through a global is that global's; only the global itself is declared.
+        if (name.includes(".") || global.name === "globalThis" || LANGUAGE_LIBRARY.test(global.declarationFile ?? "")) continue;
+        const selection = global.selection === undefined ? undefined : unprefixed(global.selection);
+        const declared = context.adapters.some(
+          ({ adapter, path }) =>
+            path === global.file &&
+            adapter.kind === "external" &&
+            (adapter.globals ?? []).map(unprefixed).some(
+              (selector) => selector === name || selection === selector || selection?.startsWith(`${selector}.`),
+            ),
+        );
+        if (!declared && !realmUndeclared.has(`${global.file}:${name}`)) {
+          realmUndeclared.add(`${global.file}:${name}`);
+          findings.push(
+            capabilityFinding(
+              snapshot,
+              context.startups,
+              "R1",
+              "realm-global",
+              global.file,
+              "Declare this global on the adapter row that runs this code inside the page.",
+              name,
+            ),
+          );
+        }
+        continue;
+      }
       // A declared selection covers this literal use and its selected value, not other uses of its root.
       const selectedAdapters = context.adapters.filter(({ adapter }) =>
         adapter.globals?.some((selector) =>
