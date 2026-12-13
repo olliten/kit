@@ -168,10 +168,7 @@ function migrations(): string[] {
 }
 
 test("an import from a test, or placed proof code, into unplaced code is no migration-zone limit", () => {
-  expect(migrations()).toEqual([
-    `R1:migration-zone:${legacy}:oracle/shell/compositions/page.ts`,
-    `R1:migration-zone:src/substrate/compositions/store.ts:${legacy}`,
-  ]);
+  expect(migrations()).toEqual([`R1:migration-zone:src/substrate/compositions/store.ts:${legacy}`]);
 });
 
 test("a new unplaced module is new debt, so it fails", () => {
