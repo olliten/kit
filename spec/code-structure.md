@@ -107,8 +107,9 @@ compositions wire the others into behaviour.
   authority in the adapter's own process, and its globals are checked against that adapter's rows alone: each
   host global it names, bare or as `globalThis.<name>`, which are the same global, must be declared there, or it
   is a finding, and another adapter's declaration neither covers it nor charges it with that adapter's
-  capability. The language's own globals need no declaration, and outside the page nothing changes
-  ({{global-authority}}, {{authority-recorder}}, {{access-authority}}). · {#page-code-is-its-own-realm}
+  capability. The language's own globals need no declaration, and outside the page nothing changes. Page code
+  an adapter hands a page call in any other form, whose source its file doesn't hold, can't be checked and is a
+  finding ({{global-authority}}, {{authority-recorder}}, {{access-authority}}). · {#page-code-is-its-own-realm}
   - Implementation: {{import-authority}}, {{authority-graph}}, {{zone-authority-check}}, {{zone-permission}}, {{capability-context}}, {{package-contract}}, {{finding}}, {{import-recorder}}, {{fact-walk}}, {{compiler}}, {{compiler-facts}}
   - Proof: {{recorded-authority}}, {{recorded-imports}}, {{project-snapshot}}
 - A global package contract whose name equals the full import specifier is selected before the existing

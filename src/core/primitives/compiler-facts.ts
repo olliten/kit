@@ -75,7 +75,8 @@ export interface CompilerFacts {
     readonly accesses: readonly {
       readonly file: string;
       readonly start: number;
-      readonly kind: "clock" | "randomness" | "dynamic" | "native";
+      // A page access is page code an adapter hands Playwright in a form whose source isn't in its file.
+      readonly kind: "clock" | "randomness" | "dynamic" | "native" | "page";
       // Where it is, by its enclosing names and syntax rather than its offset, so an edit elsewhere keeps it.
       readonly site?: string;
       readonly nativeAuthority?: readonly NativeAuthority[];

@@ -9,14 +9,16 @@ import type { SyntaxReading } from "./syntax-reading.js";
 
 type Project = CompilerFacts["projects"][number];
 
-// The Playwright calls that send a function's source to run inside the page.
+// The Playwright calls that send a function's source to run inside the page; a selector precedes it in those
+// whose name starts with `$`.
 const PAGE_CALLS = new Set(["evaluate", "evaluateHandle", "evaluateAll", "$eval", "$$eval", "waitForFunction", "addInitScript"]);
 const PLAYWRIGHT = /(?:^|\/)node_modules\/(?:playwright|playwright-core|@playwright\/test)\//;
 
 // Where a file's code can acquire authority: the parameters of its exports and what their types grant, the
 // raw primitives, dynamic code and native members it reaches, and the ambient globals it names. Only the
 // window host has a global the worker host lacks. What a registered adapter runs inside the page, a function it
-// hands a Playwright page call, written there or named from its own file, is marked as the page's realm.
+// hands a Playwright page call, written there or named from its own file, is marked as the page's realm; page code
+// it hands over in any other form has no checkable source, and is recorded as such.
 export function authorityRecorder(
   { checker, config, local, source }: ProgramScope,
   workerGlobals: ReadonlySet<string>,
@@ -63,8 +65,9 @@ export function authorityRecorder(
       .filter((adapter) => adapter.kind === "external")
       .map((adapter) => moduleFileOf(adapter.module, config.srcRoot, config.layerNames)),
   );
-  const pageBodies = (sf: ts.SourceFile): Set<ts.Node> => {
+  const pageBodies = (sf: ts.SourceFile): { bodies: Set<ts.Node>; unresolved: ts.Node[] } => {
     const bodies = new Set<ts.Node>();
+    const unresolved: ts.Node[] = [];
     const functionOf = (node: ts.Node | undefined): ts.Node | undefined => {
       let value = node;
       while (value !== undefined && ts.isParenthesizedExpression(value)) value = value.expression;
@@ -88,13 +91,16 @@ export function authorityRecorder(
         (checker.getSymbolAtLocation(node.expression.name)?.declarations ?? []).some((declaration) =>
           PLAYWRIGHT.test(local(declaration.getSourceFile().fileName)),
         )
-      )
-        for (const argument of node.arguments)
-          for (const body of [functionOf(argument), ...named(argument)]) if (body !== undefined) bodies.add(body);
+      ) {
+        const argument = node.arguments[node.expression.name.text.startsWith("$") ? 1 : 0];
+        const found = argument === undefined ? [] : [functionOf(argument), ...named(argument)].filter((body) => body !== undefined);
+        for (const body of found) bodies.add(body);
+        if (argument !== undefined && found.length === 0) unresolved.push(argument);
+      }
       ts.forEachChild(node, visit);
     };
     visit(sf);
-    return bodies;
+    return { bodies, unresolved };
   };
   let pageRealm = new Set<ts.Node>();
   const inPage = (node: ts.Node): { realm?: true } => {
@@ -106,7 +112,12 @@ export function authorityRecorder(
     accesses,
     globals,
     visit({ sf, path, site }: FileScope, node: ts.Node, runtime: boolean): void {
-      if (ts.isSourceFile(node)) pageRealm = adapterFiles.has(path) ? pageBodies(sf) : new Set();
+      if (ts.isSourceFile(node)) {
+        const page = adapterFiles.has(path) ? pageBodies(sf) : { bodies: new Set<ts.Node>(), unresolved: [] };
+        pageRealm = page.bodies;
+        for (const at of page.unresolved)
+          accesses.push({ file: path, start: at.getStart(sf), kind: "page", site: site(at, "page"), realm: true });
+      }
       const access = (at: ts.Node, kind: "clock" | "randomness" | "dynamic"): void => {
         accesses.push({ file: path, start: at.getStart(sf), kind, site: site(at, kind), ...inPage(at) });
       };
