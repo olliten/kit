@@ -56,6 +56,7 @@ const CONFIG_KEYS: Keys = {
       primitives: null,
       globals: null,
       packages: null,
+      realm: null,
     },
   },
   packages: { rows: { name: null, capabilities: null, entrypointExports: null } },

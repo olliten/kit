@@ -1,5 +1,6 @@
 import { expect, test } from "vitest";
-import type { KitConfig } from "../../src/core/primitives/default-config.js";
+import { configuredKit } from "../../src/core/compositions/kit-configuration.js";
+import { DEFAULT_CONFIG, type KitConfig } from "../../src/core/primitives/default-config.js";
 import { accessAuthority } from "../../src/core/readings/access-authority.js";
 import { authorityGraph } from "../../src/core/readings/authority-graph.js";
 import { WINDOW_AUTHORITY, capabilityContext } from "../../src/core/readings/capability-context.js";
@@ -153,4 +154,60 @@ test("page code outside a registered adapter is never unresolved", () => {
     composition,
   ).keys;
   expect(keys.some((key) => key.startsWith("R1:realm-unresolved:"))).toBe(false);
+});
+
+// A module of page scripts, which a proof hands to the page: its row declares the whole file page code.
+const scripts = "src/shell/adapters/notice-script.ts";
+const scriptRow = (globals: readonly string[], realm?: "page"): Adapter => ({
+  module: "shell/adapters/notice-script",
+  export: "noticeScript",
+  capability: "notice.observe",
+  kind: "external",
+  zones: ["shell"],
+  contract: { type: "NoticeScript" },
+  globals: [...globals],
+  ...(realm === undefined ? {} : { realm }),
+});
+const script = (body: string, head = ""): string =>
+  `${head}\n` +
+  "export interface NoticeScript { readonly install: () => void; }\n" +
+  `export const noticeScript: NoticeScript = { install: () => { ${body} } };\n`;
+const watch = "new MutationObserver(() => {}).observe(globalThis.document.body, { childList: true }); void document.title;";
+
+test("a row declaring realm: page makes its whole module page code, checked against that row in either spelling", () => {
+  const declared = inspect({ [scripts]: script(watch) }, [scriptRow(["globalThis.document", "globalThis.MutationObserver"], "page")], scripts);
+  expect(declared.keys).toEqual([]);
+  expect(declared.inherited).not.toContain(WINDOW_AUTHORITY);
+  expect(inspect({ [scripts]: script(watch) }, [scriptRow(["document"], "page")], scripts).keys).toEqual([
+    `R1:realm-global:${scripts}:MutationObserver`,
+  ]);
+  const process = inspect({ [scripts]: script(watch) }, [scriptRow(["document"])], scripts);
+  expect(process.keys.some((key) => key.startsWith("R1:realm-"))).toBe(false);
+  expect(process.inherited).toContain(WINDOW_AUTHORITY);
+});
+
+test("a page-code module imports nothing at runtime but a primitive's data", () => {
+  const files = {
+    "src/shell/primitives/notice-id.ts": "export const NOTICE: string = 'notice';\n",
+    "src/shell/compositions/notice-text.ts": "export function noticeText(): string { return 'text'; }\n",
+  };
+  const head =
+    "import { NOTICE } from '../primitives/notice-id.js';\n" +
+    "import type { noticeText } from '../compositions/notice-text.js';\n" +
+    "import { noticeText as text } from '../compositions/notice-text.js';\n" +
+    "type Text = typeof noticeText;";
+  const keys = inspect(
+    { ...files, [scripts]: script("void document.getElementById(NOTICE); void text(); const t: Text | null = null; void t;", head) },
+    [scriptRow(["document"], "page")],
+    scripts,
+  ).keys;
+  expect(keys).toEqual([`R1:realm-import:${scripts}:src/shell/compositions/notice-text.ts`]);
+});
+
+test("an adapter row's realm is page or absent", () => {
+  const roots = { src: "src/", spec: "spec/", oracle: "oracle/" };
+  const row = { module: "src/shell/adapters/notice-script", export: "noticeScript", capability: "notice", kind: "external", zones: ["shell"] };
+  expect(configuredKit(DEFAULT_CONFIG, { roots, adapters: [{ ...row, realm: "page" }] }).adapters?.[0]?.realm).toBe("page");
+  expect(configuredKit(DEFAULT_CONFIG, { roots, adapters: [row] }).adapters?.[0]).not.toHaveProperty("realm");
+  expect(() => configuredKit(DEFAULT_CONFIG, { roots, adapters: [{ ...row, realm: "worker" }] })).toThrow(/^adapters\[0\]: /);
 });

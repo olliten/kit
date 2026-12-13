@@ -113,7 +113,7 @@ function adapters(declared: unknown): NonNullable<KitConfig["adapters"]> {
   if (!Array.isArray(declared)) throw new Error("The Kit configuration's adapters must list registrations.");
   return declared.map((row: unknown, index) => {
     if (!isRecord(row)) throw new Error(`adapters[${index}]: an adapter registration is a mapping.`);
-    const { module, export: name, capability, kind, zones, contract, primitives, globals } = row;
+    const { module, export: name, capability, kind, zones, contract, primitives, globals, realm } = row;
     const contractType = isRecord(contract) ? contract["type"] : undefined;
     if (
       !isText(module) ||
@@ -124,11 +124,12 @@ function adapters(declared: unknown): NonNullable<KitConfig["adapters"]> {
       !zones.every(isZone) ||
       (contract !== undefined && !isText(contractType)) ||
       (primitives !== undefined &&
-        !(Array.isArray(primitives) && primitives.every((each) => each === "clock" || each === "randomness")))
+        !(Array.isArray(primitives) && primitives.every((each) => each === "clock" || each === "randomness"))) ||
+      (realm !== undefined && realm !== "page")
     )
       throw new Error(
         `adapters[${index}]: an adapter registration declares module, export, capability, kind (external, produce or apply) ` +
-          "and zones, and optionally a contract type, primitives (clock or randomness), globals and packages.",
+          "and zones, and optionally a contract type, primitives (clock or randomness), globals, packages and realm (page).",
       );
     return {
       module,
@@ -140,6 +141,7 @@ function adapters(declared: unknown): NonNullable<KitConfig["adapters"]> {
       ...(primitives === undefined ? {} : { primitives }),
       ...(globals === undefined ? {} : { globals: texts(globals, "adapter globals") }),
       ...(row["packages"] === undefined ? {} : { packages: texts(row["packages"], "adapter packages") }),
+      ...(realm === "page" ? { realm } : {}),
     };
   });
 }

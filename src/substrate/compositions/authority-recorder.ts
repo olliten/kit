@@ -18,7 +18,8 @@ const PLAYWRIGHT = /(?:^|\/)node_modules\/(?:playwright|playwright-core|@playwri
 // raw primitives, dynamic code and native members it reaches, and the ambient globals it names. Only the
 // window host has a global the worker host lacks. What a registered adapter runs inside the page, a function it
 // hands a Playwright page call, written there or named from its own file, is marked as the page's realm; page code
-// it hands over in any other form has no checkable source, and is recorded as such.
+// it hands over in any other form has no checkable source, and is recorded as such. An adapter row declaring
+// `realm: page` makes the whole file page code.
 export function authorityRecorder(
   { checker, config, local, source }: ProgramScope,
   workerGlobals: ReadonlySet<string>,
@@ -60,11 +61,11 @@ export function authorityRecorder(
     bases: [],
     windowOnly: true,
   });
-  const adapterFiles = new Set(
-    (config.adapters ?? [])
-      .filter((adapter) => adapter.kind === "external")
-      .map((adapter) => moduleFileOf(adapter.module, config.srcRoot, config.layerNames)),
-  );
+  const external = (config.adapters ?? []).filter((adapter) => adapter.kind === "external");
+  const fileOf = (adapter: (typeof external)[number]): string =>
+    moduleFileOf(adapter.module, config.srcRoot, config.layerNames);
+  const adapterFiles = new Set(external.map(fileOf));
+  const pageFiles = new Set(external.filter((adapter) => adapter.realm === "page").map(fileOf));
   const pageBodies = (sf: ts.SourceFile): { bodies: Set<ts.Node>; unresolved: ts.Node[] } => {
     const bodies = new Set<ts.Node>();
     const unresolved: ts.Node[] = [];
@@ -114,7 +115,7 @@ export function authorityRecorder(
     visit({ sf, path, site }: FileScope, node: ts.Node, runtime: boolean): void {
       if (ts.isSourceFile(node)) {
         const page = adapterFiles.has(path) ? pageBodies(sf) : { bodies: new Set<ts.Node>(), unresolved: [] };
-        pageRealm = page.bodies;
+        pageRealm = pageFiles.has(path) ? new Set([sf]) : page.bodies;
         for (const at of page.unresolved)
           accesses.push({ file: path, start: at.getStart(sf), kind: "page", site: site(at, "page"), realm: true });
       }

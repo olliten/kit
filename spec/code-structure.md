@@ -109,8 +109,10 @@ compositions wire the others into behaviour.
   is a finding, and another adapter's declaration neither covers it nor charges it with that adapter's
   capability. The language's own globals need no declaration, and outside the page nothing changes. Page code
   an adapter hands a page call in any other form, whose source its file doesn't hold, can't be checked and is a
-  finding ({{global-authority}}, {{authority-recorder}}, {{access-authority}}). · {#page-code-is-its-own-realm}
-  - Implementation: {{import-authority}}, {{authority-graph}}, {{zone-authority-check}}, {{zone-permission}}, {{capability-context}}, {{package-contract}}, {{finding}}, {{import-recorder}}, {{fact-walk}}, {{compiler}}, {{compiler-facts}}
+  finding. An adapter row declaring `realm: page` makes its whole module page code, checked the same way, and
+  such a module imports nothing at runtime but a primitive's data, since its source is what reaches the page
+  ({{global-authority}}, {{authority-recorder}}, {{access-authority}}, {{import-authority}}). · {#page-code-is-its-own-realm}
+  - Implementation: {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{authority-graph}}, {{zone-authority-check}}, {{zone-permission}}, {{capability-context}}, {{package-contract}}, {{finding}}, {{import-recorder}}, {{fact-walk}}, {{compiler}}, {{compiler-facts}}
   - Proof: {{recorded-authority}}, {{recorded-imports}}, {{project-snapshot}}
 - A global package contract whose name equals the full import specifier is selected before the existing
   package-root contract. Names match literally, never by prefix or normalization. An exact subpath contract
