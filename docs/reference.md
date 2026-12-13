@@ -85,7 +85,14 @@ adapters:
 ```
 
 The contract type and every port its operations return are the only behaviour the core and readings may take,
-and only the adapter's file constructs their values.
+and only the adapter's file constructs their values. The adapter's file declares its contract type, or imports
+it from a placed primitive, where its proofs share it as data.
+
+Code an adapter runs inside the page, a function it hands a Playwright page call such as `page.evaluate` or
+`addInitScript`, written there or named from its own file, is its own realm. It holds no authority in the
+adapter's process, and every host global it names must be declared in that adapter's own `globals`, where
+`document` and `globalThis.document` are the same entry; an undeclared one is `R1:realm-global`. The language's
+own globals, such as `Math` and `JSON`, need no entry.
 
 ## Entrypoints
 
@@ -208,7 +215,8 @@ home, such as Node built-in declarations; several homes retain uncertainty.
   stop at an unplaced module in a code root or legacy location (anywhere once a layout is declared; never a
   declared entrypoint): a placed module they reach only through it is not charged, while one they reach directly,
   or through other placed code, is. An import from a test, or from a placed module under the proof root, into
-  unplaced code draws no `R1:migration-zone`; every other edge keeps its zone rules. No key declares shared test
+  unplaced code draws no `R1:migration-zone`, nor does a legacy module importing a placed one, the direction legacy
+  code shrinks in; every other edge keeps its zone rules. No key declares shared test
   code; a config holding `harnesses` fails as any unknown key does.
 - A baseline is `kit check --baseline <path>`: a file ending `.json` holding every debt key, or a directory such as
   `kit/debt/legacy/` holding one file per finding path, named by the path with `/` replaced by `+`. A directory
