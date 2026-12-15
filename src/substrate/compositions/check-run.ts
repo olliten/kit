@@ -67,18 +67,20 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
   const share = fresh || args.includes("--no-share") ? undefined : config.verify?.share;
   const refs = share === undefined ? undefined : sharedRefs(share, runtime, calendar.now());
   const shared = refs === undefined ? undefined : readSharedFacts(root, store, refs);
-  const noted = notingFacts(store);
+  const { reuse, computed } = shared !== undefined && !("failure" in shared)
+    ? notingFacts(store)
+    : { reuse: evidenceStore.at(store), computed: [] };
   const { snapshot, receipt: extraction } = readStoredSnapshot(
     root,
     config,
-    fresh ? undefined : { reuse: noted.reuse, engine: toolchain.extraction(engineRoot) },
+    fresh ? undefined : { reuse, engine: toolchain.extraction(engineRoot) },
   );
   if (refs !== undefined && shared !== undefined)
     stdout += ("failure" in shared
       ? [`Shared no facts: ${shared.failure}\n`]
       : [
           ...(shared.rejected > 0 ? [`Shared ${shared.read} facts · rejected ${shared.rejected}\n`] : []),
-          ...publishFacts(root, refs[0], noted.computed, shared, shareBytes(config.verify?.shareLimit)),
+          ...publishFacts(root, refs[0], computed, shared, shareBytes(config.verify?.shareLimit)),
         ]
     ).join("");
   if (!fresh) evidenceStore.prune(store);
