@@ -84,12 +84,6 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   for (const directory of new Set(groups.flatMap((group) => group.under))) walk(directory);
   const store = evidenceStore.directory(root);
   const runtime = toolchain.runtime(root);
-  const noted = notingFacts(store);
-  // The snapshot is read once, through the store, and only when a group is chosen by reach or a test's coverage is
-  // read against the code it ran; it is let go once neither needs it, so the tests run without it held.
-  let read: ReturnType<typeof readStoredSnapshot>["snapshot"] | undefined;
-  const snapshot = () =>
-    (read ??= readStoredSnapshot(root, loaded.config, { reuse: noted.reuse, engine: toolchain.extraction(engineRoot) }).snapshot);
   const found = [...new Set(tests)].sort();
   let selection: ReturnType<typeof verificationSelection>;
   let deferredGroup: string | undefined;
@@ -115,6 +109,13 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   const refs = share === undefined ? undefined : sharedRefs(share, runtime, calendar.now());
   // The passes and facts on the refs join the store before the snapshot is read or a check planned.
   const shared = refs === undefined ? undefined : readShared(root, store, refs, PASSES_AND_FACTS);
+  const noted = shared === undefined || "failure" in shared ? undefined : notingFacts(store);
+  const reuse = noted?.reuse ?? evidenceStore.at(store);
+  // The snapshot is read once, through the store, and only when a group is chosen by reach or a test's coverage is
+  // read against the code it ran; it is let go once neither needs it, so the tests run without it held.
+  let read: ReturnType<typeof readStoredSnapshot>["snapshot"] | undefined;
+  const snapshot = () =>
+    (read ??= readStoredSnapshot(root, loaded.config, { reuse, engine: toolchain.extraction(engineRoot) }).snapshot);
   const chosen = testGroups(found, groups, groups.some((group) => group.reaching !== undefined || group.capabilities !== undefined) ? snapshot().imports : [], capabilityModules(loaded.config));
   if (deferredGroup !== undefined) selection = deferredGroupSelection(deferredGroup, found, groups, chosen);
   const unassigned = found.filter((test) => !chosen.has(test));
@@ -176,7 +177,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   let unpublished: string | undefined;
   let pruned: string | null | undefined;
   const publish = (): void => {
-    if (refs === undefined || seen === undefined || unpublished !== undefined) return;
+    if (refs === undefined || seen === undefined || noted === undefined || unpublished !== undefined) return;
     pruned ??= pruneShared(root, refs[0]);
     const result = publishShared(root, refs[0], [...noted.computed, ...passes], seen, (count) => `kit verify: ${count} passes and facts\n`, limit);
     if ("failure" in result) unpublished = result.failure;
@@ -240,8 +241,12 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
       if (check.test !== undefined) invocation[check.test] = { command: check.line, verdict: kept };
       lines.push(`reused ${check.id}`);
       passed.add(check.id);
-      const text = evidenceStore.read(store, kindOf(check), heldKey(kept));
-      if (text !== undefined) passes.push({ path: sharedPath(kindOf(check), heldKey(kept)), text });
+      if (noted !== undefined) {
+        const kind = kindOf(check);
+        const key = heldKey(kept);
+        const text = evidenceStore.read(store, kind, key);
+        if (text !== undefined) passes.push({ path: sharedPath(kind, key), text });
+      }
     }
     reused += planned.filter((item) => item.reused !== undefined).length;
     const due = planned.filter((item) => item.reused === undefined).map((item) => item.check);
@@ -384,8 +389,11 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
           return;
         }
         if (fresh) return;
-        evidenceStore.write(store, kindOf(check), heldKey(kept), JSON.stringify(kept));
-        passes.push({ path: sharedPath(kindOf(check), heldKey(kept)), text: JSON.stringify(kept) });
+        const kind = kindOf(check);
+        const key = heldKey(kept);
+        const text = JSON.stringify(kept);
+        evidenceStore.write(store, kind, key, text);
+        if (noted !== undefined) passes.push({ path: sharedPath(kind, key), text });
         recorded++;
       };
       const coverage = `${directory}/runs`;
