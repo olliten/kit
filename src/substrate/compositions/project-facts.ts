@@ -273,11 +273,34 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
     if (found !== undefined) facts.set(path, found);
   }
   const proofs = new Map<string, StoredProof>();
+  // Tests often reach the same declarations and file edges. Share those immutable records within this read
+  // while keeping each proof's arrays, order and serialized representation intact.
+  const sharedDeclarations = new Map<string, NonNullable<StoredProof["declarations"]>[number]>();
+  const sharedUses = new Map<string, NonNullable<StoredProof["uses"]>[number]>();
+  const share = <T>(records: readonly T[], held: Map<string, T>): readonly T[] =>
+    records.map((record) => {
+      const key = JSON.stringify(record);
+      const known = held.get(key);
+      if (known !== undefined) return known;
+      held.set(key, record);
+      return record;
+    });
+  const keepProof = (path: string, proof: StoredProof): void => {
+    proofs.set(path, {
+      ...proof,
+      ...(proof.declarations === undefined ? {} : { declarations: share(proof.declarations, sharedDeclarations) }),
+      ...(proof.uses === undefined ? {} : { uses: share(proof.uses, sharedUses) }),
+    });
+  };
   for (const sf of proofFiles) {
-    const kind = reachesOf(local(sf.fileName));
-    const kept = (reuse?.entries(kind) ?? []).flatMap((text) => readBack<StoredReach>(kind, text) ?? []);
-    const found = holding(kept, digests);
-    if (found !== undefined) proofs.set(local(sf.fileName), found.proof);
+    const path = local(sf.fileName);
+    const kind = reachesOf(path);
+    for (const text of reuse?.entries(kind) ?? []) {
+      const entry = readBack<StoredReach>(kind, text);
+      if (entry === undefined || holding([entry], digests) === undefined) continue;
+      keepProof(path, entry.proof);
+      break;
+    }
   }
   // What belongs to no one file also depends on the text of each compiler config, whose errors the options
   // don't show, and on which files the project compiles.
@@ -376,7 +399,7 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
         declarations: declarations.filter((declaration) => declaration.file !== path),
         uses,
       };
-      proofs.set(path, proof);
+      keepProof(path, proof);
       const kept: StoredReach = { proof, states: Object.fromEntries(read.map((each) => [each, digests.get(each) ?? ""])) };
       reuse?.write(reachesOf(path), heldKey(kept), withoutRoot(JSON.stringify(kept), appRoot));
     }
