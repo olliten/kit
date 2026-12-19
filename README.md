@@ -139,7 +139,9 @@ So a module's imports and the contract types it takes say every effect it can ca
 **R3, names and comments.**
 
 - Every placed module is a term defined once in `spec/terms.md`, with its role and zone.
-- Every comment says only why.
+- A comment never describes behaviour: it is one line starting with a checked headline, `cost:`, `platform:`,
+  `order:` or `workaround:`, or a tool directive with its reason. Behaviour belongs in the spec, and reasons
+  belong in tests or commit messages.
 - With `limits.functionLines` declared, a named function's body spans at most that many lines, the closures it holds
   included.
 

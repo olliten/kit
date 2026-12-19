@@ -968,3 +968,22 @@ without naming the app.
 - **Limits:** Kit renders one data shape, the rows as a constant array of string-valued objects; code that needs
   another shape derives it from that constant. A formatter must leave generated modules alone.
 - **Transition:** nothing changes for existing topics. A table of anchored rows remains a table of claims.
+
+## 2026-12-19 · A comment carries one checked headline (R3 Comments)
+
+- **Decision:** a comment never restates behaviour. It is one line of at most 100 characters starting with exactly
+  one headline whose shape is checked, `cost:` (a number with a unit), `platform:` (an entry of the config's
+  `comments.platforms`), `order:` ("… before …") or `workaround:` (an issue URL), or a tool directive with its
+  reason; `@ts-ignore` is refused. Everything else fails: blocks, JSDoc, CSS comments, runs of line comments and
+  comments without a headline. Citations stay refused. Every source, style and test file is held, legacy included,
+  as one finding per file measuring its failing comment lines as `comment-lines`, debt that only drains.
+- **Why:** Olli's ruling SP9 (2026-12-19). The spec is the only description of behaviour and names the code; a
+  comment that describes behaviour is a second description that drifts. Leeloo held 34,209 comment lines, none in
+  this shape. This replaces the 2026-10-11 decision that a comment saying why is free.
+- **Limits:** Kit reads no history, so a file's measure holds its count of failing lines, not which comments they
+  are: replacing a failing comment with another of the same length passes. A JSDoc of type tags alone in a
+  JavaScript file is the compiler's types and passes, since checked JavaScript has nowhere else to declare them.
+- **Transition:** an app declares `comments.platforms` if it uses `platform:`, and records each file's
+  `R3:comment-shape` finding and its `comment-lines` in its baseline once, as with any new rule's existing debt;
+  `kit check --report` lists them. Tightening alone never records new debt. Kit carries no baseline, so it
+  deleted its own comments.
