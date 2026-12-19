@@ -64,3 +64,14 @@ test("a retired word's use is debt, adopted once per word, then drained: a new u
   expect([...scopeAdoption([key], DEFAULT_CONFIG, [], [])]).toEqual([]);
   expect(recordedScopes('["retired-word:suggestion"]', "x")).toEqual(["retired-word:suggestion"]);
 });
+
+test("an inflection of a retired word is a use of that word, keyed and adopted by the word itself", () => {
+  const snapshot = snapshotOf({ terms: ["proposal · retired: suggestion"], files: ["oracle/set/asks-suggestions-first.test.ts"], prose: ["Suggestions come first."] });
+  const found = nameCheck(snapshot);
+  expect(found.map((item) => item.debtKey)).toEqual([
+    "R3:retired-word:oracle/set/asks-suggestions-first.test.ts:suggestion",
+    "R3:retired-word:spec/topic.md:suggestion",
+  ]);
+  expect(found[0]?.fix).toContain("`suggestions` is retired");
+  expect([...scopeAdoption(found.map((item) => item.debtKey), DEFAULT_CONFIG, [], ["suggestion"])]).toHaveLength(2);
+});
