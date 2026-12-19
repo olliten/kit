@@ -736,10 +736,14 @@
   - Role: composition
   - Zone: substrate
   - Of: []
+- **test-discovery** — the tests `kit verify` finds under a set of directories: every test file below them, outside installed packages and hidden directories.
+  - Role: composition
+  - Zone: substrate
+  - Of: {{filesystem}}
 - **verify-run** — the `kit verify` workflow: run each declared check and test whose last pass read paths that changed since, and keep each pass with the state of what it read.
   - Role: composition
   - Zone: substrate
-  - Of: {{batch-attribution}}, {{calendar}}, {{command-schedule}}, {{command}}, {{compiler}}, {{config-values}}, {{coverage-provider}}, {{coverage-report}}, {{evidence-store}}, {{execution-context}}, {{fact-keys}}, {{filesystem}}, {{held-state}}, {{invocation-evidence}}, {{invocation-passes}}, {{pass-sharing}}, {{processes}}, {{ran-code}}, {{read-config}}, {{read-recorder}}, {{read-snapshot}}, {{runs}}, {{selection}}, {{shared-passes}}, {{stopwatch}}, {{test-groups}}, {{test-measures}}, {{test-runs}}, {{text-files}}, {{toolchain}}, {{verdict-reuse}}, {{verdict}}, {{verification-configuration}}, {{verification-selection}}
+  - Of: {{batch-attribution}}, {{calendar}}, {{command-schedule}}, {{command}}, {{compiler}}, {{config-values}}, {{coverage-provider}}, {{coverage-report}}, {{evidence-store}}, {{execution-context}}, {{fact-keys}}, {{filesystem}}, {{held-state}}, {{invocation-evidence}}, {{invocation-passes}}, {{pass-sharing}}, {{processes}}, {{ran-code}}, {{read-config}}, {{read-recorder}}, {{read-snapshot}}, {{runs}}, {{selection}}, {{shared-passes}}, {{stopwatch}}, {{test-discovery}}, {{test-groups}}, {{test-measures}}, {{test-runs}}, {{text-files}}, {{toolchain}}, {{verdict-reuse}}, {{verdict}}, {{verification-configuration}}, {{verification-selection}}
 
 ## Supporting vocabulary and roles
 
