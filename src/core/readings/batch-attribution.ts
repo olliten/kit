@@ -19,18 +19,20 @@ const parsed = (text: string | undefined): unknown => {
   }
 };
 
-const runOf = (text: string | undefined): { readonly state: string | undefined; readonly scripts: readonly string[] | undefined } => {
+const runOf = (text: string | undefined): { readonly state: string | undefined; readonly scripts: readonly string[] | undefined; readonly seconds: number | undefined } => {
   const value = parsed(text);
   const state = isRecord(value) ? value["state"] : undefined;
   const scripts = isRecord(value) ? value["scripts"] : undefined;
+  const seconds = isRecord(value) ? value["seconds"] : undefined;
   return {
+    seconds: typeof seconds === "number" && Number.isFinite(seconds) && seconds >= 0 ? seconds : undefined,
     state: typeof state === "string" ? state : undefined,
     scripts: Array.isArray(scripts) && scripts.every((file) => typeof file === "string") ? scripts.map(String) : undefined,
   };
 };
 
 export type BatchOutcome =
-  | { readonly test: string; readonly outcome: "passed"; readonly uses: ReadonlyMap<string, ReadonlySet<string>> }
+  | { readonly test: string; readonly outcome: "passed"; readonly uses: ReadonlyMap<string, ReadonlySet<string>>; readonly seconds?: number }
   | { readonly test: string; readonly outcome: "failed" | "alone" };
 
 const RUNS = "test ";
@@ -84,6 +86,7 @@ export function batchAttribution({ tests, status, recordings, summary, runs: wri
     for (const [path, kinds] of runner)
       for (const kind of kinds) if ((path === test || !batch.has(path)) && (kind !== "load" || !anyExecuted.has(path))) add(path, kind);
     for (const path of executed.get(test) ?? []) add(path, "load");
-    return { test, outcome: "passed", uses };
+    const seconds = run?.seconds;
+    return { test, outcome: "passed", uses, ...(seconds === undefined ? {} : { seconds }) };
   });
 }
