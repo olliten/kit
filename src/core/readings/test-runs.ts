@@ -9,6 +9,7 @@ type NamedFunction = NonNullable<CompilerFacts["projects"][number]["functions"]>
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
+// platform: V8 counts raw offsets in the code as it ran, so transformed code is left to LCOV
 function rawRuns(
   text: string,
   local: (file: string) => string,

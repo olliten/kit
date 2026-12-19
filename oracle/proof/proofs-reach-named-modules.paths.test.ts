@@ -86,6 +86,7 @@ test("an alias without a project, or a file outside every project, reaches nothi
   ).toEqual([UNREACHED]);
 });
 
+// platform: TypeScript tries a path's substitutions in order and takes the first that exists
 test("an alias reaches the first of its substitutions that exists", () => {
   const files = {
     "src/legacy/total.ts": "export const total = (n: number[]): number => n.length;\n",

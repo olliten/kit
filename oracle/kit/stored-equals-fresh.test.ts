@@ -33,6 +33,7 @@ test("an entry the store can't read is computed again", () => {
 });
 
 test("a file walked alone records what it records walked with the whole program", () => {
+  // platform: TypeScript orders a union's parts by when it made them
   const app = open();
   app.put("src/core/readings/kinds.ts", 'export type Kind = "b" | "a";\nexport const kinds = (kind: Kind | number): Kind[] => [];\n');
   app.stored();

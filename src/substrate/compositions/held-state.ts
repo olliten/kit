@@ -9,6 +9,7 @@ import { toolchain } from "../adapters/toolchain.js";
 export interface HeldStates {
   state(key: string): string;
   functions(path: string): readonly FunctionSpan[] | undefined;
+  // order: read the file system's own time before every read that follows
   since(time: number): void;
   readonly receipt: { readonly read: number; readonly reused: number };
 }

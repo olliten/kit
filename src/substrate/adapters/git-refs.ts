@@ -33,6 +33,7 @@ function output(root: string, args: readonly string[], input?: string | Buffer):
   return result.stdout.toString("utf8");
 }
 
+// platform: git on a hosted remote reports a stale expected tip as a lost lock on the ref
 const lostRace = (stderr: string): boolean =>
   /\[rejected\]|non-fast-forward|fetch first/.test(stderr) || /\[remote rejected\][^\n]*cannot lock ref[^\n]*but expected/.test(stderr);
 

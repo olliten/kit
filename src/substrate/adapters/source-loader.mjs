@@ -7,8 +7,10 @@ import { getHeapStatistics } from "node:v8";
 /** @typedef {(name: string) => Promise<Record<string, unknown>>} Load */
 /** @typedef {{ isMain(moduleUrl: string, entry?: string): boolean; load(engineRoot: string, modules: readonly string[]): Promise<Record<string, unknown>>; run(launcherUrl: string, module: string, name: string): Promise<void>; heapFlag(execArgv: readonly string[], nodeOptions: string, limitBytes: number): string | null }} SourceLoader */
 
+// cost: a first read of a large app holds near 2 GB in the compiler's checked program
 const HEAP_MB = 4096;
 
+// platform: Node runs no TypeScript, so the loader that reaches Kit's modules is JavaScript
 /**
  * @template T
  * @param {string} engineRoot
