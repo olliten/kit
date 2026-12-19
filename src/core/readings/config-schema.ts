@@ -46,6 +46,7 @@ const CONFIG_KEYS: Keys = {
       tests: { keys: GROUP, rows: GROUP },
       share: null,
       capacity: null,
+      env: null,
     },
   },
   adapters: {

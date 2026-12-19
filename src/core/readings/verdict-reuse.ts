@@ -125,6 +125,11 @@ export const runsScripts = (line: string): boolean => /(?:^|[\s;&|(])(?:npm|yarn
 export const runtimeOf = (line: string, runtime: string, scripts: string): string =>
   runsScripts(line) ? digest(JSON.stringify([runtime, scripts])) : runtime;
 
+export const runtimeUnder = (runtime: string, env: Readonly<Record<string, string | undefined>>): string => {
+  const names = Object.keys(env).sort();
+  return names.length === 0 ? runtime : digest(JSON.stringify(["runtime-env/1", runtime, names.map((name) => [name, env[name] ?? null])]));
+};
+
 export const verdictKind = (id: string, line: string, runtime: string, format: number = RECORDING_FORMAT): string =>
   `verdicts/${digest(JSON.stringify([id, line, runtime, format]))}`;
 

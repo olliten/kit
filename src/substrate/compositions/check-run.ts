@@ -17,9 +17,10 @@ import { scopeAdoption, enforcedScopes, recordedScopes, scopesFileOf } from "../
 import { engagedRules } from "../../core/readings/rule-switch.js";
 import { capabilityModules, testGroups } from "../../core/readings/test-groups.js";
 import { measureFindings, measureKeyPrefix } from "../../core/readings/test-measures.js";
-import { holding, keptRuns, runtimeOf, verdictKind, verdictOf } from "../../core/readings/verdict-reuse.js";
+import { holding, keptRuns, runtimeOf, runtimeUnder, verdictKind, verdictOf } from "../../core/readings/verdict-reuse.js";
 import { testLine } from "../../core/readings/verification-configuration.js";
 import { evidenceStore } from "../adapters/evidence-store.js";
+import { processes } from "../adapters/processes.js";
 import { stopwatch } from "../adapters/stopwatch.js";
 import { textFiles } from "../adapters/text-files.js";
 import { toolchain } from "../adapters/toolchain.js";
@@ -67,7 +68,7 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
   if (!args.includes("--fresh")) evidenceStore.prune(store);
   const groups = config.verify?.tests ?? [];
   const records = groups.length > 0 && groups.every((group) => group.command.includes("{dir}"));
-  const runtime = toolchain.runtime(root);
+  const runtime = runtimeUnder(toolchain.runtime(root), Object.fromEntries((config.verify?.env ?? []).map((name) => [name, processes.environment(name)])));
   const scripts = toolchain.scripts(root);
   const kit = toolchain.kit(engineRoot, root);
   const states = new Map<string, string>();

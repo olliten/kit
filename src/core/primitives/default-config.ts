@@ -46,6 +46,7 @@ export interface KitConfig {
     readonly tests?: readonly TestGroup[];
     readonly capacity?: number;
     readonly share?: string;
+    readonly env?: readonly string[];
   };
   readonly layerNames?: {
     readonly primitives: string;
