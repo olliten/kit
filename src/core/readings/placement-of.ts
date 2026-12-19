@@ -54,7 +54,7 @@ export function moduleFileOf(
   )
     throw new Error("Declare a canonical module identity under one of the code roots.");
   const physical = Object.entries(layerNames ?? {}).find(([logical]) => logical === layer)?.[1] ?? layer;
-  const file = /\.[cm]?js$/.test(name ?? "") ? (name ?? "") : `${name ?? ""}.ts`;
+  const file = /\.[cm]?js$|\.[cm]ts$/.test(name ?? "") ? (name ?? "") : `${name ?? ""}.ts`;
   return `${root}/${zone ?? ""}/${physical}/${file}`;
 }
 

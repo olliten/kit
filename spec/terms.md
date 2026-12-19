@@ -296,7 +296,7 @@
 - **independent-runs** — complete attributable runs whose proof's runtime imports and observed loaded sources reach no declared application bootstrap.
   - Role: derived
   - Zone: core
-  - From: {{placement-of}}, {{runs}}, {{snapshot}}
+  - From: {{placement-of}}, {{runs}}, {{snapshot}}, {{stripped-check}}
 - **invocation-passes** — serialization of timing-free invocation input, the identity it is kept under apart from the root's location, and passing test verdicts from its validated envelope whose root, runtime, commands and held states match the check.
   - Role: derived
   - Zone: core
