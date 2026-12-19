@@ -22,6 +22,7 @@ const scriptsOf = (coverage) => {
   return [...new Set(files)].sort();
 };
 
+// platform: Vitest sends each task's meta back from the test's process, as data
 /** @param {unknown} task @returns {unknown[]} */
 const recordedMeasures = (task) => {
   if (!isRecord(task)) return [];

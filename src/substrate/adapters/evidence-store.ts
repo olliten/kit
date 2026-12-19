@@ -79,6 +79,7 @@ export const evidenceStore: EvidenceStore = {
     }
     return text;
   },
+  // order: write beside the entry before renaming it into place, so no reader sees half of one
   write(store, kind, key, text) {
     const path = pathOf(store, kind, key);
     mkdirSync(dirname(path), { recursive: true });

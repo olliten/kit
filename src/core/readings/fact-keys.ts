@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 
-export const digest = (value: string | Uint8Array | Iterable<string>): string => {
+// platform: Node hashes a lone UTF-16 surrogate as U+FFFD, so chunks keep each pair whole
+export const digest =(value: string | Uint8Array | Iterable<string>): string => {
   const hash = createHash("sha256");
   if (typeof value === "string" || value instanceof Uint8Array) hash.update(value);
   else for (const chunk of value) hash.update(chunk);

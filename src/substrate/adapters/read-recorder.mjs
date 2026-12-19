@@ -20,6 +20,7 @@ if (directory && root) {
   const listing = fs.readdirSync;
   const statOf = fs.statSync;
   const readText = fs.readFileSync;
+  // order: read the tests a started process may run before reads are recorded
   const inherited = process.env["KIT_TEST"];
   const listed = process.env["KIT_TESTS"];
   const tests = new Map(
