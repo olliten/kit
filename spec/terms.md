@@ -241,6 +241,14 @@
   - Role: derived
   - Zone: core
   - From: {{runs}}
+- **export-groups** — the groups a placed module's exports form by the modules that import them together, and the modules with two or more substantial groups.
+  - Role: derived
+  - Zone: core
+  - From: {{placement-of}}, {{snapshot}}
+- **export-name-check** — the check that a placed module declares and exports at least one name holding the words of its file's name.
+  - Role: derived
+  - Zone: core
+  - From: {{finding}}, {{placement-of}}, {{snapshot}}
 - **fact-keys** — the key one project's facts answer to, and for each file the files its imports reach and the key of all of them.
   - Role: derived
   - Zone: core

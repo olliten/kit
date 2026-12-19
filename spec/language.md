@@ -42,6 +42,22 @@ describes behaviour; it carries one checked headline.
   - Implementation: {{name-check}}, {{exported-symbol}}, {{term-model}}, {{read-snapshot}}, {{kit-configuration}}, {{finding}}, {{placement-of}}
   - Proof: {{fixture-snapshot}}
 
+- A placed module is named for what it exports: at least one name it declares and exports, a value or a type,
+  holds the words of the file's name, in order and whole, case aside, or a declared plural of them. A family with
+  no head exports its concept under the file's name, as `dueCodec` holds `encode` and `decode`. A re-export
+  never counts. A module that misses is debt keyed by its path, `R3:export-name`, so a new or renamed module
+  must comply and an existing miss only drains. · {#a-module-is-named-for-an-export}
+  - Implementation: {{export-name-check}}, {{gate}}, {{scope-adoption}}, {{finding}}, {{placement-of}}, {{compiler}}
+  - Proof: {{source-fixture}}, {{fixture-files}}, {{temporary-project}}
+
+- Kit reports which exports of a placed module go together by the modules that import them: two exports are
+  joined when one importer imports both, and each connected group is a suggested module. A module with two or
+  more substantial groups, each holding three or more exports or imported by two or more modules, is reported
+  with its groups; an export nobody imports is in no group. The report never fails a check and records no debt.
+  · {#exports-group-by-their-importers}
+  - Implementation: {{export-groups}}, {{check-run}}, {{placement-of}}, {{compiler}}
+  - Proof: {{source-fixture}}, {{fixture-files}}, {{temporary-project}}
+
 ## References
 
 - `[[topic]]` and `{{term}}` each resolve to exactly one target in their own namespace; a missing or

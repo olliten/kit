@@ -87,7 +87,8 @@ and its size are debt that may only shrink, and placed code is held to every rul
   - Proof: {{temporary-project}}
 - A scope Kit begins to enforce is adopted once: its existing findings become debt without counting as growth. The
   adoptable scopes are comment shape (`R3:comment-shape`), type escapes in a test that is no entrypoint, held only
-  under `escapes: {scope: all}`, and proof scope as each test owns what its own code uses (`R4:proof-scope`). A
+  under `escapes: {scope: all}`, proof scope as each test owns what its own code uses (`R4:proof-scope`), and a
+  module named for an export (`R3:export-name`). A
   baseline records the scopes it was tightened under beside its entries, in `.scopes` for a directory or
   `<name>.scopes` for a file; a baseline with none records no scope. `kit check --tighten` records each finding
   of a scope the head enforces and the baseline does not, and records the head's scopes. Against
