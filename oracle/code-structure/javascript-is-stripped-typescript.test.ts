@@ -1,6 +1,7 @@
 import { afterEach, expect, test } from "vitest";
 import { configuredKit, kitConfig } from "../../src/core/compositions/kit-configuration.js";
 import { DEFAULT_CONFIG, type KitConfig } from "../../src/core/primitives/default-config.js";
+import { independentRuns } from "../../src/core/readings/independent-runs.js";
 import { strippedCheck } from "../../src/core/readings/stripped-check.js";
 import { testRuns } from "../../src/core/readings/test-runs.js";
 import { textFiles } from "../../src/substrate/adapters/text-files.js";
@@ -53,6 +54,18 @@ test("a run recorded in the twin is the module's", () => {
   const lcov = `SF:/app/${TWIN}\nFN:1,total\nFNDA:1,total\nend_of_record\n`;
   const [ran] = testRuns([{ test: "oracle/t/t.test.ts", lcov: [lcov], v8: [] }], files, "/app", { srcRoot: "src", stripped: [MODULE] });
   expect(ran?.ran).toEqual({ [MODULE]: ["total@1"] });
+});
+
+test("a test that loaded the twin loaded the module, so it keeps its independent credit", () => {
+  const snapshot = sourceFixture({ [MODULE]: TYPED, [TWIN]: STRIPPED, "oracle/t/t.test.ts": "export {};\n" }, CONFIG);
+  const runs = (loaded: readonly string[]) =>
+    Object.keys(independentRuns(snapshot, {
+      tests: { "oracle/t/t.test.ts": { [MODULE]: ["total@1"] } },
+      contexts: { "oracle/t/t.test.ts": { complete: true, runtime: "node", loaded: ["oracle/t/t.test.ts", ...loaded] } },
+    }).tests);
+  expect(runs([TWIN])).toEqual(["oracle/t/t.test.ts"]);
+  expect(runs([MODULE])).toEqual(["oracle/t/t.test.ts"]);
+  expect(runs([TWIN, "src/unknown.mjs"])).toEqual([]);
 });
 
 test("only relative .mts, .cts or .ts paths may be listed", () => {
