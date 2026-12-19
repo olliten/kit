@@ -177,7 +177,7 @@
   - Role: derived
   - Zone: core
   - From: {{claim-proof-binder}}, {{compiler-facts}}, {{placement-of}}, {{proof-reach}}, {{runs}}, {{snapshot}}
-- **command-schedule** — which of `kit verify`'s waiting commands start now: each, in order, whose needed checks have passed and that fits the capacity left and its group's, and how much of the capacity a chunk takes.
+- **command-schedule** — which of `kit verify`'s waiting commands start now: each, in order, whose needed checks have passed and that fits the capacity left and its group's, and how much of the capacity a chunk takes, a group's due tests heaviest first, and the chunks they are run in.
   - Role: derived
   - Zone: core
   - From: []
