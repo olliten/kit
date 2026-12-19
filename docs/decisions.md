@@ -1058,3 +1058,14 @@ without naming the app.
   everywhere it was used. On Leeloo, `suggestion` has 185 uses and `node` 1,150; node waits for the refactor
   (SP17).
 - **Limits:** a word's uses are adopted only in the change that retires it.
+
+## 2026-12-19 · A check that registers module hooks is not kept
+
+- **Decision:** the read recorder wraps `module.register`. A process that registers off-thread module hooks
+  records that it did, and `kit verify` reports such a check's pass as not kept (`unobserved-module-hooks`), so it
+  runs again every time.
+- **Why:** found by Leeloo's tooling lane. Hooks registered with `module.register` resolve and load code in a
+  loader thread the recorder does not see. A pass kept while `src/a.ts` passed was reused after an edit made the
+  test fail, which hid it. This fails closed.
+- **Limits:** such checks never reuse a pass. Recording loads inside the hooks thread would let them reuse
+  passes again, at the cost of a recorder running in that thread too.
