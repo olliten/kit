@@ -29,22 +29,7 @@ function headline(name: string, said: string, platforms: readonly string[]): str
   return ISSUE.test(said) ? undefined : "workaround: needs an issue URL";
 }
 
-const TYPE_TAG =
-  /^(?:\s*@(?:type|param|returns?|typedef|template|this|satisfies|property|prop|callback|overload|enum|implements|extends|augments)\b(?:\s+[\w$.[\]=]+)?\s*)+$/;
-
-function typesOnly(text: string): boolean {
-  if (!text.startsWith("/**") || !text.endsWith("*/")) return false;
-  let body = text.slice(3, -2).replace(/^[ \t]*\*/gm, " ");
-  for (let inner = body.replace(/\{[^{}]*\}/g, " "); inner !== body; inner = body.replace(/\{[^{}]*\}/g, " ")) body = inner;
-  return !/[{}]/.test(body) && TYPE_TAG.test(body);
-}
-
-export function commentShape(
-  text: string,
-  platforms: readonly string[],
-  script = false,
-): string | undefined {
-  if (script && typesOnly(text)) return undefined;
+export function commentShape(text: string, platforms: readonly string[]): string | undefined {
   if (/[\n\r]/.test(text.trim())) return "it spans more than one line";
   const block = text.startsWith("/*");
   const body = (block ? text.slice(text.startsWith("/**") ? 3 : 2, -2) : text.slice(2)).trim();

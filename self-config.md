@@ -136,6 +136,8 @@ adapters:
     kind: external
     zones: [substrate]
     contract: {type: CompilerWorkspace}
+    globals: [process]
+    packages: [node:module]
   - module: src/substrate/adapters/compiler
     export: compilerWorkspace
     capability: filesystem

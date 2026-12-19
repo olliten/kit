@@ -13,7 +13,6 @@ export interface CommentDebtFinding extends Finding {
 }
 
 const SHOWN = 3;
-const SCRIPT = /\.[cm]?jsx?$/;
 
 const joins = (run: readonly SnapshotComment[], next: SnapshotComment): boolean => {
   const last = run[run.length - 1];
@@ -51,7 +50,7 @@ export function commentDebt(snapshot: Snapshot): CommentDebtFinding[] {
   return [...byFile].flatMap(([file, comments]) => {
     const broken = runsOf(comments).flatMap((run) => {
       const text = run.map((comment) => comment.text).join("\n");
-      const fault = commentShape(text, platforms, SCRIPT.test(file));
+      const fault = commentShape(text, platforms);
       return fault === undefined ? [] : [{ line: run[0]?.line ?? 1, lines: text.split("\n").length, fault }];
     });
     if (broken.length === 0) return [];

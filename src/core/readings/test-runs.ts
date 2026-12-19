@@ -3,6 +3,7 @@ import type { KitConfig } from "../primitives/default-config.js";
 import type { SnapshotFile } from "../primitives/file.js";
 import { coverageReport } from "./coverage-report.js";
 import { placementOf } from "./placement-of.js";
+import { twinOf } from "./stripped-check.js";
 
 type NamedFunction = NonNullable<CompilerFacts["projects"][number]["functions"]>[number];
 
@@ -49,7 +50,7 @@ export function testRuns(
   reports: readonly { readonly test: string; readonly lcov: readonly string[]; readonly v8: readonly string[] }[],
   files: readonly SnapshotFile[],
   root: string,
-  { srcRoot, layerNames }: Pick<KitConfig, "srcRoot" | "layerNames">,
+  { srcRoot, layerNames, stripped = [] }: Pick<KitConfig, "srcRoot" | "layerNames" | "stripped">,
   functions: readonly NamedFunction[] = [],
   texts: ReadonlyMap<string, string> = new Map(),
 ): { readonly test: string; readonly ran: Readonly<Record<string, readonly string[]>> }[] {
@@ -57,7 +58,14 @@ export function testRuns(
     files.filter((file) => file.type === "source" && placementOf(file.path, srcRoot, layerNames).placed).map((file) => file.path),
   );
   const named = new Set(functions.map((fn) => `${fn.file}:${fn.name}@${fn.line}`));
-  const local = (file: string): string => (file.startsWith(`${root}/`) ? file.slice(root.length + 1) : file);
+  const twins = new Map(stripped.flatMap((module) => {
+    const twin = twinOf(module);
+    return twin === undefined ? [] : [[twin, module] as const];
+  }));
+  const local = (file: string): string => {
+    const path = file.startsWith(`${root}/`) ? file.slice(root.length + 1) : file;
+    return twins.get(path) ?? path;
+  };
   return [...reports]
     .sort((a, b) => (a.test < b.test ? -1 : a.test > b.test ? 1 : 0))
     .map(({ test, lcov, v8 }) => {

@@ -24,6 +24,7 @@ import { functionGovernance } from "../readings/function-governance.js";
 import { type GateFinding, startupCheckRoots, withProofDebt } from "../readings/ratchet.js";
 import { engagedRules, scopedFindings } from "../readings/rule-switch.js";
 import { referenceCheck } from "../readings/semantic-references.js";
+import { strippedCheck } from "../readings/stripped-check.js";
 import { termModel } from "../readings/term-model.js";
 import { termOrder } from "../readings/term-order.js";
 import { topicShape } from "../readings/topic-shape.js";
@@ -73,6 +74,7 @@ export function gate(snapshot: Snapshot, config: KitConfig): GateResult {
     ...referenceCheck(snapshot),
     ...topicShape(snapshot),
     ...generatedCheck(snapshot),
+    ...strippedCheck(snapshot),
     ...termOrder(snapshot),
     ...concepts.findings,
   ].map(violation);

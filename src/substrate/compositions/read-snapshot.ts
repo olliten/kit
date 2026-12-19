@@ -13,6 +13,8 @@ import { ignoredImport } from "../../core/readings/ignored-import.js";
 import { entrypointOf, legacyCodeOf, rootOf } from "../../core/readings/placement-of.js";
 import { relativeImport } from "../../core/readings/relative-import.js";
 import { semanticReferenceInventory } from "../../core/readings/semantic-references.js";
+import { digest as digestOf } from "../../core/readings/fact-keys.js";
+import { twinOf } from "../../core/readings/stripped-check.js";
 import { termInventory } from "../../core/readings/term-inventory.js";
 import { compilerWorkspace } from "../adapters/compiler.js";
 import { type FilesystemRead, filesystem } from "../adapters/filesystem.js";
@@ -56,7 +58,8 @@ export function readStoredSnapshot(
   const paths = walk(appRoot, appRoot, ignored, trace.filesystem).map((abs) =>
     relative(appRoot, abs).split(sep).join("/"),
   );
-  const files: SnapshotFile[] = paths.sort().map((path) => ({ path, type: typeOf(path, config) }));
+  const twins = new Set((config.stripped ?? []).flatMap((module) => twinOf(module) ?? []));
+  const files: SnapshotFile[] = paths.sort().map((path) => ({ path, type: twins.has(path) ? "other" : typeOf(path, config) }));
   const known = new Set(paths);
   const imports: ImportEdge[] = [];
   const specifiers: {
@@ -74,14 +77,21 @@ export function readStoredSnapshot(
   const semanticReferences: NonNullable<Snapshot["semanticReferences"]>[number][] = [];
   const sources = new Map<string, string>();
   const digests = new Map<string, string>();
+  const stripped = new Map<string, string>();
   for (const { path, type } of files) {
     if (type === "other") {
       if (STYLE.test(path)) comments.push(...commentsOf(path, filesystem.readText(join(appRoot, path), trace.filesystem)));
+      if (twins.has(path)) {
+        filesystem.readText(join(appRoot, path), trace.filesystem);
+        const read = trace.filesystem[trace.filesystem.length - 1]?.result;
+        if (typeof read === "string") digests.set(path, read);
+      }
       continue;
     }
     const text = filesystem.readText(join(appRoot, path), trace.filesystem);
     const read = trace.filesystem[trace.filesystem.length - 1]?.result;
     if (typeof read === "string") digests.set(path, read);
+    if ((config.stripped ?? []).includes(path)) stripped.set(path, digestOf(compilerWorkspace.strip(text)));
     if (type === "spec") {
       const inventory = semanticReferenceInventory(text);
       semanticReferences.push(
@@ -157,7 +167,8 @@ export function readStoredSnapshot(
   const snapshot: Snapshot = {
     files: files.map((file) => {
       const digest = digests.get(file.path);
-      return digest === undefined ? file : { ...file, digest };
+      const twin = stripped.get(file.path);
+      return { ...file, ...(digest === undefined ? {} : { digest }), ...(twin === undefined ? {} : { stripped: twin }) };
     }),
     sizes,
     imports,

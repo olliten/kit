@@ -222,5 +222,5 @@ compositions wire the others into behaviour.
   its twin's place: the twin is no module and needs no term, a run a test records in the twin is the module's,
   and a twin that is missing or differs is a finding whose fix is to edit the module and run `kit generate`. A
   listed path that is not such a file is a configuration error naming its key. · {#javascript-is-stripped-typescript}
-  - Implementation: {{stripped-check}}, {{generate-run}}, {{read-snapshot}}, {{compiler}}, {{test-runs}}, {{kit-configuration}}, {{config-schema}}, {{file}}, {{finding}}
+  - Implementation: {{stripped-check}}, {{generate-run}}, {{read-snapshot}}, {{compiler}}, {{test-runs}}, {{coverage-report}}, {{kit-configuration}}, {{config-schema}}, {{file}}, {{finding}}
   - Proof: {{source-fixture}}, {{fixture-files}}, {{temporary-project}}

@@ -68,6 +68,7 @@ export function configuredKit(defaults: KitConfig, declaration: Declaration): Ki
     ...(declaration["limits"] === undefined ? {} : { limits: configuredLimits(declaration["limits"]) }),
     ...(declaration["comments"] === undefined ? {} : { comments: configuredComments(declaration["comments"]) }),
     ...(declaration["escapes"] === undefined ? {} : { escapes: configuredEscapes(declaration["escapes"]) }),
+    ...(declaration["stripped"] === undefined ? {} : { stripped: configuredStripped(declaration["stripped"]) }),
     ...(declaration["measures"] === undefined ? {} : { measures: configuredCeilings(declaration["measures"]) }),
     ...(declaration["rules"] === undefined ? {} : { rules: configuredRules(declaration["rules"]) }),
     ...(declaration["pending"] === undefined ? {} : { pending: configuredPending(declaration["pending"]) }),
@@ -84,6 +85,15 @@ function configuredEscapes(declared: unknown): NonNullable<KitConfig["escapes"]>
   if (!isRecord(declared) || declared["scope"] !== "all")
     throw new Error("Declare escapes.scope as all, to hold the type escapes of every test file.");
   return { scope: "all" };
+}
+
+function configuredStripped(declared: unknown): readonly string[] {
+  if (!Array.isArray(declared)) throw new Error("Declare stripped as a list of the TypeScript modules each JavaScript twin is stripped from.");
+  return declared.map((path: unknown, index) => {
+    if (isText(path) && /\.[cm]?ts$/.test(path) && relativeLocation(path) && path === normalizedPath(path) && !path.split("/").includes(".."))
+      return path;
+    throw new Error(`stripped[${index}]: name a relative .mts, .cts or .ts module whose twin is generated from it.`);
+  });
 }
 
 function configuredComments(declared: unknown): NonNullable<KitConfig["comments"]> {
