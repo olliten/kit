@@ -72,9 +72,8 @@ describes behaviour; it carries one checked headline.
   - Proof: {{fixture-snapshot}}
 
 - A tool directive, `biome-ignore`, `@ts-expect-error` or `eslint-disable`, is a comment when it gives a
-  nonempty reason; `@ts-ignore` is refused whatever its reason. In a JavaScript file, a JSDoc holding only type
-  tags and their types, which the compiler reads as the file's types, is one too; a word of prose in it is
-  not. · {#directives-give-a-reason}
+  nonempty reason; `@ts-ignore` is refused whatever its reason. A JSDoc is never one, in a JavaScript file
+  either: JavaScript that needs types is generated from TypeScript. · {#directives-give-a-reason}
   - Implementation: {{comment-shape}}, {{comment-debt}}, {{comment}}, {{finding}}, {{placement-of}}
   - Proof: {{fixture-snapshot}}
 

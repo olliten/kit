@@ -214,3 +214,13 @@ compositions wire the others into behaviour.
   The module is otherwise placed code like any other. · {#generated-modules-match-their-rows}
   - Implementation: {{generated-module}}, {{generated-check}}, {{generate-run}}, {{kit-configuration}}, {{check-run}}, {{claim-inventory}}, {{finding}}, {{placement-of}}
   - Proof: {{fixture-snapshot}}, {{temporary-project}}
+
+- JavaScript a runtime loads without a build, such as an entry under `node_modules`, is generated from
+  TypeScript. Each path the config lists under `stripped`, a relative `.mts`, `.cts` or `.ts` file, has a twin
+  beside it, `.mjs`, `.cjs` or `.js`, that is the module with its types stripped as Node strips them, byte for
+  byte, so every line and column stays where it was. `kit generate` writes each twin. The check reads the module in
+  its twin's place: the twin is no module and needs no term, a run a test records in the twin is the module's,
+  and a twin that is missing or differs is a finding whose fix is to edit the module and run `kit generate`. A
+  listed path that is not such a file is a configuration error naming its key. · {#javascript-is-stripped-typescript}
+  - Implementation: {{stripped-check}}, {{generate-run}}, {{read-snapshot}}, {{compiler}}, {{test-runs}}, {{kit-configuration}}, {{config-schema}}, {{file}}, {{finding}}
+  - Proof: {{source-fixture}}, {{fixture-files}}, {{temporary-project}}

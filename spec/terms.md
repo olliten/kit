@@ -417,6 +417,10 @@
   - Role: derived
   - Zone: core
   - From: {{capability-context}}, {{finding}}, {{placement-of}}, {{snapshot}}
+- **stripped-check** — the check that each JavaScript twin the config lists is its TypeScript module with the types stripped, byte for byte.
+  - Role: derived
+  - Zone: core
+  - From: {{finding}}, {{snapshot}}
 - **term-inventory** — global term definitions and inline declarations interpreted from supplied Markdown, with retained prose and syntax findings.
   - Role: derived
   - Zone: core
