@@ -1,8 +1,11 @@
 import type { CommandRequest, CommandResponse } from "../../core/primitives/command.js";
 import type { TestMeasures, Verdict } from "../../core/primitives/verdict.js";
 import type { InvocationEvidence } from "../../core/primitives/invocation-evidence.js";
+import type { ShardEntry, ShardRecord } from "../../core/primitives/shard-record.js";
 import type { ExecutionContext } from "../../core/primitives/runs.js";
-import { deferredGroupSelection, verificationSelection } from "../../core/readings/verification-selection.js";
+import { deferredGroupSelection, discoveryIdentity, verificationSelection } from "../../core/readings/verification-selection.js";
+import { shardMerge, shardRecordOf } from "../../core/readings/shard-merge.js";
+import { type ShardWeights, shardOf, shardSplit, shardWeights, splitIdentity } from "../../core/readings/shard-split.js";
 import { executionContext, executionContextOf } from "../../core/readings/execution-context.js";
 import { invocationChunks, invocationIdentity } from "../../core/readings/invocation-passes.js";
 import { batchAttribution } from "../../core/readings/batch-attribution.js";
@@ -21,6 +24,7 @@ import { calendar } from "../adapters/calendar.js";
 import { coverageProvider } from "../adapters/coverage-provider.mjs";
 import { evidenceStore } from "../adapters/evidence-store.js";
 import { filesystem } from "../adapters/filesystem.js";
+import { gitHead } from "../adapters/git-head.js";
 import { processes } from "../adapters/processes.js";
 import { readRecorder } from "../adapters/read-recorder.mjs";
 import { stopwatch } from "../adapters/stopwatch.js";
@@ -61,7 +65,31 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   const found = [...new Set(tests)].sort();
   let selection: ReturnType<typeof verificationSelection>;
   let deferredGroup: string | undefined;
+  let shard: ReturnType<typeof shardOf> | undefined;
+  let weights: ShardWeights | undefined;
+  let head: { readonly commit: string; readonly tree: string } | undefined;
+  const merging = args.includes("--merge");
+  const mergeAt = args.indexOf("--merge");
+  const recordPaths = merging ? args.slice(mergeAt + 1, ((at) => (at < 0 ? args.length : mergeAt + 1 + at))(args.slice(mergeAt + 1).findIndex((argument) => argument.startsWith("--")))) : [];
   try {
+    const sharding = args.some((argument) => argument === "--shard" || argument.startsWith("--shard="));
+    if (sharding || merging) {
+      if (sharding && merging) throw new Error("shard: a run is a shard or a merge, not both.");
+      if (args.some((argument) => /^--(?:selection|defer-group|fresh)(?:=|$)/.test(argument)))
+        throw new Error(`${merging ? "merge" : "shard"}: cannot combine with a selection, a deferred group or --fresh.`);
+      if (sharding && (option("record") === undefined || option("record")?.startsWith("--"))) throw new Error("shard: supply --record <file> for the shard's record.");
+      if (merging && recordPaths.length === 0) throw new Error("merge: supply the shard records after --merge.");
+      if (merging && args.includes("--plan")) throw new Error("merge: runs no plan; it runs no test.");
+      const at = gitHead.of(root);
+      if ("failure" in at) throw new Error(`${merging ? "merge" : "shard"}: no commit to hold the run to: ${at.failure}`);
+      if (!at.clean) throw new Error(`${merging ? "merge" : "shard"}: the worktree has changes, so no commit and tree name what runs.`);
+      head = { commit: at.commit, tree: at.tree };
+    }
+    if (sharding) {
+      shard = shardOf(option("shard"));
+      const weightsPath = option("weights");
+      weights = weightsPath === undefined ? undefined : shardWeights(JSON.parse(textFiles.read(at(weightsPath))));
+    }
     const path = option("selection");
     const groupOptions = args.flatMap((argument, index) => argument === "--defer-group"
       ? [args[index + 1]]
@@ -81,6 +109,10 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   }
   const chosen = testGroups(found, groups, groups.some((group) => group.reaching !== undefined || group.capabilities !== undefined) ? snapshot().imports : [], capabilityModules(loaded.config));
   if (deferredGroup !== undefined) selection = deferredGroupSelection(deferredGroup, found, groups, chosen);
+  const discovery = discoveryIdentity(found);
+  const split = shard === undefined ? undefined : splitIdentity(discovery, shard.count, weights);
+  if (shard !== undefined)
+    selection = verificationSelection({ version: 1, discovery, policy: `shard/${shard.index}/${shard.count}/1`, tests: shardSplit(found, shard.count, weights)[shard.index - 1] ?? [] }, found);
   const unassigned = found.filter((test) => !chosen.has(test));
   type Check = {
     readonly id: string;
@@ -92,7 +124,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
     readonly afterTests?: true;
   };
   const first: Check[] = [
-    ...policy.checks.filter((check) => check.after === undefined).map((check) => ({ id: check.id, line: check.command })),
+    ...policy.checks.filter((check) => check.after === undefined && (shard === undefined || shard.index === 1)).map((check) => ({ id: check.id, line: check.command })),
     ...selection.selected.flatMap((test) => {
       const group = chosen.get(test);
       const command = group === undefined ? undefined : groups[group]?.command;
@@ -101,7 +133,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
         : [{ id: `test:${test}`, line: testLine(command, test, groups[group]?.contexts), test, records: command.includes("{dir}"), group, batch: command.includes("{tests}") }];
     }),
   ];
-  const last: Check[] = policy.checks.filter((check) => check.after === "tests").map((check) => ({ id: check.id, line: check.command, afterTests: true }));
+  const last: Check[] = policy.checks.filter((check) => check.after === "tests" && shard === undefined).map((check) => ({ id: check.id, line: check.command, afterTests: true }));
   if (!first.some((check) => check.records === true)) read = undefined;
 
   const runtime = toolchain.runtime(root);
@@ -217,10 +249,11 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   let invalidated = 0;
   const unrecordedChecks: (
     | { id: string; reason: "invalidated"; path: string }
-    | { id: string; reason: "prior-results-not-kept" | "unobserved-module-hooks" }
+    | { id: string; reason: "prior-results-not-kept" | "unobserved-module-hooks" | "unrecorded-on-shard" }
   )[] = [];
   let alone = 0;
   const passed = new Set<string>();
+  const keptPasses = new Map<string, NonNullable<ShardEntry["pass"]> & { readonly seconds: number }>();
   const failedIds = new Set<string>();
   const capacity = policy.capacity ?? processes.parallelism();
   const limits = new Map(groups.flatMap((group, index): [number, number][] => (group.capacity === undefined ? [] : [[index, group.capacity]])));
@@ -235,6 +268,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
       passed.add(check.id);
       const text = evidenceStore.read(store, kindOf(check), heldKey(kept));
       if (text !== undefined) passes.push({ path: sharedPath(kindOf(check), heldKey(kept)), text });
+      keptPasses.set(check.id, { kind: kindOf(check), key: heldKey(kept), text: text ?? JSON.stringify(kept), seconds: kept.seconds });
     }
     reused += planned.filter((item) => item.reused !== undefined).length;
     const due = planned.filter((item) => item.reused === undefined).map((item) => item.check);
@@ -301,6 +335,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
     const execute = async (job: Job): Promise<Check[]> => {
       const scratch = `${store}/scratch/${digest(`${root}\u0000${stopwatch.now()}\u0000${serial++}`)}`;
       const directory = `${scratch}/0`;
+      const began = stopwatch.now();
       textFiles.directory(`${directory}/runs`);
       textFiles.write(`${scratch}/started`, "");
       const start = filesystem.modified(`${scratch}/started`) ?? 0;
@@ -374,6 +409,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
           }
           return;
         }
+        keptPasses.set(check.id, { kind: kindOf(check), key: heldKey(kept), text: JSON.stringify(kept), seconds });
         if (fresh) return;
         evidenceStore.write(store, kindOf(check), heldKey(kept), JSON.stringify(kept));
         passes.push({ path: sharedPath(kindOf(check), heldKey(kept)), text: JSON.stringify(kept) });
@@ -412,7 +448,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
         ],
         root,
       );
-      const seconds = (stopwatch.now() - started) / 1000;
+      const seconds = (stopwatch.now() - began) / 1000 / Math.max(1, batch ? tests.length : 1);
       const supplementalContexts = (directory: string, check: Check): ExecutionContext[] => {
         const required = check.group === undefined ? [] : groups[check.group]?.contexts ?? [];
         const names = new Set([...required, ...namedIn(directory).flatMap(({ name }) => /^([a-z][a-z0-9-]*)-context\.json$/.exec(name)?.[1] ?? [])]);
@@ -525,6 +561,62 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
 
   const named = (check: Check): string => (check.group !== undefined && groups.length > 1 ? `${check.id} in tests[${check.group}]` : check.id);
   const left = unassigned.map((test) => `unassigned test:${test}`);
+  let merge: { readonly shards: number; readonly merged: number; readonly groups: readonly { readonly takes: number; readonly merged: number }[] } | undefined;
+  if (merging && head !== undefined) {
+    const problems: string[] = [];
+    const records = recordPaths.flatMap((path): ShardRecord[] => {
+      try {
+        return [shardRecordOf(textFiles.read(at(path)))];
+      } catch (error) {
+        problems.push(`${path}: ${error instanceof Error ? error.message : String(error)}`);
+        return [];
+      }
+    });
+    const judged = shardMerge(records, { ...head, discovery, tests: found, checks: first.flatMap((check) => (check.test === undefined ? [check.id] : [])) });
+    problems.push(...judged.problems, ...unassigned.map((test) => `unassigned test:${test}: no group takes it.`));
+    const byId = new Map(first.map((check) => [check.id, check]));
+    if (!fresh) held.since(fileTime());
+    const holdingHere: [Check, ShardEntry, NonNullable<ShardEntry["pass"]>, Verdict][] = [];
+    for (const entry of judged.entries) {
+      const check = byId.get(entry.id);
+      if (check === undefined) continue;
+      if (entry.pass === undefined) continue;
+      const verdict = verdictOf(entry.pass.text);
+      if (entry.pass.kind !== kindOf(check)) problems.push(`foreign ${entry.id}: kept under another command or runtime than it runs under here.`);
+      else if (verdict === null || holding([verdict], new Map(Object.keys(verdict.states).map((key) => [key, stateOf(key)]))) === undefined)
+        problems.push(`stale ${entry.id}: its pass no longer holds here.`);
+      else holdingHere.push([check, entry, entry.pass, verdict]);
+    }
+    if (problems.length > 0)
+      return {
+        stdout: `${problems.map((problem) => `not merged ${problem}`).sort().join("\n")}\nKit verify ${JSON.stringify({ scope: "all", merged: false, problems: problems.length, failed: problems.length, discovered: found.length })}\n`,
+        stderr: problems.map((problem) => `merge: ${problem}\n`).join(""),
+        exitCode: 1,
+      };
+    for (const [check, , pass, verdict] of holdingHere) {
+      evidenceStore.write(store, pass.kind, pass.key, pass.text);
+      passes.push({ path: sharedPath(pass.kind, pass.key), text: pass.text });
+      if (check.test !== undefined) invocation[check.test] = { command: check.line, verdict };
+      lines.push(`merged ${check.id}`);
+      passed.add(check.id);
+    }
+    for (const entry of judged.entries.filter((each) => each.outcome === "unrecorded")) {
+      lines.push(`merged ${entry.id}`);
+      passed.add(entry.id);
+      unrecorded++;
+      unrecordedChecks.push({ id: entry.id, reason: "unrecorded-on-shard" });
+    }
+    const weightsOut = option("weights-out");
+    if (weightsOut !== undefined)
+      textFiles.write(at(weightsOut), `${JSON.stringify(Object.fromEntries(judged.entries.flatMap((entry) => (entry.test === undefined || entry.seconds === undefined ? [] : [[entry.test, entry.seconds]])).sort(([a], [b]) => (String(a) < String(b) ? -1 : 1))), null, 2)}\n`);
+    const mergedTests = new Set(judged.entries.flatMap((entry) => (entry.test === undefined ? [] : [entry.test])));
+    merge = {
+      shards: records[0]?.shard.count ?? 0,
+      merged: judged.entries.length,
+      groups: groups.map((_, index) => ({ takes: found.filter((test) => chosen.get(test) === index).length, merged: found.filter((test) => chosen.get(test) === index && mergedTests.has(test)).length })),
+    };
+    first.splice(0);
+  }
   if (args.includes("--plan")) {
     const opening = plan(first).planned;
     for (const { check, reused } of opening)
@@ -550,6 +642,29 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   }
   publish();
   evidenceStore.prune(store);
+  const recordPath = option("record");
+  if (shard !== undefined && head !== undefined && split !== undefined && recordPath !== undefined) {
+    const unkept = new Map(unrecordedChecks.map((each) => [each.id, each.reason]));
+    const record: ShardRecord = {
+      version: 1,
+      ...head,
+      shard,
+      discovery,
+      split,
+      entries: first.map((check): ShardEntry => {
+        const pass = keptPasses.get(check.id);
+        const outcome = failedIds.has(check.id) || !passed.has(check.id) ? "failed" : pass !== undefined ? "passed" : unkept.get(check.id) === "invalidated" ? "invalidated" : "unrecorded";
+        return {
+          id: check.id,
+          ...(check.test === undefined ? {} : { test: check.test }),
+          outcome,
+          ...(pass === undefined ? {} : { seconds: pass.seconds }),
+          ...(pass === undefined || outcome !== "passed" ? {} : { pass: { kind: pass.kind, key: pass.key, text: pass.text } }),
+        };
+      }),
+    };
+    textFiles.write(at(recordPath), `${JSON.stringify(record)}\n`);
+  }
   const failed = lines.filter((line) => line.startsWith("failed ")).length;
   const notes = [
     ...[shared !== undefined && "failure" in shared ? shared.failure : unfetched].flatMap((why) => (why === undefined ? [] : [`Shared no passes: ${why}\n`])),
@@ -573,11 +688,13 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
     alone,
     unassigned: unassigned.length,
     shared: { read: sharedRead, published },
+    ...(merge === undefined ? {} : { merge }),
+    ...(shard === undefined || head === undefined ? {} : { shard, commit: head.commit, tree: head.tree, split, record: recordPath }),
     states: { ...held.receipt },
     seconds: (stopwatch.now() - started) / 1000,
   };
   return {
-    stdout: `${[...lines, ...left].sort().join("\n")}\n${notes.join("")}${selection.scope === "all" ? "" : "Kit verify null\n"}${selection.scope === "all" ? "Kit verify" : "Kit selection"} ${JSON.stringify(summary)}\n`,
+    stdout: `${[...lines, ...left].sort().join("\n")}\n${notes.join("")}${selection.scope === "all" ? "" : "Kit verify null\n"}${selection.scope === "all" ? "Kit verify" : shard === undefined ? "Kit selection" : "Kit shard"} ${JSON.stringify(summary)}\n`,
     stderr: [...failures.values(), ...recordings, ...unassigned.map((test) => `${test}: no test group takes it, so it never runs.\n`)].join(""),
     exitCode: failed > 0 || unassigned.length > 0 || invalidated > 0 ? 1 : 0,
   };

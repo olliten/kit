@@ -155,6 +155,32 @@ so a later gate runs only what an edit can have changed.
   · {#a-selection-names-what-it-defers}
   - Implementation: {{selection}}, {{verification-selection}}, {{verify-run}}, {{test-groups}}, {{fact-keys}}
   - Proof: {{deferred-group-fixture}}, {{temporary-project}}, {{processes}}, {{text-files}}
+- `kit verify --shard <i>/<n> --record <file>` runs one part of a gate split across machines. The split sorts every
+  discovered test and, given `--weights <file>`, a JSON map of tests to seconds, places each test, heaviest first
+  and then by name, on the shard whose tests weigh least so far, the lowest such shard on a tie. A test the map lacks
+  weighs the mean of those it holds, and with no map every test weighs one, so the split is by count. The split reads
+  nothing a machine keeps, so every machine computes the same one, and its identity is the digest of the discovery,
+  `n` and the weights. Shard 1 also runs the checks without `after`; no shard runs a check that runs after the
+  tests. A shard refuses a worktree with changes, a missing record path, an index outside 1 to `n`, and a selection
+  or deferred group beside it. Its record holds the commit and tree it ran on, `i` and `n`, the discovery and split
+  identities, and each check it owns with its outcome, its seconds and its pass, reused or run; a pass's seconds are
+  the time its own invocation took, shared evenly by the tests of a `{tests}` invocation. It prints `Kit verify null`
+  before its `Kit shard` result, as a selection does. · {#a-shard-runs-its-part-of-the-split}
+  - Implementation: {{shard-split}}, {{shard-record}}, {{git-head}}, {{verify-run}}, {{verification-selection}}
+  - Proof: {{temporary-project}}, {{processes}}
+- `kit verify --merge <record>...` passes a split gate only where one run of it on the same tree would pass, and runs
+  no test. It fails, naming each, unless the records are shards 1 to `n` of one split, each once, all on the commit
+  and clean tree checked out here; the discovery here is theirs and a group takes every discovered test; every
+  discovered test is in exactly one record and passed there; every check without `after` is in exactly one record
+  and passed there; each kept pass was kept under the command and runtime it would run under here and still holds
+  here, as a reused pass must; and no record names a test or check this gate lacks. A test that passed but whose pass
+  was not kept counts as unrecorded, as in one run, and keeps the after-tests checks from keeping theirs. Passes that
+  hold are kept in this machine's store, and then the checks that run after the tests run over every test's evidence,
+  as one run's do. Its `Kit verify` result counts, for each group, the tests merged and those the group takes.
+  `--weights-out <file>` writes each merged pass's seconds, the weights a later split takes.
+  · {#a-merge-passes-only-what-one-run-would}
+  - Implementation: {{shard-merge}}, {{shard-record}}, {{git-head}}, {{verify-run}}, {{verdict-reuse}}, {{held-state}}, {{evidence-store}}
+  - Proof: {{temporary-project}}, {{processes}}
 - A script a test only loaded, whose functions the test's coverage lists, is kept as the test ran it: its code
   with the body of every outermost function the test never ran left out, where a function counts as run when a
   function the coverage shows ran starts inside it. Its code is its tokens as the language's scanner reads them,

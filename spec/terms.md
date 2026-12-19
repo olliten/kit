@@ -90,6 +90,10 @@
   - Role: fact
   - Zone: core
   - Of: []
+- **shard-record** — what one shard of a split gate kept: the commit and tree it ran on, its place in the split, the discovery and split it took its part from, and each check's outcome, duration and pass.
+  - Role: fact
+  - Zone: core
+  - Of: []
 - **small-app** — the small app the extraction and ignore proofs write into a temporary project, and what its config ignores.
   - Role: fact
   - Zone: core
@@ -421,6 +425,14 @@
   - Role: derived
   - Zone: core
   - From: {{reference}}, {{topic}}, {{finding}}, {{snapshot}}
+- **shard-merge** — whether a split gate's shard records together pass as one run would: the records read back, and each shard, test and check missing, repeated, failed, foreign or from another commit, tree, discovery or split.
+  - Role: derived
+  - Zone: core
+  - From: {{config-values}}, {{shard-record}}, {{verdict-reuse}}
+- **shard-split** — the shard a gate run takes, read from `i/n`, the tests of each shard, balanced by given durations or else by count, and the identity of the split.
+  - Role: derived
+  - Zone: core
+  - From: {{config-values}}, {{fact-keys}}
 - **shared-passes** — where passes are shared on `origin`: the refs a run reads and the one it adds to, the path of a pass in their trees, which shared entries are passes, and what a ref lacks.
   - Role: derived
   - Zone: core
@@ -518,6 +530,10 @@
   - Zone: substrate
   - Of: []
 - **filesystem** — access to file text, directory entries, the state a path is in, its kind, when it last changed, and the version it is in.
+  - Role: adapter
+  - Zone: substrate
+  - Of: []
+- **git-head** — access to the commit a clone has checked out, its tree, and whether its worktree is clean.
   - Role: adapter
   - Zone: substrate
   - Of: []
@@ -743,7 +759,7 @@
 - **verify-run** — the `kit verify` workflow: run each declared check and test whose last pass read paths that changed since, and keep each pass with the state of what it read.
   - Role: composition
   - Zone: substrate
-  - Of: {{batch-attribution}}, {{calendar}}, {{command-schedule}}, {{command}}, {{compiler}}, {{config-values}}, {{coverage-provider}}, {{coverage-report}}, {{evidence-store}}, {{execution-context}}, {{fact-keys}}, {{filesystem}}, {{held-state}}, {{invocation-evidence}}, {{invocation-passes}}, {{pass-sharing}}, {{processes}}, {{ran-code}}, {{read-config}}, {{read-recorder}}, {{read-snapshot}}, {{runs}}, {{selection}}, {{shared-passes}}, {{stopwatch}}, {{test-discovery}}, {{test-groups}}, {{test-measures}}, {{test-runs}}, {{text-files}}, {{toolchain}}, {{verdict-reuse}}, {{verdict}}, {{verification-configuration}}, {{verification-selection}}
+  - Of: {{batch-attribution}}, {{calendar}}, {{command-schedule}}, {{command}}, {{compiler}}, {{config-values}}, {{coverage-provider}}, {{coverage-report}}, {{evidence-store}}, {{execution-context}}, {{fact-keys}}, {{filesystem}}, {{git-head}}, {{held-state}}, {{invocation-evidence}}, {{invocation-passes}}, {{pass-sharing}}, {{processes}}, {{ran-code}}, {{read-config}}, {{read-recorder}}, {{read-snapshot}}, {{runs}}, {{selection}}, {{shard-merge}}, {{shard-record}}, {{shard-split}}, {{shared-passes}}, {{stopwatch}}, {{test-discovery}}, {{test-groups}}, {{test-measures}}, {{test-runs}}, {{text-files}}, {{toolchain}}, {{verdict-reuse}}, {{verdict}}, {{verification-configuration}}, {{verification-selection}}
 
 ## Supporting vocabulary and roles
 

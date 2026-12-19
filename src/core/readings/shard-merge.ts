@@ -1,0 +1,101 @@
+import type { ShardEntry, ShardRecord } from "../primitives/shard-record.js";
+import { isRecord } from "./config-values.js";
+import { heldKey, verdictOf } from "./verdict-reuse.js";
+
+const OUTCOMES: readonly ShardEntry["outcome"][] = ["passed", "unrecorded", "invalidated", "failed"];
+const outcomeOf = (value: unknown): ShardEntry["outcome"] | undefined => OUTCOMES.find((outcome) => outcome === value);
+const isHex = (value: unknown): value is string => typeof value === "string" && /^[0-9a-f]{40,64}$/.test(value);
+const isName = (value: unknown): value is string => typeof value === "string" && value !== "";
+
+function entryOf(value: unknown): ShardEntry {
+  const outcome = isRecord(value) ? outcomeOf(value["outcome"]) : undefined;
+  if (!isRecord(value) || !isName(value["id"]) || outcome === undefined) throw new Error("shard record: each entry names its check and an outcome.");
+  const { id, test, seconds, pass } = value;
+  if (test !== undefined && (!isName(test) || id !== `test:${test}`)) throw new Error(`shard record: ${id} names its test apart from its id.`);
+  if (seconds !== undefined && (typeof seconds !== "number" || !Number.isFinite(seconds) || seconds < 0)) throw new Error(`shard record: ${id} has no seconds.`);
+  if ((outcome === "passed") !== (pass !== undefined)) throw new Error(`shard record: ${id} keeps a pass exactly when it passed with one.`);
+  if (pass !== undefined) {
+    if (!isRecord(pass) || !isName(pass["kind"]) || !isName(pass["key"]) || typeof pass["text"] !== "string")
+      throw new Error(`shard record: ${id} keeps its pass as a kind, key and text.`);
+    const verdict = verdictOf(pass["text"]);
+    if (verdict === null || verdict.check !== id || heldKey(verdict) !== pass["key"]) throw new Error(`shard record: ${id} keeps a pass that is not its own.`);
+  }
+  return {
+    id,
+    outcome,
+    ...(test === undefined ? {} : { test }),
+    ...(seconds === undefined ? {} : { seconds }),
+    ...(isRecord(pass) ? { pass: { kind: String(pass["kind"]), key: String(pass["key"]), text: String(pass["text"]) } } : {}),
+  };
+}
+
+export function shardRecordOf(text: string): ShardRecord {
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch {
+    throw new Error("shard record: not JSON.");
+  }
+  if (!isRecord(value) || value["version"] !== 1 || !isHex(value["commit"]) || !isHex(value["tree"]) || !isName(value["discovery"]) || !isName(value["split"]))
+    throw new Error("shard record: declare version 1, a commit, a tree, the discovery and the split.");
+  const shard = value["shard"];
+  const index = isRecord(shard) ? shard["index"] : undefined;
+  const count = isRecord(shard) ? shard["count"] : undefined;
+  if (!Number.isInteger(index) || !Number.isInteger(count) || Number(index) < 1 || Number(index) > Number(count))
+    throw new Error("shard record: its shard is <i>/<n> with 1 <= i <= n.");
+  const entries = value["entries"];
+  if (!Array.isArray(entries)) throw new Error("shard record: it lists its entries.");
+  return {
+    version: 1,
+    commit: value["commit"],
+    tree: value["tree"],
+    shard: { index: Number(index), count: Number(count) },
+    discovery: value["discovery"],
+    split: value["split"],
+    entries: entries.map(entryOf),
+  };
+}
+
+export interface MergeHere {
+  readonly commit: string;
+  readonly tree: string;
+  readonly discovery: string;
+  readonly tests: readonly string[];
+  readonly checks: readonly string[];
+}
+
+export function shardMerge(records: readonly ShardRecord[], here: MergeHere): { readonly problems: readonly string[]; readonly entries: readonly ShardEntry[] } {
+  const problems: string[] = [];
+  const [first] = records;
+  if (first === undefined) return { problems: ["merge: no shard records."], entries: [] };
+  const count = first.shard.count;
+  const named = (record: ShardRecord): string => `shard ${record.shard.index}/${record.shard.count}`;
+  for (const record of records) if (record.shard.count !== count) problems.push(`${named(record)} split into ${record.shard.count}, not ${count}.`);
+  for (let index = 1; index <= count; index++) {
+    const these = records.filter((record) => record.shard.index === index && record.shard.count === count).length;
+    if (these === 0) problems.push(`missing shard ${index}/${count}.`);
+    if (these > 1) problems.push(`duplicated shard ${index}/${count}: ${these} records.`);
+  }
+  for (const record of records) {
+    if (record.commit !== here.commit) problems.push(`${named(record)} ran on commit ${record.commit}, not ${here.commit}.`);
+    if (record.tree !== here.tree) problems.push(`${named(record)} ran on tree ${record.tree}, not ${here.tree}.`);
+    if (record.discovery !== here.discovery) problems.push(`${named(record)} took another discovery than this one.`);
+    if (record.split !== first.split) problems.push(`${named(record)} took another split than ${named(first)}.`);
+  }
+  const owners = new Map<string, { entry: ShardEntry; record: ShardRecord }[]>();
+  for (const record of records)
+    for (const entry of record.entries) owners.set(entry.id, [...(owners.get(entry.id) ?? []), { entry, record }]);
+  const expected = [...new Set([...here.checks, ...here.tests.map((test) => `test:${test}`)])];
+  const known = new Set(expected);
+  for (const [id, owned] of owners) if (!known.has(id)) problems.push(`foreign ${id} in ${owned.map(({ record }) => named(record)).join(", ")}.`);
+  const entries: ShardEntry[] = [];
+  for (const id of expected.sort()) {
+    const owned = owners.get(id) ?? [];
+    const [only] = owned;
+    if (only === undefined) problems.push(`missing ${id}: no shard ran it.`);
+    else if (owned.length > 1) problems.push(`duplicated ${id} in ${owned.map(({ record }) => named(record)).join(", ")}.`);
+    else if (only.entry.outcome === "failed" || only.entry.outcome === "invalidated") problems.push(`${only.entry.outcome} ${id} in ${named(only.record)}.`);
+    else entries.push(only.entry);
+  }
+  return { problems, entries };
+}
