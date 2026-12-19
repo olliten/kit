@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { afterEach, expect, test } from "vitest";
@@ -27,6 +28,7 @@ const runner = [
   'import { mkdirSync, readFileSync, writeFileSync } from "node:fs";',
   'import { join } from "node:path";',
   'const [mode, directory, provider, ...tests] = process.argv.slice(2);',
+  'if (mode === "probe") writeFileSync("runner-v8.txt", process.env.NODE_V8_COVERAGE || "none");',
   'const result = spawnSync(process.execPath, ["node_modules/vitest/vitest.mjs", "run",',
   '  "--pool=forks", "--poolOptions.forks.isolate=true", "--poolOptions.forks.maxForks=1", "--poolOptions.forks.minForks=1",',
   '  ...tests, "--coverage.enabled", "--coverage.all=false", "--coverage.provider=custom",',
@@ -130,4 +132,22 @@ test("shared host execution grants no test credit while its dependencies and eac
   project.write({ [host]: hostSource.replace("return 7", "return 6 + 1") });
   const changed = await verify("--plan");
   expect(changed.stdout).toBe("run test:tests/a.test.ts\nrun test:tests/b.test.ts\n");
+}, 180_000);
+
+test("only a process a batched test started runs under V8 coverage, not the runner or its workers", async () => {
+  const { project, verify, ran } = app();
+  const child = "src/core/readings/child.mjs";
+  project.write({
+    "kit/config.md": config("probe"),
+    [child]: "export function childOnly() {\n  return 11;\n}\n",
+    "child.mjs": `import { writeFileSync } from "node:fs";\nimport { childOnly } from './${child}';\nwriteFileSync("child-v8.txt", process.env.NODE_V8_COVERAGE ?? "none");\nif (childOnly() !== 11) process.exit(1);\n`,
+    "tests/a.test.ts": 'import { execFileSync } from "node:child_process";\nimport { expect, test } from "vitest";\n' +
+      'import { alpha } from "../src/core/readings/primary.mjs";\n' +
+      'test("alpha", () => { expect(alpha()).toBe(1); execFileSync(process.execPath, ["child.mjs"]); });\n',
+  });
+  const result = await verify();
+  expect(result.exitCode, result.stdout + result.stderr).toBe(0);
+  expect(readFileSync(join(project.root, "runner-v8.txt"), "utf8")).toBe("none");
+  expect(readFileSync(join(project.root, "child-v8.txt"), "utf8").endsWith(`/v8/${encodeURIComponent("tests/a.test.ts")}`)).toBe(true);
+  expect(ran("probe", "tests/a.test.ts")).toEqual({ [primary]: ["alpha@1"], [child]: ["childOnly@1"] });
 }, 180_000);

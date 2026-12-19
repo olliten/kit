@@ -445,7 +445,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
               KIT_FUNCTIONS: `${invocationDirectory}/functions.json`,
               KIT_RUNTIME: check === undefined ? "" : runtimeOf(check.line, runtime, scripts),
               KIT_CONTEXTS: check?.group === undefined ? "" : [...(groups[check.group]?.contexts ?? [])].sort().join(","),
-              ...(check?.records === true ? { NODE_V8_COVERAGE: `${coverage}/v8` } : {}),
+              ...(check?.records !== true ? {} : batch ? { KIT_V8_COVERAGE: `${coverage}/v8`, NODE_V8_COVERAGE: "" } : { NODE_V8_COVERAGE: `${coverage}/v8`, KIT_V8_COVERAGE: "" }),
             },
           },
         ],
