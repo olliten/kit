@@ -19,29 +19,23 @@ import { type FilesystemRead, filesystem } from "../adapters/filesystem.js";
 import { type FactReuse, type Scope, projectFacts } from "./project-facts.js";
 import { sourceSize } from "./source-size.js";
 
-// The kit's only effect: read one snapshot of the codebase at `appRoot`. Only imports that resolve to a file
-// of the snapshot are recorded. Terms come only from the config's terms file, as lines
-// `- **<term>** — <meaning>` optionally ending `Retired: <word>, <word>.`; its headings are sections. A source file's exported symbols are its top-level declarations
-// `export [async] function|const|class|type|interface <name>`.
 const SKIP_DIR = /^(?:node_modules|\..*)$/;
 const IMPORT = /\b(?:from|import)\s*\(?\s*["']([^"']+)["']/g;
 const EXPORT =
   /^export\s+(?:async\s+)?(?:function\*?|const|class|type|interface)\s+([A-Za-z_$][\w$]*)/gm;
 const SOURCE = /\.(?:[cm]?[jt]s|[jt]sx)$/;
+const STYLE = /\.css$/;
 
-// Where facts read before are kept, and the Kit that read them.
 export interface StoredFacts {
   readonly reuse: FactReuse;
   readonly engine: string;
 }
 
-// How many files' facts and tests' reaches one read reused from the store, and how many it computed.
 export interface ExtractionReceipt {
   readonly files: { readonly reused: number; readonly computed: number };
   readonly proofs: { readonly reused: number; readonly computed: number };
 }
 
-// A snapshot read with no store: every fact computed.
 export function readSnapshot(
   appRoot: string,
   config: KitConfig = DEFAULT_CONFIG,
@@ -50,9 +44,6 @@ export function readSnapshot(
   return readStoredSnapshot(appRoot, config, undefined, trace).snapshot;
 }
 
-// Every file read and listing lands in `trace`. An ignored path is neither listed nor read, so an import into
-// it is an error, never a lost edge. With a store, each file's facts and each test's reach are reused while the
-// key of what they depend on still matches, and the rest is computed and stored.
 export function readStoredSnapshot(
   appRoot: string,
   config: KitConfig,
@@ -84,7 +75,10 @@ export function readStoredSnapshot(
   const sources = new Map<string, string>();
   const digests = new Map<string, string>();
   for (const { path, type } of files) {
-    if (type === "other") continue;
+    if (type === "other") {
+      if (STYLE.test(path)) comments.push(...commentsOf(path, filesystem.readText(join(appRoot, path), trace.filesystem)));
+      continue;
+    }
     const text = filesystem.readText(join(appRoot, path), trace.filesystem);
     const read = trace.filesystem[trace.filesystem.length - 1]?.result;
     if (typeof read === "string") digests.set(path, read);
@@ -182,9 +176,6 @@ export function readStoredSnapshot(
   return { snapshot, receipt };
 }
 
-// A file's imports resolve as the compiler resolves them in the project that compiles it: the one whose
-// project file is nearest above it, `tsconfig.json` before its siblings. A file no project compiles has no
-// compiler resolution, so its non-relative imports reach nothing.
 function scopeOf(path: string, scopes: readonly Scope[], appRoot: string): Scope | undefined {
   const absolute = join(appRoot, path);
   const depth = (scope: Scope): number => scope.directory.split("/").length;
@@ -198,9 +189,6 @@ function scopeOf(path: string, scopes: readonly Scope[], appRoot: string): Scope
     )[0];
 }
 
-// A compiled specifier resolves through the compiler's own module resolution, so `paths`, `baseUrl` and
-// `extends` mean what they mean to tsc; only a resolution to a file of the snapshot is an edge. A dynamic
-// import is always an ECMAScript import; any other takes the module format of the file it is in.
 function aliasTarget(
   appRoot: string,
   path: string,
@@ -240,8 +228,6 @@ function readCompiler(
       )
       .map((file) => file.path),
   );
-  // The visitor asks for a file's local path at every declaration it reads; computing it each time with
-  // path.relative cost about a seventh of a cold extraction.
   const localPaths = new Map<string, string>();
   const local = (file: string): string => {
     let path = localPaths.get(file);
@@ -281,27 +267,30 @@ function readCompiler(
   };
 }
 
-// Every comment the parser attaches before or after a node, each once, in file order.
 function commentsOf(file: string, text: string): SnapshotComment[] {
-  const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, false);
-  const ranges = new Map<number, ts.CommentRange>();
-  const visit = (node: ts.Node): void => {
-    for (const r of ts.getLeadingCommentRanges(text, node.getFullStart()) ?? [])
-      ranges.set(r.pos, r);
-    for (const r of ts.getTrailingCommentRanges(text, node.getEnd()) ?? []) ranges.set(r.pos, r);
-    ts.forEachChild(node, visit);
-  };
-  visit(source);
-  for (const r of ts.getLeadingCommentRanges(text, source.endOfFileToken.getFullStart()) ?? []) {
-    ranges.set(r.pos, r);
+  const pieces = STYLE.test(file) ? styleComments(text) : compilerWorkspace.code(file, text).filter((piece) => piece.comment);
+  return pieces.map(({ at: [from, to] }) => ({
+    file,
+    line: text.slice(0, from).split("\n").length,
+    text: text.slice(from, to),
+    alone: /^[ \t]*$/.test(text.slice(text.lastIndexOf("\n", from - 1) + 1, from)),
+  }));
+}
+
+function styleComments(text: string): { readonly at: readonly [number, number] }[] {
+  const found: { readonly at: readonly [number, number] }[] = [];
+  for (let at = 0; at < text.length; at += 1) {
+    const char = text[at];
+    if (char === '"' || char === "'") {
+      for (at += 1; at < text.length && text[at] !== char; at += text[at] === "\\" ? 2 : 1);
+    } else if (char === "/" && text[at + 1] === "*") {
+      const end = text.indexOf("*/", at + 2);
+      const to = end === -1 ? text.length : end + 2;
+      found.push({ at: [at, to] });
+      at = to - 1;
+    }
   }
-  return [...ranges.values()]
-    .sort((a, b) => a.pos - b.pos)
-    .map((r) => ({
-      file,
-      line: source.getLineAndCharacterOfPosition(r.pos).line + 1,
-      text: text.slice(r.pos, r.end),
-    }));
+  return found;
 }
 
 function walk(

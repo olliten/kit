@@ -72,8 +72,10 @@ describes behaviour; it carries one checked headline.
   - Proof: {{fixture-snapshot}}
 
 - A tool directive, `biome-ignore`, `@ts-expect-error` or `eslint-disable`, is a comment when it gives a
-  nonempty reason; `@ts-ignore` is refused whatever its reason. · {#directives-give-a-reason}
-  - Implementation: {{comment-shape}}, {{comment-debt}}, {{comment}}, {{finding}}
+  nonempty reason; `@ts-ignore` is refused whatever its reason. In a JavaScript file, a JSDoc holding only type
+  tags and their types, which the compiler reads as the file's types, is one too; a word of prose in it is
+  not. · {#directives-give-a-reason}
+  - Implementation: {{comment-shape}}, {{comment-debt}}, {{comment}}, {{finding}}, {{placement-of}}
   - Proof: {{fixture-snapshot}}
 
 - Every source, style and test file under a code root, the proof root or a legacy location is held, placed or
@@ -82,7 +84,7 @@ describes behaviour; it carries one checked headline.
   measuring their lines as `comment-lines`: existing debt that only drains, and a file that has none starts
   exact. · {#comment-debt-only-drains}
   - Implementation: {{comment-debt}}, {{comment-shape}}, {{read-snapshot}}, {{compiler}}, {{comment}}, {{gate}}, {{ratchet}}, {{measures}}
-  - Proof: {{temporary-project}}, {{fixture-snapshot}}
+  - Proof: {{source-fixture}}, {{fixture-files}}, {{temporary-project}}
 
 - A debt marker in a comment, as a whole word in capitals, is a finding whose fix moves it to a debt list. · {#comments-carry-no-debt}
   - Implementation: {{comment-check}}, {{finding}}, {{placement-of}}

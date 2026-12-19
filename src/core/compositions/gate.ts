@@ -4,6 +4,7 @@ import { capabilityCheck } from "./capability-check.js";
 import { claimCohesion } from "../readings/claim-cohesion.js";
 import { claimProofBinder } from "../readings/claim-proof-binder.js";
 import { commentCheck } from "../readings/comment-check.js";
+import { commentDebt } from "../readings/comment-debt.js";
 import { dependencyExclusions } from "../readings/dependency-exclusions.js";
 import { type Finding, byDebtKey } from "../readings/finding.js";
 import { forwarderCheck } from "../readings/forwarder-check.js";
@@ -49,10 +50,6 @@ const limit = (item: Finding): GateFinding => ({
   limit: item.fix,
 });
 
-// Every rule's findings on one snapshot, with what the ratchet needs to judge them: the placed modules and the
-// runtime imports their limits are reached through. A limit only claim proofs reach is already their debt. A
-// finding the app declares pending is reported as pending, and a pending row whose finding is gone fails. A legacy claim without module rows stays outside the
-// claim checks.
 export function gate(snapshot: Snapshot, config: KitConfig): GateResult {
   const exclusions = dependencyExclusions(snapshot);
   const concepts = termModel(snapshot);
@@ -80,7 +77,6 @@ export function gate(snapshot: Snapshot, config: KitConfig): GateResult {
     ...concepts.findings,
   ].map(violation);
   const requiredLimits = exclusions.limits.map(limit);
-  // Which named functions each test ran, from the passes that still hold, read by each rule not switched off.
   const engaged = engagedRules(config);
   const runs =
     snapshot.runs === undefined
@@ -100,11 +96,11 @@ export function gate(snapshot: Snapshot, config: KitConfig): GateResult {
   const proofs = snapshot.files
     .filter((file) => file.type === "test" && proofOf(file.path, config.oracleRoot) !== null)
     .map((file) => file.path);
-  // A rule scoped to production code reports nothing on a test file.
   const tests = new Set(snapshot.files.filter((file) => file.type === "test").map((file) => file.path));
   const findings: GateFinding[] = [
       ...scopedFindings(capabilityCheck(snapshot).findings, config, tests),
       ...legacySize(snapshot),
+      ...commentDebt(snapshot),
       ...forwarderCheck(snapshot),
       ...functionSize(snapshot),
       ...layoutCheck(snapshot),

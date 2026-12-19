@@ -66,6 +66,7 @@ export function configuredKit(defaults: KitConfig, declaration: Declaration): Ki
     exceptions: texts(declaration["exceptions"], "exceptions"),
     ...(declaration["bootstraps"] === undefined ? {} : { bootstraps: applicationBootstraps(declaration["bootstraps"]) }),
     ...(declaration["limits"] === undefined ? {} : { limits: configuredLimits(declaration["limits"]) }),
+    ...(declaration["comments"] === undefined ? {} : { comments: configuredComments(declaration["comments"]) }),
     ...(declaration["measures"] === undefined ? {} : { measures: configuredCeilings(declaration["measures"]) }),
     ...(declaration["rules"] === undefined ? {} : { rules: configuredRules(declaration["rules"]) }),
     ...(declaration["pending"] === undefined ? {} : { pending: configuredPending(declaration["pending"]) }),
@@ -76,6 +77,13 @@ export function configuredKit(defaults: KitConfig, declaration: Declaration): Ki
     adapters: registered,
     packages: packages(declaration["packages"]),
   };
+}
+
+function configuredComments(declared: unknown): NonNullable<KitConfig["comments"]> {
+  const platforms = isRecord(declared) ? declared["platforms"] : undefined;
+  if (!isTexts(platforms) || platforms.some((name) => !name.trim()))
+    throw new Error("Declare comments.platforms as a list of the platform names a platform: comment may name.");
+  return { platforms };
 }
 
 function applicationBootstraps(declared: unknown): readonly string[] {
@@ -161,7 +169,6 @@ function packages(declared: unknown): NonNullable<KitConfig["packages"]> {
   });
 }
 
-// An ignored path is exact and inside the app, so the walk can skip it by prefix without reading it.
 export function ignoredPaths(declared: unknown): string[] {
   if (declared === undefined || declared === null) return [];
   const paths: unknown = isText(declared) ? [declared] : declared;
