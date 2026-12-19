@@ -250,6 +250,28 @@ test("malformed stored source identities cannot establish governance", () => {
   expect(readGovernance(graph([]), { tests: { [proof]: { [module]: allFunctions } }, contexts: context === undefined ? {} : { [proof]: context } })).toHaveLength(3);
 });
 
+test("a run kept before lines moved names the module's only function of that name", () => {
+  expect(
+    keys({ tests: { "oracle/sums/total-sums.test.ts": { [module]: ["total@2", "average@6", "half@7"] } } }),
+  ).toEqual([]);
+});
+
+test("a moved run names no function when two share its name", () => {
+  const text = "export const first = { run: (): number => 1 };\nexport const second = { run: (): number => 2 };\n";
+  const facts = recordedFunctions({ [module]: text });
+  const original = snapshot();
+  const project = original.compiler?.projects[0];
+  if (project === undefined) throw new Error("The fixture must retain its compiler project.");
+  const value = { ...original, compiler: { version: "", projects: [{ ...project, ...facts }] } };
+  const findings = readGovernance(value, {
+    tests: { [proof]: { [module]: ["run@9"] } },
+    contexts: { [proof]: { complete: true, runtime: "fixture", loaded: [proof, module] } },
+  });
+  expect(findings.map(({ debtKey }) => debtKey)).toEqual(
+    (facts.functions ?? []).map(({ id }) => `R4:ungoverned-function:${module}:${id}`).sort(),
+  );
+});
+
 test("one ambiguous name and line cannot govern two distinct functions", () => {
   const text = "export const first = { run: (): number => 1 }; export const second = { run: (): number => 2 };\n";
   const facts = recordedFunctions({ [module]: text });
