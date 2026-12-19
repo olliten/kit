@@ -295,8 +295,9 @@ The report never fails.
 
 When Kit begins to enforce a scope, an app adopts its existing findings once. The adoptable scopes are
 `comment-shape` (`R3:comment-shape`), `escapes-in-tests` (`R1:type-escape` on a test that is no entrypoint, under
-`escapes: {scope: all}`) and `proof-scope-per-test` (`R4:proof-scope`, as each test owns what its own code uses) and `export-name`
-(`R3:export-name`).
+`escapes: {scope: all}`) and `proof-scope-per-test` (`R4:proof-scope`, as each test owns what its own code uses), `export-name`
+(`R3:export-name`), and `retired-word:<word>` for each word a term retires (`R3:retired-word`), so a newly retired
+word is adopted with the uses it has and then only drains.
 
 ```sh
 kit check --tighten --baseline kit/debt/legacy --baseline-reference <approved baseline>

@@ -1048,3 +1048,13 @@ without naming the app.
   not a finding.
 - **Transition:** Kit missed 34 modules itself, more than the 20 Olli set for renaming in place; the configuration runner then took its name, leaving 33. So
   `self-debt/legacy` now holds those keys, Kit's only debt, and follow-up renames drain them.
+
+## 2026-12-19 · A retired word drains instead of blocking
+
+- **Decision:** a retired word's use, `R3:retired-word:<path>:<word>`, is debt. Each retired word is its own
+  adoptable scope, `retired-word:<word>`: retiring a word adopts its existing uses once, then they only drain, and
+  a new use is refused.
+- **Why:** Olli (2026-12-19): retire suggestion now. As a placed violation, a newly retired word blocked
+  everywhere it was used. On Leeloo, `suggestion` has 185 uses and `node` 1,150; node waits for the refactor
+  (SP17).
+- **Limits:** a word's uses are adopted only in the change that retires it.
