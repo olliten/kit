@@ -1,5 +1,4 @@
-import { existsSync, readFileSync, readdirSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join, relative } from "node:path";
 import { expect, test } from "vitest";
 import { temporaryProjects } from "../substrate/adapters/temporary-project.js";
@@ -7,6 +6,7 @@ import { recordedAuthority } from "../substrate/compositions/recorded-authority.
 import { recordedContracts } from "../substrate/compositions/recorded-contracts.js";
 import { recordedEscapes } from "../substrate/compositions/recorded-escapes.js";
 import { recordedImports } from "../substrate/compositions/recorded-imports.js";
+import { openProgram } from "../substrate/compositions/program-fixture.js";
 import { recordedTerms } from "../substrate/compositions/recorded-terms.js";
 import { sourceFixture } from "../substrate/compositions/source-fixture.js";
 
@@ -132,7 +132,6 @@ test("each recorded fixture records only its own recorder's facts", () => {
 });
 
 test("a recorded fixture checks a test file declared as an entrypoint, and leaves no project behind", () => {
-  const before = readdirSync(tmpdir()).filter((name) => name.startsWith("kit-program-")).length;
   const files = {
     "src/core/readings/total.ts": "export const total = 1;\n",
     "oracle/count/total.test.ts": "export const stamp: number = Date.now();\n",
@@ -142,6 +141,8 @@ test("a recorded fixture checks a test file declared as an entrypoint, and leave
   expect([...facts.files].sort()).toEqual(["oracle/count/total.test.ts", "src/core/readings/total.ts"]);
   expect(facts.accesses.map((access) => [access.file, access.kind])).toContainEqual(["oracle/count/total.test.ts", "clock"]);
   expect(recordedImports(files, config).files).toEqual(facts.files);
-  expect(readdirSync(tmpdir()).filter((name) => name.startsWith("kit-program-")).length).toBeLessThanOrEqual(before);
+  const configFile = openProgram(files, config).scope.program.getCompilerOptions().configFilePath;
+  if (typeof configFile !== "string") throw new Error("The fixture must compile its own project file.");
+  expect(existsSync(dirname(configFile))).toBe(false);
 });
 
