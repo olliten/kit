@@ -38,3 +38,30 @@ test("loading explicit Kit modules does not discover application configuration, 
     project.dispose();
   }
 });
+
+test("an app's script finds the tests kit verify finds and the group each runs in, without copying Kit's rules", async () => {
+  const project = temporaryProjects.open("kit-discovery-");
+  try {
+    project.write({
+      "oracle/a/one.test.ts": "export {};\n",
+      "oracle/a/helper.ts": "export {};\n",
+      "oracle/node_modules/pkg/x.test.ts": "export {};\n",
+      "oracle/.hidden/y.test.ts": "export {};\n",
+      "spec/b/two.test.mjs": "export {};\n",
+    });
+    const loaded = await configuration();
+    const discover = Reflect.get(loaded, "testDiscovery");
+    const groupsOf = Reflect.get(loaded, "testGroups");
+    if (typeof discover !== "function" || typeof groupsOf !== "function")
+      throw new Error("The configuration runner did not load test discovery and groups.");
+    const found: readonly string[] = discover(project.root, ["oracle", "spec"]);
+    expect(found).toEqual(["oracle/a/one.test.ts", "spec/b/two.test.mjs"]);
+    const groups = [
+      { id: "spec", command: "x {test}", under: ["spec"] },
+      { id: "all", command: "y {test}", under: ["oracle", "spec"] },
+    ];
+    expect([...groupsOf(found, groups, [])]).toEqual([["oracle/a/one.test.ts", 1], ["spec/b/two.test.mjs", 0]]);
+  } finally {
+    project.dispose();
+  }
+});
