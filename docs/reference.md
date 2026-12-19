@@ -278,6 +278,23 @@ reference model separate from the implementation it judges. Erased type contract
 checks retain uncertainty at opaque boundaries. Direct checks also use an ambient module's single declaration
 home, such as Node built-in declarations; several homes retain uncertainty.
 
+## Adopting a new scope
+
+When Kit begins to enforce a scope, an app adopts its existing findings once. The adoptable scopes are
+`comment-shape` (`R3:comment-shape`), `escapes-in-tests` (`R1:type-escape` on a test that is no entrypoint, under
+`escapes: {scope: all}`) and `proof-scope-per-test` (`R4:proof-scope`, as each test owns what its own code uses).
+
+```sh
+kit check --tighten --baseline kit/debt/legacy --baseline-reference <approved baseline>
+```
+
+A baseline records the scopes it was tightened under in `.scopes` beside its files, or `<name>.scopes` beside a
+single `.json` file. A baseline with no such file records none. `--tighten` records every finding of a scope the
+head enforces and the baseline does not, then writes the head's scopes. `--baseline-reference` admits a new key
+of a scope the reference does not record. A key under a recorded scope, or a measure grown past its approved
+entry, is still growth. Make the adopting change on its own, because every key of an adopted scope is admitted
+in that run.
+
 ## Legacy
 
 - `layout: {legacy: [...]}`: existing code outside the code roots, kept in extraction, authority and size

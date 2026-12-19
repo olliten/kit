@@ -1016,3 +1016,17 @@ without naming the app.
   `erasableSyntaxOnly`; an app resolving TypeScript 5.8 or later shares it. A twin's whitespace marks where
   the types were.
 - **Transition:** nothing changes for apps: every `.mjs` path they run or import is where it was.
+
+## 2026-12-19 · A scope Kit begins to enforce is adopted once
+
+- **Decision:** comment shape, escapes in tests and per-test proof scope are adoptable scopes. A baseline records
+  the scopes it was tightened under. Tightening records the findings of a scope the head enforces and the baseline
+  does not. The reference comparison admits those keys without counting them as growth.
+- **Why:** Leeloo's pin bump could not record its 3,718 comment-shape keys. The acceptance proof, `--tighten
+  --baseline-reference`, refused each one as growth, and tightening never adds new debt. The same would block
+  SP13's escape keys and the 993 proof-scope findings that #104 uncovered. #104 fixed a fail-open bug, so those
+  are real findings that the old code hid.
+- **Limits:** the scope comes from the key and the config, not from Git or the base's Kit. In the adopting run,
+  every key of an adopted scope is admitted, so that run should change nothing else.
+- **Transition:** a baseline without a scopes file records none, so an app's first tightening under this Kit
+  adopts all three scopes.
