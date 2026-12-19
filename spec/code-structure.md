@@ -170,6 +170,12 @@ compositions wire the others into behaviour.
   ({{refinement-check}}, {{compiler-check}}). · {#refinements-construct-brands}
   - Implementation: {{refinement-configuration}}, {{escape-recorder}}, {{config-schema}}, {{config-values}}, {{capability-context}}, {{placement-of}}, {{finding}}
   - Proof: {{recorded-escapes}}, {{project-snapshot}}
+- A test that is not an entrypoint has its type escapes held only when the config declares
+  `escapes: {scope: all}`: then every test file under a code root or legacy location is read for escapes and
+  holds each as debt keyed by the file, a claim proof's as proof debt, so a new one fails. Only the type escape
+  widens; such a test's other compiler and authority findings stay out of scope. · {#escapes-may-be-held-in-every-test}
+  - Implementation: {{compiler-check}}, {{refinement-check}}, {{capability-context}}, {{escape-recorder}}, {{fact-walk}}, {{project-facts}}, {{read-snapshot}}, {{kit-configuration}}, {{config-schema}}, {{compiler}}, {{finding}}, {{placement-of}}
+  - Proof: {{source-fixture}}, {{fixture-files}}, {{temporary-project}}
 
 ## Startup
 

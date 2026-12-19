@@ -132,6 +132,18 @@ export function layerConfigLimit(snapshot: Snapshot): CapabilityFinding | undefi
   };
 }
 
+export function escapedFiles(snapshot: Snapshot): string[] {
+  if (snapshot.config.escapes?.scope !== "all") return checkedFiles(snapshot);
+  const roots = snapshot.config.srcRoot;
+  return snapshot.files
+    .filter(
+      (file) =>
+        (file.type === "source" || file.type === "test") &&
+        (rootOf(file.path, roots) !== undefined || legacyCodeOf(file.path, snapshot.config.layout?.legacy)),
+    )
+    .map((file) => file.path);
+}
+
 export function checkedFiles(snapshot: Snapshot): string[] {
   const roots = snapshot.config.srcRoot;
   return snapshot.files

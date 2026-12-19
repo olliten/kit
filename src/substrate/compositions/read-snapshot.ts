@@ -245,6 +245,9 @@ function readCompiler(
     engine: store?.engine ?? "",
     source,
     tests: new Set(files.filter((file) => file.type === "test").map((file) => file.path)),
+    ...(config.escapes?.scope === "all"
+      ? { escaped: new Set(files.filter((file) => file.type === "test").map((file) => file.path)) }
+      : {}),
     sources,
     known,
     digests,

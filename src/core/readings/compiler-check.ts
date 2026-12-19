@@ -1,10 +1,11 @@
 import type { Snapshot } from "../primitives/snapshot.js";
-import { type CapabilityContext, type CapabilityFinding, capabilityFinding, capabilityLimit } from "./capability-context.js";
+import { type CapabilityContext, type CapabilityFinding, capabilityFinding, capabilityLimit, escapedFiles } from "./capability-context.js";
 import { refinementCheck } from "./refinement-check.js";
 
 export function compilerCheck(snapshot: Snapshot, context: CapabilityContext): CapabilityFinding[] {
   const projects = snapshot.compiler?.projects ?? [];
   const checked = new Set(context.files);
+  const escaped = new Set(escapedFiles(snapshot));
   const refinements = refinementCheck(snapshot, context);
   const findings: CapabilityFinding[] = [...refinements.findings];
   const add = (rule: "R1" | "R2", check: string, path: string, fix: string, detail: string): void => {
@@ -26,7 +27,7 @@ export function compilerCheck(snapshot: Snapshot, context: CapabilityContext): C
             capabilityLimit("compiler-configuration", path, "The effective compiler configuration has an error.", project.file),
           );
     for (const escape of project.escapes)
-      if (checked.has(escape.file) && !refinements.allowed.has(`${escape.file}#${escape.site ?? escape.start}`))
+      if (escaped.has(escape.file) && !refinements.allowed.has(`${escape.file}#${escape.site ?? escape.start}`))
         add(
           "R1",
           "type-escape",

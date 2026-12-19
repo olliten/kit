@@ -67,6 +67,7 @@ export function configuredKit(defaults: KitConfig, declaration: Declaration): Ki
     ...(declaration["bootstraps"] === undefined ? {} : { bootstraps: applicationBootstraps(declaration["bootstraps"]) }),
     ...(declaration["limits"] === undefined ? {} : { limits: configuredLimits(declaration["limits"]) }),
     ...(declaration["comments"] === undefined ? {} : { comments: configuredComments(declaration["comments"]) }),
+    ...(declaration["escapes"] === undefined ? {} : { escapes: configuredEscapes(declaration["escapes"]) }),
     ...(declaration["measures"] === undefined ? {} : { measures: configuredCeilings(declaration["measures"]) }),
     ...(declaration["rules"] === undefined ? {} : { rules: configuredRules(declaration["rules"]) }),
     ...(declaration["pending"] === undefined ? {} : { pending: configuredPending(declaration["pending"]) }),
@@ -77,6 +78,12 @@ export function configuredKit(defaults: KitConfig, declaration: Declaration): Ki
     adapters: registered,
     packages: packages(declaration["packages"]),
   };
+}
+
+function configuredEscapes(declared: unknown): NonNullable<KitConfig["escapes"]> {
+  if (!isRecord(declared) || declared["scope"] !== "all")
+    throw new Error("Declare escapes.scope as all, to hold the type escapes of every test file.");
+  return { scope: "all" };
 }
 
 function configuredComments(declared: unknown): NonNullable<KitConfig["comments"]> {
