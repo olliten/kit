@@ -34,6 +34,7 @@ const CONFIG_KEYS: Keys = {
     },
   },
   pending: { rows: { claim: null, test: null, reason: null } },
+  generated: { rows: { module: null, claim: null } },
   "dependency-exclusions": { rows: { from: null, to: null, imports: null, reach: null } },
   ignore: null,
   verify: {
