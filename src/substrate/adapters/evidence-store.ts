@@ -9,7 +9,7 @@ export interface EvidenceStore {
   write(store: string, kind: string, key: string, text: string): void;
   entries(store: string, kind: string): string[];
   newest(store: string, kind: string): { readonly key: string; text(): string | undefined }[];
-  prune(store: string): void;
+  prune(store: string, limit?: number): void;
   at(store: string): {
     read(kind: string, key: string): string | undefined;
     write(kind: string, key: string, text: string): void;
@@ -38,8 +38,13 @@ function files(directory: string): { readonly path: string; readonly bytes: numb
   return entries.flatMap((entry) => {
     const path = join(directory, entry.name);
     if (entry.isDirectory()) return files(path);
-    if (!entry.isFile()) return [];
-    const stat = statSync(path);
+    if (!entry.isFile() || entry.name.endsWith(".tmp")) return [];
+    let stat;
+    try {
+      stat = statSync(path);
+    } catch {
+      return [];
+    }
     return [{ path, bytes: stat.size, used: stat.mtimeMs }];
   });
 }
@@ -122,8 +127,7 @@ export const evidenceStore: EvidenceStore = {
       entries: (kind) => evidenceStore.entries(store, kind),
     };
   },
-  prune(store) {
-    const limit = Number(process.env["KIT_STORE_MAX_BYTES"]) || DEFAULT_MAX_BYTES;
+  prune(store, limit = Number(process.env["KIT_STORE_MAX_BYTES"]) || DEFAULT_MAX_BYTES) {
     const entries = files(store).sort((a, b) => a.used - b.used);
     let total = entries.reduce((sum, entry) => sum + entry.bytes, 0);
     for (const entry of entries) {

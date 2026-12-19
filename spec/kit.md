@@ -88,6 +88,13 @@ its config, and its debt in its own baseline.
   check --fresh` reads without the store, and an entry the store can't read is computed again. · {#stored-equals-fresh}
   - Implementation: {{project-facts}}, {{read-snapshot}}, {{check-run}}, {{evidence-store}}, {{toolchain}}, {{stopwatch}}
   - Proof: {{extraction-proof}}, {{small-app}}, {{snapshot-comparison}}
+- Every run on a machine shares one store, which keeps at most `KIT_STORE_MAX_BYTES`, 2 GiB unless set, by
+  evicting its least recently used entries. A run lists, reads and evicts beside others that write: the file an
+  entry is written to before it takes its place is never listed, read or evicted, and an entry that moves or goes
+  while the store is listed is passed over, so runs sharing a store never fail each other.
+  · {#runs-share-one-store}
+  - Implementation: {{evidence-store}}
+  - Proof: {{temporary-project}}, {{processes}}, {{text-files}}
 - A path the config ignores is never listed or read by {{read-snapshot}}, and an import into it is an error,
   never a missing edge. · {#ignored-paths-are-unread}
   - Implementation: {{kit-configuration}}, {{read-snapshot}}, {{ignored-import}}
