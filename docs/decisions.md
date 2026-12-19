@@ -1046,5 +1046,5 @@ without naming the app.
   since none was ruled.
 - **Limits:** a module can pass by one export alone. Whether its other exports belong there is check 3's report,
   not a finding.
-- **Transition:** Kit misses 34 modules itself, more than the 20 Olli set for renaming in place. So
+- **Transition:** Kit missed 34 modules itself, more than the 20 Olli set for renaming in place; the configuration runner then took its name, leaving 33. So
   `self-debt/legacy` now holds those keys, Kit's only debt, and follow-up renames drain them.
