@@ -8,10 +8,11 @@ import { debtPolicyFindings, debtPolicyOf } from "../../core/readings/debt-compa
 import { invocationPasses } from "../../core/readings/invocation-passes.js";
 import { independentRuns } from "../../core/readings/independent-runs.js";
 import { claimRuns } from "../../core/readings/claim-runs.js";
+import { exportGroups } from "../../core/readings/export-groups.js";
 import { claimReach } from "../../core/readings/proof-reach.js";
 import { proofOf } from "../../core/readings/placement-of.js";
 import { paidDebt, ratchetFindings, reasonOf, startupCheckRoots, tightenedBaseline } from "../../core/readings/ratchet.js";
-import { adoptedKeys, enforcedScopes, recordedScopes, scopesFileOf } from "../../core/readings/scope-adoption.js";
+import { scopeAdoption, enforcedScopes, recordedScopes, scopesFileOf } from "../../core/readings/scope-adoption.js";
 import { engagedRules } from "../../core/readings/rule-switch.js";
 import { capabilityModules, testGroups } from "../../core/readings/test-groups.js";
 import { measureFindings, measureKeyPrefix } from "../../core/readings/test-measures.js";
@@ -133,7 +134,7 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
   let tightened: Record<string, unknown> = recorded;
   let compared: ReturnType<typeof debtPolicyFindings> = [];
   try {
-    tightened = tightenedBaseline(recorded, findings, resting, ceilings, adoptedKeys(findings.map((item) => item.debtKey), config, scopesOf(baselinePath)));
+    tightened = tightenedBaseline(recorded, findings, resting, ceilings, scopeAdoption(findings.map((item) => item.debtKey), config, scopesOf(baselinePath)));
   } catch (error) {
     return { stdout, stderr: `Kit debt: ${error instanceof Error ? error.message : String(error)}\n`, exitCode: 2 };
   }
@@ -142,7 +143,7 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
     if (referencePath !== undefined)
       compared = debtPolicyFindings(
         findings, left, mergedBaseline(baselineTexts(referencePath, false)), policy, resting, ceilings,
-        adoptedKeys(Object.keys(left), config, scopesOf(referencePath)),
+        scopeAdoption(Object.keys(left), config, scopesOf(referencePath)),
       );
   } catch (error) {
     return { stdout, stderr: `Kit debt: ${error instanceof Error ? error.message : String(error)}\n`, exitCode: 2 };
@@ -153,7 +154,7 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
       return reason === undefined ? item : { ...item, reason };
     });
     const stale = paidDebt(recorded, findings, resting);
-    return { stdout: stdout + JSON.stringify({ findings: reasoned, stale, ...(referencePath === undefined ? {} : { policyFailures: compared }), receipt: checked.receipt }, null, 2) + "\n", stderr, exitCode: 0 };
+    return { stdout: stdout + JSON.stringify({ findings: reasoned, stale, exportGroups: exportGroups(snapshot), ...(referencePath === undefined ? {} : { policyFailures: compared }), receipt: checked.receipt }, null, 2) + "\n", stderr, exitCode: 0 };
   }
   const ratcheted = ratchetFindings(findings, left, placedPaths, imports, startupCheckRoots(config), ceilings);
   const failures = [...new Map([...ratcheted, ...requiredLimits, ...compared].map((item) => [item.debtKey, item])).values()];
@@ -183,6 +184,9 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
     const disabled = config.rules?.[rule];
     if (disabled !== undefined) stdout += `Kit runs: ${rule} is switched off: ${disabled.off}\n`;
   }
+  const splits = exportGroups(snapshot);
+  if (splits.length > 0)
+    stdout += `Kit groups: ${splits.length} placed modules hold two or more groups of exports imported apart; \`kit check --report\` lists them.\n`;
   if (!records && engagedRules(config).length > 0)
     stdout += "Kit runs: execution obligations are not established; configure a recording test command with {dir} and run `kit verify`.\n";
   if (waiting.length > 0)
