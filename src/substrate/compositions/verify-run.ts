@@ -29,11 +29,10 @@ import { toolchain } from "../adapters/toolchain.js";
 import { heldStates } from "./held-state.js";
 import { fetchSharedPasses, publishPasses, readSharedPasses } from "./pass-sharing.js";
 import { readConfig } from "./read-config.js";
+import { testDiscovery } from "./test-discovery.js";
 import { readStoredSnapshot } from "./read-snapshot.js";
 
-const TEST = /\.test\.[mc]?[jt]sx?$/;
 const CHUNK = 64;
-const SKIP = /^(?:node_modules|\..*)$/;
 
 export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Promise<CommandResponse> {
   const option = (name: string): string | undefined => {
@@ -53,22 +52,8 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   const fresh = args.includes("--fresh");
   const started = stopwatch.now();
 
-  const tests: string[] = [];
-  const walk = (directory: string): void => {
-    let listed;
-    try {
-      listed = filesystem.entries(`${root}/${directory}`, []);
-    } catch {
-      return;
-    }
-    for (const entry of listed) {
-      const path = directory === "." ? entry.name : `${directory}/${entry.name}`;
-      if (entry.directory && !SKIP.test(entry.name)) walk(path);
-      else if (entry.file && TEST.test(entry.name)) tests.push(path);
-    }
-  };
   const groups = policy.tests ?? [];
-  for (const directory of new Set(groups.flatMap((group) => group.under))) walk(directory);
+  const tests = testDiscovery(root, groups.flatMap((group) => group.under));
   const store = evidenceStore.directory(root);
   let read: ReturnType<typeof readStoredSnapshot>["snapshot"] | undefined;
   const snapshot = () =>

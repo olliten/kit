@@ -732,14 +732,14 @@
   - Role: composition
   - Zone: substrate
   - Of: {{compiler-facts}}, {{file-scope}}, {{program-scope}}, {{syntax-reading}}
-- **test-reach** — the workflow that follows a test's code into the files and top-level declarations it uses, and which file's code led into which.
-  - Role: composition
-  - Zone: substrate
-  - Of: []
 - **test-discovery** — the tests `kit verify` finds under a set of directories: every test file below them, outside installed packages and hidden directories.
   - Role: composition
   - Zone: substrate
   - Of: {{filesystem}}
+- **test-reach** — the workflow that follows a test's code into the files and top-level declarations it uses, and which file's code led into which.
+  - Role: composition
+  - Zone: substrate
+  - Of: []
 - **verify-run** — the `kit verify` workflow: run each declared check and test whose last pass read paths that changed since, and keep each pass with the state of what it read.
   - Role: composition
   - Zone: substrate
