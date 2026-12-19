@@ -40,6 +40,7 @@ export interface AppContext {
   readonly engine: string;
   readonly source: ReadonlySet<string>;
   readonly tests: ReadonlySet<string>;
+  readonly escaped?: ReadonlySet<string>;
   readonly sources: ReadonlyMap<string, string>;
   readonly known: ReadonlySet<string>;
   readonly digests: ReadonlyMap<string, string>;
@@ -214,6 +215,7 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
     layerNames: config.layerNames,
     adapters: config.adapters,
     ignore: config.ignore,
+    escapes: config.escapes,
   };
   const project = projectKey({
     engine: context.engine,
@@ -302,6 +304,8 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
     const termFacts = termRecorder(scope, syntax);
     const functionFacts = functionRecorder();
     factWalk(scope, [escapeFacts, importFacts, contractFacts, authorityFacts, termFacts, functionFacts], dirty);
+    const testOnly = new Set([...(context.escaped ?? [])].filter((path) => !source.has(path)));
+    if (testOnly.size > 0) factWalk({ ...scope, source: testOnly }, [escapeFacts], dirty);
     const of = <T extends { readonly file: string }>(entries: Iterable<T>, path: string): T[] =>
       [...entries].filter((entry) => entry.file === path);
     for (const path of dirty) {
@@ -382,6 +386,11 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
     const found = facts.get(local(sf.fileName));
     return found === undefined ? [] : [found];
   });
+  const escapedTests = own.flatMap((sf) => {
+    const path = local(sf.fileName);
+    const found = context.escaped?.has(path) && !source.has(path) ? facts.get(path) : undefined;
+    return found === undefined ? [] : [found];
+  });
   const sizes = new Map<string, SourceSize>();
   for (const [path, each] of facts) if (each.size !== null && context.sources.has(path)) sizes.set(path, each.size);
   const zone = /^tsconfig\.(core|shell|substrate)\.json$/.exec(basename(file))?.[1];
@@ -403,7 +412,7 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
       imports: inOrder.flatMap((each) => each.imports),
       exports: inOrder.flatMap((each) => each.exports),
       globals: inOrder.flatMap((each) => each.globals),
-      escapes: inOrder.flatMap((each) => each.escapes),
+      escapes: [...inOrder, ...escapedTests].flatMap((each) => each.escapes),
       parameters: inOrder.flatMap((each) => each.parameters),
       contracts: inOrder.flatMap((each) => each.contracts),
       accesses: inOrder.flatMap((each) => each.accesses),
