@@ -6,7 +6,6 @@ export interface ProofRunner {
   run(args: readonly string[], cwd: string): Promise<number>;
 }
 
-// The runner takes an explicit empty workspace instead of discovering application projects.
 const workspace: readonly [] = [];
 export default workspace;
 

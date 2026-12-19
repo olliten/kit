@@ -20,7 +20,6 @@ const total = "export function total(values: readonly number[]): number { return
 const nodeCommand = "node --experimental-strip-types --no-warnings --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination={dir}/lcov.info {test}";
 const vitestOptions = "--pool=forks --poolOptions.forks.isolate=true --poolOptions.forks.maxForks=1 --poolOptions.forks.minForks=1 {tests} --coverage.enabled --coverage.all=false --coverage.provider=custom --coverage.customProviderModule={provider} --coverage.reporter=lcovonly --coverage.reportsDirectory={dir}";
 const vitestCommand = `node ${proofRunner.location} run ${vitestOptions}`;
-// Fixed inline-map fixtures: exact original bytes; changed original bytes; an external source; no mapping.
 const maps: Readonly<Record<string, string>> = {
   valid: "eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbIi4uL29yYWNsZS9oZWxwZXJzL3Byb3ZlbmFuY2UubWpzIl0sInNvdXJjZXNDb250ZW50IjpbImV4cG9ydCBmdW5jdGlvbiBoZWxwZXIoKSB7IHJldHVybiAxOyB9XG4iXSwibmFtZXMiOltdLCJtYXBwaW5ncyI6IkFBQUEifQ==",
   tampered: "eyJ2ZXJzaW9uIjozLCJzb3VyY2VzIjpbIi4uL29yYWNsZS9oZWxwZXJzL3Byb3ZlbmFuY2UubWpzIl0sInNvdXJjZXNDb250ZW50IjpbImV4cG9ydCBmdW5jdGlvbiBoZWxwZXIoKSB7IHJldHVybiAyOyB9XG4iXSwibmFtZXMiOltdLCJtYXBwaW5ncyI6IkFBQUEifQ==",

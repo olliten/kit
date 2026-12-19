@@ -29,7 +29,6 @@ test("a list claim holds its rows as data: one declaration, its cells read as te
       ],
     },
   });
-  // References and module names are read from every cell, as from the promise.
   expect(claim?.terms).toEqual(expect.arrayContaining(["open", "command-keys"]));
   expect(claim?.terms).toHaveLength(2);
 });

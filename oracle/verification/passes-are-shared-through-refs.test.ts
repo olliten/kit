@@ -39,7 +39,6 @@ function git(cwd: string, ...args: string[]): string {
   return result.stdout.trim();
 }
 
-// A bare repository as `origin` and lanes cloned beside it, each its own Git directory and so its own store.
 function remote(): { origin: string; lane: (name: string, linked?: boolean) => Lane } {
   const project = temporaryProjects.open("kit-share-");
   projects.push(project);
@@ -75,7 +74,6 @@ const treeOf = (origin: string, ref: string): string[] => git(origin, "ls-tree",
 const tipOf = (origin: string, ref: string): string => git(origin, "for-each-ref", "--format=%(objectname)", ref);
 
 test.each([0, 1])("shared publication runs the repository's pre-push hook and respects its exit status %i", (status) => {
-  // A fixture safety precondition: never execute the old publisher's forbidden bypass in a red run.
   const source = readFileSync(new URL("../../src/substrate/adapters/git-refs.ts", import.meta.url), "utf8");
   if (source.includes("--no-verify")) throw new Error("Refusing to run a publisher that bypasses repository hooks.");
   const { origin, lane } = remote();
@@ -133,7 +131,6 @@ test("a lane publishes its passes and another lane reuses them without running",
 
   const two = lane("two");
   expect((await two.verify("--plan")).stdout).toBe("reuse lint\nreuse test:tests/a.test.mjs\nreuse test:tests/b.test.mjs\n");
-  // The clone's copy of an earlier day's ref is removed by the next reading.
   const stale = `refs/kit-shared/${PREFIX.slice(5)}/2000-01-01-0123456789abcdef`;
   git(two.root, "update-ref", stale, tipOf(origin, today));
   const second = await two.verify();
@@ -193,7 +190,6 @@ test("only a pass that holds for a check is fetched and kept; one the store has 
   const lint = verdictKind("lint", "node lint.mjs", toolchain.runtime(two.root));
   const kept = () => evidenceStore.newest(evidenceStore.directory(two.root), lint);
   expect(summary((await two.verify()).stdout)).toMatchObject({ reused: 3, ran: 0, shared: { read: 3 } });
-  // The ref holds two lint passes; only the one whose states hold here is kept.
   expect(kept()).toHaveLength(1);
   expect(JSON.parse(kept()[0]?.text() ?? "{}")).toMatchObject({ states: { "data.txt": expect.any(String) } });
   expect(summary((await two.verify()).stdout)).toMatchObject({ reused: 3, ran: 0, shared: { read: 0 } });
@@ -270,7 +266,6 @@ test.each(["evicted", "malformed"])("a %s local body's listed key still filters 
   expect(fetched).toEqual([]);
 }, 120_000);
 
-// A ref other clones move on every try but the `wins`th: each read gives a newer tip that holds one more pass.
 function contested(wins: number): { refs: GitRefs; tries: () => number } {
   let tries = 0;
   const refs: GitRefs = {
@@ -290,7 +285,6 @@ test("a race lost on every try gives the tip last read, so the next addition sta
   expect(lost).toMatchObject({ published: 0, failure: "refs/kit-passes/x moved on each of 5 pushes" });
   expect("failure" in lost && lost.lost).toEqual({ tip: "tip-5", held: ["theirs-5.json"] });
   expect(always.tries()).toBe(5);
-  // Four pauses, each at least half of 250, 500, 1000 and 2000 ms.
   expect(stopwatch.now() - started).toBeGreaterThanOrEqual(1875);
 
   const third = contested(3);

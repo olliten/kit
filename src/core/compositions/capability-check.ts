@@ -24,7 +24,6 @@ export interface CapabilityResult {
   readonly findings: readonly CapabilityFinding[];
 }
 
-// Every authority rule over one snapshot, and what each checked file directly and transitively requires.
 export function capabilityCheck(snapshot: Snapshot): CapabilityResult {
   const layerLimit = layerConfigLimit(snapshot);
   if (layerLimit !== undefined) return { requirements: [], findings: [layerLimit] };

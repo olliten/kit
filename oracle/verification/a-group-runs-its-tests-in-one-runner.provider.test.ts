@@ -15,7 +15,6 @@ test("the provider writes each test file's result, coverage and executed scripts
   const root = project.root;
   const url = (path: string) => `file://${root}/${path}`;
   const at = (name: string) => text.indexOf(`function ${name}`);
-  // A blob of raw V8 coverage, as a test file's process gives it: the scripts it executed and their functions.
   const blob = (ran: string, ...tests: string[]) => ({
     result: [
       {
@@ -51,7 +50,6 @@ test("the provider writes each test file's result, coverage and executed scripts
   });
   provider.onAfterSuiteRun({ coverage: blob("f", "tests/a.test.mjs"), transformMode: "ssr", projectName: "" });
   provider.onAfterSuiteRun({ coverage: blob("g", "tests/b.test.mjs"), transformMode: "ssr", projectName: "" });
-  // A file whose coverage holds another test file too can't be told apart.
   provider.onAfterSuiteRun({ coverage: blob("f", "tests/c.test.mjs", "tests/a.test.mjs"), transformMode: "ssr", projectName: "" });
   await provider.reportCoverage({ allTestsRun: true });
   const written = (test: string, file: string) => {

@@ -16,8 +16,6 @@ const core = "src/core/readings/value.ts";
 const exact = { name: "example-sdk/public", capabilities: ["sdk"] };
 const root = { name: "example-sdk", capabilities: ["root-sdk"] };
 
-// Import facts are the check's public input; the compiler fixture below separately establishes
-// original named aliases and erased imports. No package-name selection is reproduced in this proof.
 function inspect(
   specifier: string,
   packages: Packages = [exact],

@@ -27,7 +27,6 @@ const columnLabel = (table: Table, index: number): string => {
   return cell?.children.length === 1 && cell.children[0]?.type === "text" ? cell.children[0].value.trim() : "";
 };
 
-// Trimming here keeps every range on words, so ranges of neighbouring declarations never touch.
 const span = (text: string, start: number, end: number, separator = ""): Range[] => {
   let from = start;
   let to = end;
@@ -40,7 +39,6 @@ const span = (text: string, start: number, end: number, separator = ""): Range[]
   return from < to ? [[from, to]] : [];
 };
 
-// Phrasing content's offsets, which leave out a heading's hashes and a cell's pipes.
 const inline = (node: Nodes): Range | null => {
   if (!("children" in node)) return null;
   const start = node.children[0]?.position?.start.offset;
@@ -57,7 +55,6 @@ const closingAnchor = (node: Nodes, pattern: string): string | null => {
   return null;
 };
 
-// The source offset of a text node's closing anchor; escapes make its value's offsets differ from the source's.
 const anchorOffset = (tail: Text, text: string, pattern: string): number | null => {
   const start = tail.position?.start.offset;
   const end = tail.position?.end.offset;
@@ -68,8 +65,6 @@ const anchorOffset = (tail: Text, text: string, pattern: string): number | null 
   return null;
 };
 
-// A legacy claim's explanatory blocks. Module rows are relationships, a claim declared inside is its own text,
-// and a lead that is one word and a colon only labels the bullets under it.
 const explanation = (node: Nodes, text: string, pattern: string): Range[] => {
   const within = (child: Nodes): Range[] => explanation(child, text, pattern);
   if (node.type === "list" || node.type === "blockquote") return node.children.flatMap(within);
@@ -86,7 +81,6 @@ const explanation = (node: Nodes, text: string, pattern: string): Range[] => {
   return start === undefined || end === undefined ? [] : span(text, start, end);
 };
 
-// A law section is its heading's explanation and what follows it up to the bullet that closes with its id.
 const lawText = (heading: Nodes, siblings: readonly Nodes[], id: string, text: string, pattern: string): Range[] => {
   const range = inline(heading);
   const dash = range === null ? -1 : text.slice(range[0], range[1]).indexOf("—");
@@ -146,14 +140,11 @@ export function tableModules(
   return roles;
 }
 
-// The table a list claim holds right after its promise paragraph: its rows, data the one claim holds over. A legacy
-// claim's blocks are its explanation, so it holds none.
 export function heldTable(node: Nodes, legacy = false): Table | undefined {
   const table = !legacy && node.type === "listItem" ? node.children[1] : undefined;
   return table?.type === "table" ? table : undefined;
 }
 
-// What a cell reads as: its words and code, without the Markdown around them.
 const cellText = (node: Nodes): string =>
   node.type === "text" || node.type === "inlineCode"
     ? node.value
@@ -171,8 +162,6 @@ export function claimRows(table: Table): ClaimRows {
   };
 }
 
-// Only these two exact metadata rows may follow a claim's closing paragraph, or the table of rows it holds. They
-// describe relationships to modules, independently of where those modules live.
 export function claimModules(node: Nodes, text: string, legacy = false): Pick<ClaimMarker, "implementation" | "proof"> | null {
   if (node.type !== "listItem") return null;
   const blocks = heldTable(node, legacy) === undefined ? node.children : node.children.filter((_, index) => index !== 1);
@@ -193,7 +182,6 @@ export function claimModules(node: Nodes, text: string, legacy = false): Pick<Cl
     )
       return null;
     if (start === undefined || end === undefined) return null;
-    // Reference resolution uses literal source notation, not decoded escapes or HTML entities.
     const match = /^(Implementation|Proof):\s*(\{\{[^{}\\]+\}\}(?:\s*,\s*\{\{[^{}\\]+\}\})*)\s*$/.exec(
       value,
     );

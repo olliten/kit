@@ -8,8 +8,6 @@ import { zoneAuthorityCheck } from "../../src/core/readings/zone-authority-check
 import { projectSnapshot } from "../core/readings/project-snapshot.js";
 import { recordedImports } from "../substrate/compositions/recorded-imports.js";
 
-// The fixture's import edges, what they carry, and what the import, edge and zone checks find in them; a
-// fixture that doesn't compile throws.
 function inspect(files: Readonly<Record<string, string>>, config: KitConfig = DEFAULT_CONFIG) {
   const snapshot = projectSnapshot(recordedImports(files, config), config);
   const context = capabilityContext(snapshot, []);
@@ -115,7 +113,6 @@ test("recognizing a private local contract preserves the original migration limi
       contract: { type: "LocalJournal" },
     }],
   };
-  // The existing compiler fixture refuses invalid programs before recording their import edges.
   let actual: ReturnType<typeof inspect> = { requirements: [], findings: [] };
   expect(() => { actual = inspect(files, config); }).not.toThrow();
   const migration = actual.findings.filter((item) => item.debtKey.includes("migration-zone"));
@@ -125,8 +122,6 @@ test("recognizing a private local contract preserves the original migration limi
   ]);
 });
 
-// Every possible declared origin admits an inward Core edge. An unknown legacy origin has no
-// layer, so choosing any of those origins cannot turn the same Core destination into an outward edge.
 const originZones = [undefined, "core", "shell", "substrate"] as const;
 const coreTargets = [
   ["primitives", "export interface Value { readonly amount: number; }", "import type { Value }", "export function read(value: Value): number { return value.amount; }"],

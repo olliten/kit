@@ -1,7 +1,5 @@
 import { closeSync, existsSync, mkdirSync, openSync, readFileSync, readdirSync, readSync, rmSync, writeFileSync } from "node:fs";
 
-// Plain text files a launcher reads and writes outside a snapshot: configs, baselines, spec listings and the
-// directories a command fills for itself.
 export interface TextFiles {
   read(path: string): string;
   readChunks(path: string): Iterable<string>;

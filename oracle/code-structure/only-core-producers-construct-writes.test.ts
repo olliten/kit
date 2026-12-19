@@ -9,8 +9,6 @@ import { projectSnapshot } from "../core/readings/project-snapshot.js";
 import { recordedContracts } from "../substrate/compositions/recorded-contracts.js";
 import { recordedImports } from "../substrate/compositions/recorded-imports.js";
 
-// What the write rules decide for one registered operation: the capability its registration grants, and what
-// the registration, zone and construction checks find.
 function inspect(
   zone: "core" | "substrate",
   layer: string,

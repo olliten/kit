@@ -16,8 +16,6 @@ const config: Partial<KitConfig> = {
   layout: { legacy: ["old-tests"] },
 };
 
-// What a checked file's own member accesses acquire: a clock sample outside its adapter is a raw primitive, and
-// dynamic code is a limit. Legacy code is checked like any other.
 const accesses = (snapshot: Snapshot, startups: readonly string[] = []) =>
   accessAuthority(snapshot, capabilityContext(snapshot, startups));
 
@@ -134,7 +132,6 @@ test("placed code still cannot capture legacy clock authority through a helper",
     ...config, layout: { legacy: ["old-tests", "src"] },
     legacyZones: [{ root: "old-tests", zone: "substrate" }],
   });
-  // The helper's clock sample is its own; the placed reading inherits it through the import.
   const context = capabilityContext(snapshot, []);
   const access = accessAuthority(snapshot, context);
   const findings = [

@@ -1,10 +1,6 @@
 import { type Finding, byDebtKey, finding } from "./finding.js";
 import { type Placed, placementOf } from "./placement-of.js";
 
-// R2, dependencies. Only imports between two placed artifacts are held; legacy files are not.
-// - Within a zone: imports point to the same layer or a lower one.
-// - Across zones: imports point inward to the core.
-// - Acyclic: no import cycle among placed artifacts.
 export function dependencyCheck(snapshot: Snapshot): Finding[] {
   const { srcRoot } = snapshot.config;
   const edges: [Placed, Placed][] = [];
@@ -24,7 +20,6 @@ export function dependencyCheck(snapshot: Snapshot): Finding[] {
     const fix = `Break the import cycle ${[...cycle, path].join(" → ")}: move what they share into one artifact or a lower layer.`;
     findings.push(finding("R2", "cycle", path, fix, cycle.join(",")));
   }
-  // One finding per debt key, however many times a file repeats an import.
   return [...new Map(findings.map((f) => [f.debtKey, f])).values()].sort(byDebtKey);
 }
 
@@ -51,8 +46,6 @@ function edgeFix(a: Placed, b: Placed): string | undefined {
   return undefined;
 }
 
-// The strongly connected components with more than one artifact, or one that imports itself (Tarjan).
-// Each cycle lists its artifacts sorted; the cycles come sorted by their first artifact.
 export function cycles(edges: readonly [string, string][]): string[][] {
   const next = new Map<string, string[]>();
   for (const [a, b] of edges) {

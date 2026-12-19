@@ -2,15 +2,11 @@ import ts from "typescript";
 import type { ProgramScope } from "../primitives/program-scope.js";
 import { type FileScope, fileScope } from "./file-scope.js";
 
-// What reads facts from a walk: each node, with whether it is runtime code, and each file once it is walked.
 export interface FactRecorder {
   readonly visit?: (file: FileScope, node: ts.Node, runtime: boolean) => void;
   readonly end?: (file: FileScope) => void;
 }
 
-// One walk over the checked source files of a program, or only those given, visits each node once for every
-// recorder; a node is runtime code unless it sits in a type, a type declaration or an import or export
-// declaration.
 export function factWalk(
   { program, local, source }: ProgramScope,
   recorders: readonly FactRecorder[],

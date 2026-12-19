@@ -35,9 +35,7 @@ test("an unrecorded finding within every ceiling is admitted, and one above a ce
   expect(ratchetFindings([spanning(41)], { [functionKey]: null }, [], [], [], ceilings).map(({ fix }) => fix)).toEqual([
     `${spanning(41).fix} The baseline records no lines for it, so it is new debt. Its lines, 41, is above the ceiling of 40.`,
   ]);
-  // A module's statements and its own are both measured, so a ceiling on one alone admits nothing.
   expect(ratchetFindings([sized(2, 1)], {}, [], [], [], configuredCeilings({ own: { ceiling: 6 } }))).toHaveLength(1);
-  // Without a ceiling the findings are what they always were.
   expect(ratchetFindings([sized(3, 1), spanning(25)], {}, [], []).map(({ fix }) => fix)).toEqual([
     "This legacy module has no recorded size, so its 3 statements are new debt: place it.",
     `${spanning(25).fix} The baseline records no lines for it, so it is new debt.`,
@@ -48,7 +46,6 @@ test("a recorded measure still may only shrink, within its ceiling or not", () =
   const recorded = { [functionKey]: { lines: 30 }, [moduleKey]: { statements: 8, calls: 4 } };
   expect(ratchetFindings([spanning(31), sized(9, 4)], recorded, [], [], [], ceilings).map(({ debtKey }) => debtKey))
     .toEqual([functionKey, moduleKey]);
-  // An entry recorded above a ceiling is debt the baseline holds, and shrinks as any other.
   expect(ratchetFindings([spanning(60)], { [functionKey]: { lines: 60 } }, [], [], [], ceilings)).toEqual([]);
 });
 
@@ -69,12 +66,10 @@ test("a reference accepts an admitted new entry as not debt, judged by the ceili
   const accepted = (findings: readonly GateFinding[], candidate: Record<string, unknown>, reference: Record<string, unknown> = {}) =>
     debtPolicyFindings(findings, candidate, reference, ratchet, [], ceilings).map(({ debtKey }) => debtKey);
   expect(accepted([spanning(35)], { [functionKey]: { lines: 35 } })).toEqual([]);
-  // The candidate cannot admit itself: not above a ceiling, not with no measure, and not when its finding is above one.
   expect(accepted([spanning(41)], { [functionKey]: { lines: 41 } })).toHaveLength(1);
   expect(accepted([spanning(35)], { [functionKey]: null })).toHaveLength(1);
   expect(accepted([spanning(41)], { [functionKey]: { lines: 35 } })).toHaveLength(1);
   expect(debtPolicyFindings([spanning(35)], { [functionKey]: { lines: 35 } }, {}, ratchet)).toHaveLength(1);
-  // Raising an approved budget fails even within its ceiling.
   expect(accepted([spanning(31)], { [functionKey]: { lines: 31 } }, { [functionKey]: { lines: 30 } })).toHaveLength(1);
   const paydown = { mode: "paydown", footprint: [path] } as const;
   const paid = (findings: readonly GateFinding[]) => !debtPolicyFindings(findings, { [functionKey]: { lines: 30 } },
@@ -103,7 +98,6 @@ test("one tightening check against a reference records an admitted module and re
       args: ["--root", project.root, "--config", join(project.root, "kit/config.md"), "--baseline", baselinePath, ...flags] });
     const report: { readonly findings: readonly GateFinding[] } = JSON.parse((await runCheck(request("--report"))).stdout);
     expect(report.findings.find((item) => item.debtKey === moduleKey)).toMatchObject({ statements: 1, calls: 0 });
-    // The approved debt is everything but the measured module, which the ceilings admit.
     const approved = Object.fromEntries(report.findings
       .filter((item) => item.category === "legacy-debt" && item.statements === undefined)
       .map((item) => [item.debtKey, null]));

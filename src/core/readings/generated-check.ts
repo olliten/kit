@@ -8,8 +8,6 @@ import { placementOf } from "./placement-of.js";
 
 const shape = "name the module, a relative .ts path, and the claim its rows are in as <topic file>:<anchor>";
 
-// The modules an app declares generated, each with the claim whose rows it is generated from; which keys a row may
-// hold, the schema of the config already holds.
 export function configuredGenerated(declared: unknown): Generated[] {
   if (!Array.isArray(declared)) throw new Error(`generated: list the generated modules; each row should ${shape}.`);
   const seen = new Map<string, number>();
@@ -30,7 +28,6 @@ export function configuredGenerated(declared: unknown): Generated[] {
 
 const digest = (text: string): string => createHash("sha256").update(text).digest("hex");
 
-// Why one generated module does not match its claim's rows rendered again, or null when it does.
 function mismatch(snapshot: Snapshot, { module, claim }: Generated): string | null {
   const at = claim.lastIndexOf(":");
   const [file, anchor] = [claim.slice(0, at), claim.slice(at + 1)];
@@ -48,8 +45,6 @@ function mismatch(snapshot: Snapshot, { module, claim }: Generated): string | nu
   return null;
 }
 
-// A generated module is its claim's rows and nothing else, so one that differs from them rendered again was edited by
-// hand or is stale, and either way the rows win.
 export function generatedCheck(snapshot: Snapshot): Finding[] {
   return (snapshot.config.generated ?? [])
     .flatMap((row) => {

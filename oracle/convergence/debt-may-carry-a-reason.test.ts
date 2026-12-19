@@ -49,8 +49,6 @@ test("reasons are optional, kept by tightening, and shown by the report in eithe
   const owed = first.findings.filter((item) => item.category === "legacy-debt" || item.category === "proof-debt");
   expect(owed.every((item) => item.reason === undefined)).toBe(true);
   expect(first.stale).toEqual([]);
-  // Two entries carry a reason and the others carry none, as a first baseline's entries would. The size entry
-  // records one statement more than the module holds, so it is paid until tightened.
   const record: Record<string, unknown> = Object.fromEntries(
     owed.map((item) => [item.debtKey, item.statements === undefined ? null : { statements: item.statements, calls: item.calls }]),
   );

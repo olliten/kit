@@ -1,13 +1,6 @@
 import type { KitConfig, TestGroup } from "../primitives/default-config.js";
 import { isRecord, isText, normalizedPath, relativeLocation } from "./config-values.js";
 
-// The gate an app declares under `verify`: each whole-tree check is an id and one command, run with the tests or,
-// when it reads what they record, after them; the tests are one group or a list of groups, each one command that
-// runs the test file `{test}`, or several test files `{tests}` with Kit's coverage provider `{provider}` writing
-// into `{dir}`, for every test under one or more relative directories, and optionally the modules, and the
-// capabilities of the adapters among `registered`, whose reach selects the group; `share` is the ref prefix on
-// `origin` passes are shared under. A check may name the checks it `needs` to have passed first, and `capacity`,
-// for the gate and for a group, is how much runs at once.
 export function verification(declared: unknown, registered: readonly string[]): NonNullable<KitConfig["verify"]> {
   if (!isRecord(declared)) throw new Error("verify: declare the gate's checks and, optionally, its tests.");
   const checks = declared["checks"] ?? [];
@@ -28,7 +21,6 @@ export function verification(declared: unknown, registered: readonly string[]): 
     return after === "tests" ? { id, command, after: "tests" as const, ...needed } : { id, command, ...needed };
   });
   needsHold(rows);
-  // A ref prefix git accepts on every platform: components of plain characters, none hidden or a lock.
   const share = declared["share"];
   const shareRef = isText(share) ? share.replace(/\/+$/, "") : undefined;
   if (
@@ -56,14 +48,11 @@ export function verification(declared: unknown, registered: readonly string[]): 
   return { checks: rows, tests: [group(tests, "verify.tests", registered)], ...shared };
 }
 
-// A capacity: a positive whole number.
 function counted(value: unknown, at: string): number {
   if (typeof value !== "number" || !Number.isInteger(value) || value < 1) throw new Error(`${at}: declare how many run at once, a positive whole number.`);
   return value;
 }
 
-// Each need is a declared check, one run with the tests needs none run after them, and no check needs itself
-// through others.
 function needsHold(rows: readonly { readonly id: string; readonly after?: "tests"; readonly needs?: readonly string[] }[]): void {
   const byId = new Map(rows.map((row) => [row.id, row]));
   rows.forEach((row, index) => {
@@ -84,7 +73,6 @@ function needsHold(rows: readonly { readonly id: string; readonly after?: "tests
   for (const row of rows) visit(row.id, []);
 }
 
-// A path inside the app, named relative to its root.
 const inside = (path: unknown): path is string => isText(path) && relativeLocation(path) && !normalizedPath(path).split("/").includes("..");
 
 function group(declared: unknown, at: string, registered: readonly string[]): TestGroup {
@@ -124,7 +112,5 @@ function group(declared: unknown, at: string, registered: readonly string[]): Te
   };
 }
 
-// The command line a test's pass is kept under: its group's command for that test file alone, whether it runs
-// alone or among others.
 export const testLine = (command: string, test: string, contexts: readonly string[] = []): string =>
   `${contexts.length === 0 ? "" : `KIT_CONTEXTS=${[...contexts].sort().join(",")} `}${command.replaceAll("{tests}", test).replaceAll("{test}", test)}`;

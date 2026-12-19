@@ -46,10 +46,8 @@ function app() {
       'import { readFileSync } from "node:fs";\nimport { expect, test } from "vitest";\nimport { beta } from "../lib/m.ts";\ntest("b", () => { expect(beta()).toBe(2); expect(readFileSync("data/b.txt", "utf8")).toBe("b"); });\n',
     "tests/c.test.ts":
       'import { readFileSync } from "node:fs";\nimport { expect, test } from "vitest";\ntest("c", () => { expect(readFileSync("data/c.txt", "utf8")).toBe("ok"); });\n',
-    // A test whose process starts another, which runs a function of a file the test's own code ran only in part.
     "tests/d.test.ts":
       'import { execFileSync } from "node:child_process";\nimport { expect, test } from "vitest";\nimport { f } from "../lib/shared.mjs";\ntest("d", () => { expect(f()).toBe(1); execFileSync(process.execPath, ["lib/child.mjs"]); });\n',
-    // A test that runs another test file too, so its coverage can't be told apart from that test's.
     "tests/e.test.ts": 'import "./a.test.ts";\n',
   });
   const verify = (name: string, ...flags: string[]) =>
@@ -60,8 +58,6 @@ function app() {
       .filter(Boolean)
       .map((line) => line.replace(/ test:tests\/(.)\.test\.ts$/, " $1"))
       .join(" ");
-  // The paths a test's kept pass holds by content or by the functions it ran, under a group's command, beside the
-  // installed packages its run used.
   const kept = (command: string, name: string): string[] => {
     const store = evidenceStore.directory(project.root);
     const kind = verdictKind(`test:tests/${name}.test.ts`, testLine(command, `tests/${name}.test.ts`), toolchain.runtime(project.root));
@@ -77,10 +73,8 @@ test("a batch keeps each test's pass with only its own reads and the code it ran
   const first = await verify("batched");
   expect(first.exitCode).toBe(1);
   expect(first.stdout).toContain("failed test:tests/c.test.ts\n");
-  // The test whose coverage holds another test's ran again alone.
   expect(summary(first.stdout)).toMatchObject({ ran: 5, failed: 1, recorded: 4, alone: 1 });
   expect(await planned()).toBe("reuse a reuse b run c reuse d reuse e");
-  // The default runner may discover arbitrary package configuration, so this read is application data.
   expect(kept(BATCHED, "a")).toEqual(["data/a.txt", "lib/m.ts#ran:0", "package.json", "tests/a.test.ts"]);
   expect(kept(BATCHED, "b")).toEqual(["data/b.txt", "lib/m.ts#ran:1", "package.json", "tests/b.test.ts"]);
 
@@ -91,7 +85,6 @@ test("a batch keeps each test's pass with only its own reads and the code it ran
   project.write({ "lib/m.ts": module("0 + 1") });
   expect(await planned()).toBe("run a reuse b run c reuse d run e");
   project.write({ "lib/m.ts": module() });
-  // The function only the started process ran is part of the test's pass.
   project.write({ "lib/shared.mjs": shared("1 + 1") });
   expect(await planned()).toBe("reuse a reuse b run c run d reuse e");
   project.write({ "lib/shared.mjs": shared(), "data/c.txt": "ok" });
@@ -115,7 +108,6 @@ test("a process the runner starts names the one test it was sent, and a process 
     "tests.txt": "tests/a.test.mjs\ntests/b.test.mjs\n",
     "data.txt": "1",
     "more.txt": "2",
-    // The runner sends its process the files it runs, beside a configured list of every test.
     "runner.mjs": [
       'import { fork } from "node:child_process";',
       "const [reads, recorder, ...files] = process.argv.slice(2);",
@@ -161,7 +153,6 @@ test("a process the runner starts names the one test it was sent, and a process 
     { provenance: ["test tests/a.test.mjs"], loaded: ["worker.mjs"], read: ["data.txt"], dependencies: ["data.txt", "worker.mjs"] },
     { provenance: ["under tests/a.test.mjs"], loaded: [], read: ["more.txt"], dependencies: ["more.txt"] },
   ]);
-  // A process sent two tests names both, so neither keeps its reads.
   expect(await recorded("tests/a.test.mjs", "tests/b.test.mjs")).toEqual([
     { provenance: ["test tests/a.test.mjs", "test tests/b.test.mjs"], loaded: ["worker.mjs"], read: ["data.txt"], dependencies: ["data.txt", "worker.mjs"] },
     { provenance: [], loaded: [], read: ["more.txt"], dependencies: ["more.txt"] },

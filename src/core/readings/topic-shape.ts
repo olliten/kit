@@ -3,7 +3,6 @@ import type { Snapshot } from "../primitives/snapshot.js";
 import { type Finding, byDebtKey, finding } from "./finding.js";
 import { claimMarkdown, claimModules, heldTable, tableModules } from "./claim-inventory.js";
 
-// A topic has one shape, so a requirement has nowhere to hide but a claim, and every claim is tested.
 const INTRO_SENTENCES = 3;
 
 const textOf = (node: Nodes): string =>

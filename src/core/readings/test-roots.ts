@@ -1,6 +1,5 @@
 import { type Declaration, isRecord, isText, normalizedPath, relativeLocation } from "./config-values.js";
 
-// The directories a test runner discovers: the proof root, and only the legacy test roots an app declares.
 export function testRoots(declaration: Declaration): string[] {
   const legacy = declaration["legacy-test-roots"] === undefined ? [] : declaration["legacy-test-roots"];
   if (!Array.isArray(legacy))

@@ -22,7 +22,6 @@ const command = (mode: string) => `node runner.mjs ${mode} {dir} {provider} {tes
 const config = (mode: string) =>
   `\`\`\`yaml\nroots: {src: src/, spec: spec/, oracle: oracle/}\nverify:\n  checks: []\n  tests:\n    command: ${command(mode)}\n    under: tests/\n\`\`\`\n`;
 
-// The real provider supplies Node coverage. Auxiliary LCOV is a producer-protocol fixture, not a browser proof.
 const runner = [
   'import { spawnSync } from "node:child_process";',
   'import { mkdirSync, readFileSync, writeFileSync } from "node:fs";',
@@ -128,7 +127,6 @@ test("shared host execution grants no test credit while its dependencies and eac
   expect(result.exitCode, result.stdout + result.stderr).toBe(0);
   expect(ran("single", "tests/a.test.ts")).toEqual({ [primary]: ["alpha@1"], [child]: ["childOnly@1"] });
   expect(ran("single", "tests/b.test.ts")).toEqual({ [primary]: ["beta@4"] });
-  // The host's function ran, but neither proof ran it. Both still depend on the host source used by their runner.
   project.write({ [host]: hostSource.replace("return 7", "return 6 + 1") });
   const changed = await verify("--plan");
   expect(changed.stdout).toBe("run test:tests/a.test.ts\nrun test:tests/b.test.ts\n");

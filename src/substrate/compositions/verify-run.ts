@@ -35,17 +35,6 @@ const TEST = /\.test\.[mc]?[jt]sx?$/;
 const CHUNK = 64;
 const SKIP = /^(?:node_modules|\..*)$/;
 
-// `kit verify`: run every check the config's `verify` declares, and every test under its tests directories under
-// the command of the group its reach selects, except those whose last passing run read only paths that are still
-// in the state that run saw. Each run is watched for what it reads, in its processes and theirs, and a pass is
-// kept with those states; a failure is never kept. A test command that writes the test's coverage into `{dir}`
-// keeps what the test ran with its pass; one whose command takes several tests `{tests}` runs a chunk's tests of
-// that group in one invocation. Commands run within the declared capacity, a chunk starting while another
-// finishes, and a check once the checks it needs have passed. A test no group takes fails the gate, since it
-// would never run.
-// `--fresh` reuses and keeps nothing, and `--plan` says what would run without running it. With `share` declared,
-// passes on `origin`'s refs for this runtime join the store before planning, and the run's own are added once each
-// chunk's are kept; sharing that can't happen is said and never fails the gate.
 export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Promise<CommandResponse> {
   const option = (name: string): string | undefined => {
     const index = args.indexOf(`--${name}`);
@@ -81,8 +70,6 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   const groups = policy.tests ?? [];
   for (const directory of new Set(groups.flatMap((group) => group.under))) walk(directory);
   const store = evidenceStore.directory(root);
-  // The snapshot is read once, through the store, and only when a group is chosen by reach or a test's coverage is
-  // read against the code it ran; it is let go once neither needs it, so the tests run without it held.
   let read: ReturnType<typeof readStoredSnapshot>["snapshot"] | undefined;
   const snapshot = () =>
     (read ??= readStoredSnapshot(root, loaded.config, { reuse: evidenceStore.at(store), engine: toolchain.extraction(engineRoot) }).snapshot);
@@ -134,7 +121,6 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
 
   const runtime = toolchain.runtime(root);
   const kit = toolchain.kit(engineRoot, root);
-  // A check whose command runs package scripts is kept under them besides.
   const scripts = toolchain.scripts(root);
   const invocation: Record<string, InvocationEvidence["tests"][string]> = {};
   const invocationDirectory = `${store}/scratch/invocation-${digest(`${root}\u0000${started}\u0000${processes.parallelism()}`)}`;
@@ -143,11 +129,8 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   const kindOf = (check: Check): string => verdictKind(check.id, check.line, check.afterTests === true
     ? digest(JSON.stringify(["after-tests/1", runtimeOf(check.line, runtime, scripts), invocationInput]))
     : runtimeOf(check.line, runtime, scripts));
-  // Each path's state is read once per version of it, so tests that share files read each once. A pass that loaded
-  // the code of a Kit outside the app also holds that Kit's source.
   const held = heldStates(root, kit);
   const stateOf = (key: string): string => held.state(key);
-  // The file system's own time now, as a marker written and removed again tells it.
   const fileTime = (): number => {
     const marker = `${store}/scratch/${digest(`${root}\u0000${stopwatch.now()}\u0000plan`)}`;
     textFiles.directory(marker);
@@ -159,12 +142,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   const share = fresh || args.includes("--no-share") ? undefined : policy.share;
   const refs = share === undefined ? undefined : sharedRefs(share, runtime, calendar.now());
   const shared = refs === undefined ? undefined : readSharedPasses(root, refs);
-  // The passes this run kept or reused, as today's shared ref would hold them.
   const passes: { readonly path: string; readonly text: string }[] = [];
-  // Today's ref as the last reading or addition left it, how many passes were added to it, and why the run stopped
-  // adding, if it did. The passes kept so far are added once each chunk's are kept, so a run stopped later has
-  // still shared them. A lost race skips only that addition: the next adds every pass the ref still lacks, and the
-  // race is said only when the last addition lost it too. After any other failure the run adds nothing more.
   let seen = shared === undefined || "failure" in shared ? undefined : { tip: shared.tip, held: shared.held };
   let published = 0;
   let unpublished: string | undefined;
@@ -182,7 +160,6 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
       seen = result.lost;
     }
   };
-  // The outermost functions a test ran in each file its coverage lists.
   const ranIn = (lcov: readonly string[]): Map<string, number[]> => {
     const ran = new Map<string, number[]>();
     for (const { file, lines } of lcov.flatMap(ranLines)) {
@@ -192,12 +169,8 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
     }
     return ran;
   };
-  // How many listed shared passes a plan fetched and kept, and why a fetch failed, if one did.
   let sharedRead = 0;
   let unfetched: string | undefined;
-  // Each check's kept passes are tried newest first, each read only when the ones before it don't hold, and the
-  // first that holds is reused: any pass that holds is as good as another. A check none holds then tries the
-  // shared passes of its kind the store lacks, all fetched at once for the plan, and keeps the first that holds.
   const plan = (checks: readonly Check[]) => {
     const states = new Map<string, string>();
     if (!fresh) held.since(fileTime());
@@ -257,19 +230,14 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   let recorded = 0;
   let unrecorded = 0;
   let invalidated = 0;
-  // Each check run and not kept, and why: a path it read changed while it ran, or the passes it needs weren't kept.
   const unrecordedChecks: ({ id: string; reason: "invalidated"; path: string } | { id: string; reason: "prior-results-not-kept" })[] = [];
   let alone = 0;
-  // The checks that passed, or were reused, and those that failed, which a check that needs them waits for.
   const passed = new Set<string>();
   const failedIds = new Set<string>();
-  // How much runs at once, each group's own bound, and what each check needs first.
   const capacity = policy.capacity ?? processes.parallelism();
   const limits = new Map(groups.flatMap((group, index): [number, number][] => (group.capacity === undefined ? [] : [[index, group.capacity]])));
   const needsOf = new Map(policy.checks.map((check) => [check.id, check.needs ?? []]));
   let serial = 0;
-  // A pass is kept only when `keep` holds; a check that reads what the tests kept is not kept on a pass whose
-  // tests weren't all kept.
   const run = async (checks: readonly Check[], keep: boolean) => {
     const { planned, states } = plan(checks);
     for (const { check, reused: kept } of planned) {
@@ -291,8 +259,6 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
             .map((entry) => ({ name: entry.name, text: textFiles.read(`${directory}/${entry.name}`) }))
         : [];
     const filesIn = (directory: string): string[] => namedIn(directory).map((each) => each.text);
-    // What each test ran is read against the code it ran, by the named functions extraction finds in it: read
-    // once, before the tests, and kept as only what that needs.
     const code = due.some((check) => check.records === true)
       ? (() => {
           const { files, compiler } = snapshot();
@@ -311,9 +277,6 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
       const output = `${result?.stdout ?? ""}${result?.stderr ?? ""}`.trimEnd().split("\n").slice(-40).join("\n");
       failures.set(check.id, `${check.id} failed:\n${output}\n`);
     };
-    // A group whose command takes several tests `{tests}` runs a chunk's tests in one invocation, which takes half
-    // the capacity; every other check, and each test a group runs alone, is a command of its own. A chunk is the
-    // commands of up to 64 of a group's tests, whose passes are shared once they have all ended.
     type Chunk = { open: number };
     type Job = {
       readonly checks: readonly Check[];
@@ -339,7 +302,6 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
       }
       return lists;
     });
-    // The groups' chunks in turn, so a group whose capacity holds it back leaves room to the others.
     const inTurn: Job[][] = [];
     for (let at = 0; chunks.some((lists) => at < lists.length); at++) for (const lists of chunks) if (lists[at] !== undefined) inTurn.push(lists[at] ?? []);
     const [opening, ...rest] = inTurn;
@@ -348,20 +310,13 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
       ...wholeTree.map((check) => ({ checks: [check], batch: false, weight: 1, needs: needsOf.get(check.id) ?? [] })),
       ...rest.flat(),
     ];
-    // Each command runs, records into a scratch directory of its own and is settled once it ends; its passes are
-    // kept and its scratch removed then, so a long gate holds the output of what runs and loses at most that if it
-    // stops. A test of a batch whose reads can't be told apart runs again alone, once the batch has ended.
     const execute = async (job: Job): Promise<Check[]> => {
       const scratch = `${store}/scratch/${digest(`${root}\u0000${stopwatch.now()}\u0000${serial++}`)}`;
       const directory = `${scratch}/0`;
       textFiles.directory(`${directory}/runs`);
-      // The command's start in the file system's own clock: a file changed after it changed while it ran. A
-      // directory's time also moves for an entry made and removed again, as a test runner's bundled config is,
-      // so a directory is judged by its listing alone.
       textFiles.write(`${scratch}/started`, "");
       const start = filesystem.modified(`${scratch}/started`) ?? 0;
       held.since(filesystem.version(`${scratch}/started`)?.changed ?? -Infinity);
-      // An installed package is held by its lockfile entry, so it changed when the lockfile did.
       const changedSince = (key: string, check: string): string | undefined => {
         const { path: named, kind, package: installed } = heldPath(key);
         const path = installed === undefined ? named : "package-lock.json";
@@ -373,9 +328,6 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
         })}\n`);
         return changed ? path : undefined;
       };
-      // A passing check is kept with the state of every path it used, and a test with what it ran. A file
-      // another process than the test's loaded or ran, such as a child the test starts, ran code the test's
-      // coverage doesn't show, so it is kept whole.
       const settle = (
         check: Check,
         seconds: number,
@@ -391,10 +343,6 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
         const ran = ranIn(lcov);
         for (const path of beside) ran.delete(path);
         const after = new Map(heldKeys(uses, ran).map((key) => [key, stateOf(key)]));
-        // A path that changed while the check ran was read in one state and is kept in another, so the pass
-        // describes neither: it is reported and not kept. That is a state other than the one a pass known before
-        // the run kept, or, whether or not one was, a change since the command started.
-        // The first such path is the one named.
         const changed = ((): string | undefined => {
           for (const [path, state] of after) {
             if (states.has(path)) {
@@ -417,7 +365,6 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
           unrecordedChecks.push({ id: check.id, reason: "invalidated", path: changed });
           return;
         }
-        // Measures are kept as the duration is, beside the states and never among them, so a reused pass replays them.
         const verdict: Verdict = { check: check.id, seconds, states: Object.fromEntries(after), ...(measures === undefined ? {} : { measures }) };
         const report =
           check.test !== undefined && check.records === true && code !== undefined
@@ -445,7 +392,6 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
       const command = check?.group === undefined ? undefined : groups[check.group]?.command;
       for (const test of tests) textFiles.directory(`${coverage}/${encodeURIComponent(test)}`);
       if (batch) textFiles.write(`${scratch}/0.tests`, tests.map((test) => `${test}\n`).join(""));
-      // Raw V8 coverage also covers the processes a test starts, such as a launcher it runs.
       const [result] = await processes.shells(
         [
           {
@@ -456,12 +402,9 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
                   ? (check?.line ?? "").replaceAll("{evidence}", invocationPath)
                   : check.line.replaceAll("{dir}", coverage),
             env: {
-              // Added to the options the caller gives Node, such as its certificates, rather than put in their place.
               NODE_OPTIONS: [processes.environment("NODE_OPTIONS"), `--import ${readRecorder.location}`].filter((option) => option !== undefined && option !== "").join(" "),
               KIT_READS: directory,
               KIT_ROOT: root,
-              // The Kit running the gate: its files are recorded as the app's when it is installed among the
-              // app's packages, and its loaded code is marked when it is outside the app.
               KIT_ENGINE: engineRoot,
               KIT_TESTS: batch ? `${scratch}/0.tests` : "",
               KIT_TEST: batch ? "" : check?.test ?? "",
@@ -484,13 +427,10 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
             const context = executionContextOf(JSON.parse(textFiles.read(`${directory}/${name}-context.json`)));
             if (context !== undefined) return context;
           } catch {
-            // Missing required or malformed capture must not turn browser execution into Node-only proof.
           }
           return { complete: false, loaded: [], runtime };
         });
       };
-      // What a test recorded through the provider, read from its own directory: none when it recorded nothing, and the
-      // reason it fails when its records can't be held.
       const measuresIn = (test: string | undefined): { readonly measures?: TestMeasures; readonly failure?: string } => {
         const path = `${coverage}/${encodeURIComponent(test ?? "")}/measures.json`;
         return test === undefined || !textFiles.exists(path) ? {} : testMeasures(textFiles.read(path));
@@ -529,8 +469,6 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
           },
           root,
         );
-        // The worker and its children supply a test's execution credit. Shared runner coverage describes
-        // no individual proof; the runner's observed inputs remain in the outcome's uses for cache validity.
         for (const outcome of outcomes) {
           const each = checks.find((item) => item.test === outcome.test);
           if (each === undefined) continue;
@@ -549,8 +487,6 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
       textFiles.remove(scratch);
       return again;
     };
-    // Commands start as the schedule lets them and each, once it ends, makes room for the next; a test run again
-    // alone waits before every other, so its chunk ends soon. A check one of whose needs failed fails unrun.
     let used = 0;
     const running = new Map<number, number>();
     await new Promise<void>((resolve, reject) => {
@@ -586,7 +522,6 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
           break;
         }
         if (active > 0) return;
-        // Nothing runs and nothing can start: every command has run.
         for (const job of waiting.splice(0)) for (const check of job.checks) fail(check, { stdout: "", stderr: "not run: its needs never passed." });
         resolve();
       };
@@ -594,7 +529,6 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
     });
   };
 
-  // With more than one group, a test's line names the group it runs in; a test no group takes is named, not run.
   const named = (check: Check): string => (check.group !== undefined && groups.length > 1 ? `${check.id} in tests[${check.group}]` : check.id);
   const left = unassigned.map((test) => `unassigned test:${test}`);
   if (args.includes("--plan")) {
@@ -611,7 +545,6 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
     };
   }
   await run(first, true);
-  // A check declared after the tests, such as one reading what each test ran, runs once their passes are kept.
   try {
     textFiles.directory(invocationDirectory);
     const evidence: InvocationEvidence = { version: 1, root, runtime, scripts, tests: invocation };
@@ -621,7 +554,6 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   } finally {
     textFiles.remove(invocationDirectory);
   }
-  // What reuse alone kept, with no chunk run after it, is added now.
   publish();
   evidenceStore.prune(store);
   const failed = lines.filter((line) => line.startsWith("failed ")).length;

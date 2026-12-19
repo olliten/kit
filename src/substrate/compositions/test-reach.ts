@@ -1,16 +1,12 @@
 import ts from "typescript";
 
-// The files a test's code reaches, the top-level declarations in them it uses, and the files it reaches in
-// ways that can't be followed, charged whole.
 export interface TestReach {
   readonly reached: readonly string[];
   readonly whole: readonly string[];
   readonly declarations: readonly { readonly file: string; readonly name: string }[];
-  // Which file's code led into which: code in `from` uses code in `to`, or charges `to` whole.
   readonly uses: readonly { readonly from: string; readonly to: string }[];
 }
 
-// The names a piece of code's top-level statement declares: the module-level declaration it belongs to.
 function topLevelNames(node: ts.Node): readonly string[] {
   let top = node;
   while (top.parent !== undefined && !ts.isSourceFile(top.parent)) top = top.parent;
@@ -25,10 +21,6 @@ function topLevelNames(node: ts.Node): readonly string[] {
   return name === undefined ? [] : [name.text];
 }
 
-// A test reaches what its code can run or hold: the code its free names reach, followed through the
-// declarations they name, and every statement that can change a mutable value it holds, since a value stored
-// there later is held too. What cannot be followed to a declaration is charged as its whole file. Each piece of
-// code is read once; a test's reach is the union over the pieces it leads to, and so are the files it read.
 export function testReach(
   checker: ts.TypeChecker,
   source: ReadonlySet<string>,
@@ -44,8 +36,6 @@ export function testReach(
     ts.isShorthandPropertyAssignment(node.parent) && node.parent.name === node
       ? checker.getShorthandAssignmentValueSymbol(node.parent)
       : checker.getSymbolAtLocation(node);
-  // Each file's references by the symbol they name, indexed only when a reach first looks into that file, so a
-  // run holds the files its tests reach rather than every file of the program.
   const indexes = new Map<ts.SourceFile, Map<ts.Symbol, ts.Identifier[]>>();
   const referencesIn = (sf: ts.SourceFile): Map<ts.Symbol, ts.Identifier[]> => {
     const known = indexes.get(sf);
@@ -133,7 +123,6 @@ export function testReach(
     property.declarations?.some(
       (node) => (ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Readonly) !== 0,
     ) === true;
-  // Whether no holder of the value can change what it contains; a callable with no properties is one.
   const immutable = (type: ts.Type, seen = new Set<ts.Type>()): boolean => {
     if (seen.has(type)) return true;
     seen.add(type);
@@ -169,7 +158,6 @@ export function testReach(
           readonlyProperty(property) && immutable(checker.getTypeOfSymbol(property), seen),
       );
   };
-  // One piece of code, or every statement that can change one mutable binding, and where it leads.
   type Piece = {
     readonly edges: Key[];
     readonly whole: Set<string>;
@@ -190,7 +178,6 @@ export function testReach(
     }
     return key;
   };
-  // Where a declaration's value comes from: the code to follow, a parameter, or a whole file.
   const reach = (declaration: ts.Node, piece: Piece): void => {
     let target: ts.Node = declaration;
     while (
@@ -201,7 +188,6 @@ export function testReach(
       target = target.parent;
     if (target.getSourceFile().isDeclarationFile) return;
     if (ts.isParameter(target)) {
-      // What the enclosing code writes into a mutable argument is held too.
       piece.edges.push(...bindingSymbols(target.name));
       return;
     }
@@ -261,7 +247,6 @@ export function testReach(
     }
     return current;
   };
-  // The binding whose value an access chain starts from.
   const holderOf = (expression: ts.Node): ts.Symbol | undefined => {
     let current = expression;
     while (
@@ -287,7 +272,6 @@ export function testReach(
       const symbol = checker.getSymbolAtLocation(identifier);
       return symbol === undefined ? [] : [symbol];
     });
-  // Where a value an expression holds can be changed, or copied to another holder that can change it.
   const flow = (node: ts.Node, piece: Piece, seen: Set<ts.Node>): void => {
     if (seen.has(node)) return;
     seen.add(node);
@@ -308,7 +292,6 @@ export function testReach(
     if (ts.isCallExpression(parent) || ts.isNewExpression(parent)) {
       const callArguments = parent.arguments ?? [];
       if (parent.expression === top) {
-        // A method called on the value may keep what it is given.
         if (top !== node) for (const argument of callArguments) piece.edges.push(argument);
         return;
       }
@@ -326,7 +309,6 @@ export function testReach(
         piece.edges.push(...bindingSymbols(parameter.name));
       }
       else {
-        // A library call may copy the value into any other argument or its receiver, and return it.
         for (const other of callArguments)
           if (other !== top) {
             piece.edges.push(other);
@@ -381,7 +363,6 @@ export function testReach(
         (ts.isCallExpression(fn.parent) || ts.isNewExpression(fn.parent)) &&
         fn.parent.expression !== fn
       )
-        // A callback's results go to the call it is handed to.
         flow(fn.parent, piece, seen);
       else piece.whole.add(file);
       return;
@@ -405,15 +386,11 @@ export function testReach(
       else piece.whole.add(file);
     }
   };
-  // Only references in the binding's own module are followed back: those are the writes that module's
-  // importers reach too. Another module that writes into it is checked where it passes a handle or a
-  // callable, and what a binding holds from elsewhere is charged by its declared type.
   const homeReferences = (symbol: ts.Symbol, piece: Piece): readonly ts.Identifier[] =>
     [...new Set((symbol.declarations ?? []).map((node) => node.getSourceFile()))].flatMap((home) => {
       if (!home.isDeclarationFile && source.has(local(home.fileName))) piece.read.add(local(home.fileName));
       return referencesIn(home).get(symbol) ?? [];
     });
-  // A binding that only ever holds primitives can't hold authority, however it is reassigned.
   const inert = (type: ts.Type): boolean =>
     type.isUnionOrIntersection()
       ? type.types.every(inert)
@@ -429,8 +406,6 @@ export function testReach(
             ts.TypeFlags.Void |
             ts.TypeFlags.Never)) !==
         0;
-  // Whether what a binding holds can change: a host or package value is a fact where it is used, and a
-  // constant holds what its initializer made unless its value can be changed through it.
   const changeable = (symbol: ts.Symbol): boolean => {
     const declarations = (symbol.declarations ?? []).filter(
       (declaration) => !declaration.getSourceFile().isDeclarationFile,
@@ -454,7 +429,6 @@ export function testReach(
       );
     });
   };
-  // Every place that can change or copy a mutable binding's value.
   const changes = (symbol: ts.Symbol): Piece => {
     const piece = empty();
     if (!changeable(symbol)) return piece;
@@ -462,7 +436,6 @@ export function testReach(
     for (const reference of homeReferences(symbol, piece)) flow(reference, piece, seen);
     return piece;
   };
-  // Where a function's result goes: each call is a holder of what it returns.
   const results = (symbol: ts.Symbol): Piece => {
     const piece = empty();
     if (!(symbol.declarations ?? []).some((node) => !node.getSourceFile().isDeclarationFile))
@@ -473,7 +446,6 @@ export function testReach(
       if (ts.isCallExpression(top.parent) && top.parent.expression === top)
         flow(top.parent, piece, seen);
       else if (!("name" in top.parent && top.parent.name === top))
-        // Handed on as a value, its results go wherever it is called.
         piece.edges.push(statementOf(reference));
     }
     return piece;
@@ -489,7 +461,6 @@ export function testReach(
     const visit = (node: ts.Node): void => {
       if (erased(node)) return;
       if (node.kind === ts.SyntaxKind.ThisKeyword || node.kind === ts.SyntaxKind.SuperKeyword) {
-        // `this` is the class or object literal that holds the method; any other `this` is dynamic.
         const container = thisContainerOf(node);
         if (!within(container, root)) {
           if (ts.isClassLike(container)) piece.edges.push(container);
@@ -547,7 +518,6 @@ export function testReach(
     }
     return piece;
   };
-  // Everything a piece leads to, as one set of item ids. A cycle of pieces shares one set.
   const items = new Map<string, number>();
   const values: { readonly kind: "reached" | "whole" | "declaration" | "read" | "use"; readonly name: string }[] = [];
   const bit = (key: string, value: (typeof values)[number]): bigint => {
@@ -559,7 +529,6 @@ export function testReach(
     }
     return 1n << BigInt(id);
   };
-  // The file a piece's code is in: its node's, or its binding's or function's declaration's.
   const fileOf = (key: Key): string | undefined => {
     const node = isResults(key)
       ? key.results.declarations?.[0]
@@ -668,7 +637,6 @@ export function testReach(
   };
 }
 
-// A piece is keyed by its code, by a binding whose changes it holds, or by a function whose results it holds.
 type Results = { readonly results: ts.Symbol };
 type Key = ts.Node | ts.Symbol | Results;
 

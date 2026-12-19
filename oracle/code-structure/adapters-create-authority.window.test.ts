@@ -26,8 +26,6 @@ const registration = (globals?: readonly string[]): NonNullable<KitConfig["adapt
   },
 ];
 
-// What the registration, authority, zone and construction checks find for the adapter. A fixture that doesn't
-// compile throws.
 function inspect(body: string, globals?: readonly string[]) {
   const config = { adapters: registration(globals) };
   const files = {

@@ -12,9 +12,6 @@ const placed = {
 const helper = {
   "src/legacy/helper.ts": "export function helper(value: number): number {\n  return value + 1;\n}\n",
 };
-// Seven statements: both imports, the function, the variable, the `if` and both returns. The first import and
-// the variable only reach the placed module; the helper is legacy and `String` the host's, so the rest are
-// the module's own.
 const report = (extra = ""): string =>
   'import { total } from "../core/readings/total.js";\n' +
   'import { helper } from "./helper.js";\n\n' +

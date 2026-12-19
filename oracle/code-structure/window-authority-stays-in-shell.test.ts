@@ -13,8 +13,6 @@ import { recordedAuthority } from "../substrate/compositions/recorded-authority.
 import { recordedContracts } from "../substrate/compositions/recorded-contracts.js";
 import { recordedImports } from "../substrate/compositions/recorded-imports.js";
 
-// What each module holds, the edges between modules, the zone rules over what each holds and the behaviour
-// the core may not take; a fixture that doesn't compile throws.
 function findings(
   files: Readonly<Record<string, string>>,
   adapters: NonNullable<KitConfig["adapters"]>,
@@ -195,7 +193,6 @@ test("recognizing a private local contract does not grant a native handle to Cor
     zones: ["substrate"],
     contract: { type: "LocalJournal" },
   }];
-  // Each existing recorder rejects compiler errors before returning the narrow authority facts.
   let actual: ReturnType<typeof findings> = [];
   expect(() => { actual = findings(files, adapters); }).not.toThrow();
   expect(actual.map((item) => item.debtKey)).toContain(

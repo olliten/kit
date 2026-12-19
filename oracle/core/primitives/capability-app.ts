@@ -1,7 +1,3 @@
-// The capability case app, as data: the ordinary source inputs that the structural cases in case-inventory
-// name by path. A proof writes it into a temporary project and reads or loads it there. Inputs stay separate
-// from the oracle's expected outcomes: checks consume the real snapshot reader's facts and the declared adapter
-// roster, never expected findings, and no module declares its own purity.
 export const CAPABILITY_APP: Readonly<Record<string, string>> = {
   "src/core/compositions/dynamic-constructor.ts": `export function createCode(code: string): unknown {
   const result: unknown = new Function(code);

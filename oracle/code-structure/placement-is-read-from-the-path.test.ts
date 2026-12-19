@@ -108,7 +108,6 @@ test("placement and authority classify the same source filenames", () => {
   const paths = ["value.ts", "value.extra.ts", ".hidden.ts"].map(
     (name) => `src/core/readings/${name}`,
   );
-  // One compiler project over exactly these files; a fixture that doesn't compile throws.
   const snapshot = projectSnapshot(
     recordedAuthority({
       "tsconfig.json": JSON.stringify({

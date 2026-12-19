@@ -47,7 +47,6 @@ test("kit check reads a baseline directory, and tightening rewrites only the pat
   expect(owed.filter((item) => item.debtKey.includes(":lib/paid.ts")).length).toBeGreaterThan(0);
   expect((await check()).exitCode).toBe(1);
 
-  // A legacy module's size is kept with the key, as an adopting app's first baseline holds it.
   const kept = Object.fromEntries(
     owed.map((item) => [item.debtKey, item.statements === undefined ? null : { statements: item.statements, calls: item.calls }]),
   );
@@ -56,14 +55,12 @@ test("kit check reads a baseline directory, and tightening rewrites only the pat
   const before = readFileSync(baselineFileOf(debt, "lib/old.ts"), "utf8");
   expect((await check()).exitCode).toBe(0);
 
-  // Paying one path's debt removes that path's file and leaves the others as they were.
   rmSync(join(app, "lib/paid.ts"));
   expect((await check("--tighten")).exitCode).toBe(0);
   expect(existsSync(baselineFileOf(debt, "lib/paid.ts"))).toBe(false);
   expect(readFileSync(baselineFileOf(debt, "lib/old.ts"), "utf8")).toBe(before);
   expect(readdirSync(debt).length).toBeGreaterThan(0);
 
-  // A single-file baseline reads the same, and tightening rewrites it without the paid keys.
   const single = join(app, "kit/debt/single.json");
   writeFileSync(single, JSON.stringify(kept, null, 2) + "\n");
   const tightened = await runCheck({ engineRoot: engine, args: ["--root", app, "--config", config, "--baseline", single, "--tighten"], cwd: app });

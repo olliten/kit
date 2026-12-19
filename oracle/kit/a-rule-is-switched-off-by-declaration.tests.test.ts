@@ -14,9 +14,6 @@ const proof = "oracle/text/reads.test.ts";
 const legacy = "spec/reads.test.ts";
 const uses = 'export function read(): unknown { return process.getBuiltinModule("node:fs"); }\n';
 
-// The ambient-global findings, by path, of a reading and two tests that each use the Node runtime's `process`.
-// The proof root is a code root and the legacy test an entrypoint in a legacy location, so both are checked; the
-// fixture compiles only the tests a config names as entrypoints.
 const checked = { srcRoot: ["oracle", "src"], layout: { legacy: ["spec"] }, exceptions: [proof, legacy] };
 const facts = recordedAuthority({
   "tsconfig.json": JSON.stringify({
@@ -56,7 +53,6 @@ test("a rule scoped to production code reports nothing on tests and everything e
   const config = configuredKit(DEFAULT_CONFIG, { roots, rules: { "ambient-global": { tests: "off", reason } } });
   expect(config.rules).toEqual({ "ambient-global": { tests: "off", reason } });
   expect(flagged(config.rules)).toEqual([source]);
-  // Scoping another rule leaves this one reporting on tests.
   expect(flagged({ "native-authority": { tests: "off", reason } })).toEqual([proof, source, legacy].sort());
 });
 

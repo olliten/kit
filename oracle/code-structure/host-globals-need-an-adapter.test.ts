@@ -8,7 +8,6 @@ import { recordedAuthority } from "../substrate/compositions/recorded-authority.
 
 const path = "src/core/readings/read.ts";
 
-// What the reading's own globals and accesses acquire; a fixture that doesn't compile throws.
 function authority(source: string): string[] {
   const facts = recordedAuthority({
     "tsconfig.json": JSON.stringify({

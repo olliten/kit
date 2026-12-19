@@ -39,8 +39,6 @@ test("a parenthesized index is outside the directly indexed assertion permission
   );
 });
 
-// What each file requires through its inputs and imports, and what the compiler, edge and zone checks find in
-// it. An app without adapters or entrypoints has no registration, startup, behaviour or construction to check.
 function authority(snapshot: Snapshot) {
   const context = capabilityContext(snapshot, []);
   const parts = [accessAuthority(snapshot, context), globalAuthority(snapshot, context), importAuthority(snapshot, context)];
@@ -61,7 +59,6 @@ function authority(snapshot: Snapshot) {
   };
 }
 
-// Project references need the whole multi-project read, so this case reads the snapshot end to end.
 test("project references and path aliases preserve actual local legacy authority", () => {
   const root = mkdtempSync(join(tmpdir(), "kit-project-authority-"));
   const common = {

@@ -9,11 +9,8 @@ const USAGE = "Usage: kit generate [--root <path> --config <path>]";
 
 const refused = (reason: string): CommandResponse => ({ stdout: "", stderr: `Kit generate: ${reason}\n`, exitCode: 1 });
 
-// `kit generate`: writes each generated module from its claim's rows, rewriting only a module whose text differs, and
-// names each one it cannot render without stopping the others.
 export async function runGenerate({ engineRoot, args: given, cwd }: CommandRequest): Promise<CommandResponse> {
   const args = [...given];
-  // A flag's value, or null when the flag is given with no value after it.
   const option = (name: string): string | null | undefined => {
     const index = args.indexOf(`--${name}`);
     if (index < 0) return undefined;

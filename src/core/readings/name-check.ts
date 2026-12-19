@@ -1,14 +1,11 @@
 import { type Finding, byDebtKey, finding } from "./finding.js";
 import { placementOf, proofOf } from "./placement-of.js";
 
-// What a run of words is: a term, or a retired word and the term that replaced it.
 interface Entry {
   readonly term: string;
   readonly retired: boolean;
 }
 
-// Identifier tokenization recognizes camel-case and kebab-case retirement spellings;
-// definition identity keeps punctuation because it names a global concept.
 export function nameCheck(snapshot: Snapshot): Finding[] {
   const { srcRoot, oracleRoot, termsFile, plurals } = snapshot.config;
   const findings: Finding[] = [];
@@ -29,7 +26,6 @@ export function nameCheck(snapshot: Snapshot): Finding[] {
     findings.push(finding("R3", "duplicate-term", term, fix));
   }
 
-  // A run is an entry as written, or its plural: the last word less one plural suffix.
   const entryOf = (run: string): Entry | undefined =>
     entries.get(run) ??
     plurals
@@ -37,7 +33,6 @@ export function nameCheck(snapshot: Snapshot): Finding[] {
       .map((suffix) => entries.get(run.slice(0, -suffix.length)))
       .find((entry) => entry !== undefined);
 
-  // Each run of words, longest match first, so a compound term wins over its parts.
   const longest = Math.max(1, ...[...entries.keys()].map((k) => k.split(" ").length));
   const scan = (path: string, text: string): void => {
     const words = wordsOf(text);
@@ -70,12 +65,9 @@ export function nameCheck(snapshot: Snapshot): Finding[] {
     if (at.placed) scan(at.artifact, text);
     else if (test && proofOf(file, oracleRoot) !== null) scan(file, text);
   }
-  // One finding per debt key, however many names repeat a word.
   return [...new Map(findings.map((f) => [f.debtKey, f])).values()].sort(byDebtKey);
 }
 
-// A name's words, lower-cased: kebab, snake and dotted names split on their separators, camelCase and
-// PascalCase on case boundaries (`runningTotal`, `running-total` and `RUNNING_TOTAL` are all `running total`).
 function wordsOf(name: string): string[] {
   return name
     .replace(/([a-z0-9])([A-Z])/g, "$1 $2")

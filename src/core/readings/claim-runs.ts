@@ -6,9 +6,6 @@ import { moduleHomes } from "./proof-reach.js";
 
 type NamedFunction = NonNullable<CompilerFacts["projects"][number]["functions"]>[number];
 
-// What each claim's tests ran of each placed module: the module's named functions, the claims that name it,
-// and for each claim whose tests ran any of it, the ids of the functions they ran. A claim is its topic file
-// and anchor.
 export interface ModuleRuns {
   readonly module: string;
   readonly functions: readonly NamedFunction[];

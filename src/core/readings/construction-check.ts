@@ -10,9 +10,6 @@ export interface ConstructionFinding extends Finding {
   readonly limit: string;
 }
 
-// Who may build a value: an adapter its contract and ports, so a value of a contract carries what the
-// adapter's file shows; a declared core producer its write descriptions, as data. A declared entrypoint, given
-// as `startups`, may build test doubles of a contract.
 export function constructionCheck(snapshot: Snapshot, startups: readonly string[]): ConstructionFinding[] {
   const { srcRoot, layerNames, layout, oracleRoot } = snapshot.config;
   const adapters = snapshot.config.adapters ?? [];

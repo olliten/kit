@@ -14,7 +14,6 @@ export interface CompilerWorkspace {
     readonly parsed: ts.ParsedCommandLine;
     readonly readError: ts.Diagnostic | undefined;
     readonly program: ts.Program;
-    // Every compiler config the project read, the one named and each it extends, with its text.
     readonly configs: readonly (readonly [string, string])[];
   };
   resolve(
@@ -23,14 +22,10 @@ export interface CompilerWorkspace {
     options: ts.CompilerOptions,
     mode?: ts.ResolutionMode,
   ): ts.ResolvedModuleFull | undefined;
-  // The functions of one file no other function holds, in source order: any function, method, accessor or
-  // constructor with a body.
   outermostFunctions(path: string, text: string): FunctionSpan[];
-  // The tokens and comments of one file, in source order, with the whitespace between them left out.
   code(path: string, text: string): CodeToken[];
 }
 
-// A file's functions and its code are read from one parse, so the last one is kept for the other.
 let lastScript: { readonly path: string; readonly text: string; readonly file: ts.SourceFile } | undefined;
 function scriptOf(path: string, text: string): ts.SourceFile {
   if (lastScript?.path === path && lastScript.text === text) return lastScript.file;
@@ -41,9 +36,6 @@ function scriptOf(path: string, text: string): ts.SourceFile {
 
 let workerHostCache: { readonly text: string; readonly host: WorkerHost } | undefined;
 
-// A declaration file parses the same whenever its text and parse options are the same, and the standard and
-// installed declarations are most of every program, so their parse is kept for the next program. The text is
-// still read each time, so a changed file parses again.
 const declarations = new Map<string, { readonly text: string; readonly file: ts.SourceFile }>();
 function sourceOf(
   fileName: string,
@@ -93,7 +85,6 @@ export const compilerWorkspace: CompilerWorkspace = {
       pieces.push({ at: [from, to], text: text.slice(from, to), comment, line: /[\n\r\u2028\u2029]/.test(text.slice(lastToken, from)) });
       if (!comment) lastToken = to;
     };
-    // Between two tokens is only trivia, which the scanner reads the same anywhere, so it is scanned apart.
     const scanner = ts.createScanner(ts.ScriptTarget.Latest, false, sf.languageVariant);
     const trivia = (from: number, to: number): void => {
       if (to <= from) return;
@@ -104,10 +95,8 @@ export const compilerWorkspace: CompilerWorkspace = {
         piece(scanner.getTokenStart(), scanner.getTokenEnd(), comment);
       }
     };
-    // The parser's tokens, whose scan depends on where they stand, as a regular expression or a template does.
     const visit = (node: ts.Node): void => {
       if (node.kind >= ts.SyntaxKind.FirstJSDocNode && node.kind <= ts.SyntaxKind.LastJSDocNode) return;
-      // Whitespace between JSX elements renders nothing.
       if (ts.isJsxText(node) && node.containsOnlyTriviaWhiteSpaces) return;
       const children = node.getChildren(sf);
       if (children.length > 0) {
@@ -127,7 +116,6 @@ export const compilerWorkspace: CompilerWorkspace = {
     const path = join(dirname(ts.getDefaultLibFilePath({})), "lib.webworker.d.ts");
     const text = ts.sys.readFile(path);
     if (text === undefined) throw new Error("The compiler's worker host declarations are missing.");
-    // The SDK file is read for every snapshot; only parsing its unchanged bytes is reused.
     if (workerHostCache?.text === text) return workerHostCache.host;
     const source = ts.createSourceFile(path, text, ts.ScriptTarget.Latest);
     const host: WorkerHost = {
@@ -153,7 +141,6 @@ export const compilerWorkspace: CompilerWorkspace = {
     };
     const read = ts.readConfigFile(path, readConfig);
     const parsed = ts.parseJsonConfigFileContent(read.config ?? {}, { ...ts.sys, readFile: readConfig }, dirname(path), undefined, path);
-    // The created host parses every file anew, so its getSourceFile is replaced by one that keeps declarations.
     const host = {
       ...ts.createCompilerHost(parsed.options),
       getSourceFile: (

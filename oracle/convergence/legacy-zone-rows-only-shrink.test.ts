@@ -12,7 +12,6 @@ import { ratchetFindings } from "../../src/core/readings/ratchet.js";
 
 const placed = "src/substrate/compositions/serve.ts";
 const legacy = (path: string): string => `export const value: number = ${path.length};\n`;
-// The placed composition imports each legacy file, so every legacy edge is reachable from placed code.
 const tree = (paths: readonly string[]): Record<string, string> => ({
   [placed]:
     paths
@@ -28,8 +27,6 @@ const row = (files: readonly string[]): Partial<KitConfig> => ({
 });
 
 function gate(files: Readonly<Record<string, string>>, config: Partial<KitConfig>, baseline: readonly string[]) {
-  // A row's zone and its debt are the registration check's; an edge into a legacy file with no zone is the edge
-  // check's limit. No fixture declares an entrypoint, so there are no startups.
   const snapshot = projectSnapshot(recordedImports(files, config), config);
   const context = capabilityContext(snapshot, []);
   const findings = [...registrationCheck(snapshot, context), ...edgeCheck(snapshot, context).findings].sort(byDebtKey);

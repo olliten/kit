@@ -7,8 +7,6 @@ import type { GateFinding } from "./ratchet.js";
 
 type Entries = Readonly<Record<string, unknown>>;
 
-// A footprint names exact relative paths. It is provided by the caller that knows the change; Kit does
-// not silently expand directories, accept globs, or infer a repository comparison.
 export function debtPolicyOf(args: readonly string[], footprint: unknown): DebtPolicy {
   const modes = args.flatMap((argument, index) => argument === "--debt-mode"
     ? [args[index + 1]]
@@ -46,10 +44,6 @@ function reductions(
   });
 }
 
-// The candidate cannot authorize its own new debt. A new entry is not debt only when the app's ceilings admit
-// what it records and what its finding measures now, so the ceilings, never the candidate, allow it. Paydown is
-// judged against actual findings on the supplied footprint, never the candidate's smaller-looking JSON or an
-// unobserved execution obligation.
 export function debtPolicyFindings(
   findings: readonly GateFinding[],
   candidate: Entries,

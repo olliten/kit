@@ -5,8 +5,6 @@ import { expect, test } from "vitest";
 import { proofReach } from "../../src/core/readings/proof-reach.js";
 import { readSnapshot } from "../../src/substrate/compositions/read-snapshot.js";
 
-// A test reaches what its code uses, followed through helpers as the compiler sees it, not every module a helper
-// it imports could load.
 const app = (files: Readonly<Record<string, string>>): string[] => {
   const root = mkdtempSync(join(tmpdir(), "kit-proof-use-"));
   try {

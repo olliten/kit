@@ -10,7 +10,6 @@ import { openProgram } from "./program-fixture.js";
 
 type Project = CompilerFacts["projects"][number];
 
-// The contracts and constructions a compiled fixture records, and nothing else of its snapshot.
 export function recordedContracts(
   files: Readonly<Record<string, string>>,
   config: Partial<KitConfig> = {},

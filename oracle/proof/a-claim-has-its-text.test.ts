@@ -4,7 +4,6 @@ import type { ClaimMarker } from "../../src/core/primitives/claim.js";
 import { claimInventory, type ClaimInventory } from "../../src/core/readings/claim-inventory.js";
 import { snapshotOf } from "../core/readings/fixture-snapshot.js";
 
-// Words, not offsets, are compared, so an implementation may trim a range's whitespace as it likes.
 const words = (value: string): string[] => value.split(/\s+/).filter(Boolean);
 
 const declared = (inventory: ClaimInventory, anchor: string): ClaimMarker => {
@@ -21,9 +20,6 @@ const slices = (markdown: string, claim: ClaimMarker): string[] => {
 
 const textWords = (markdown: string, claim: ClaimMarker): string[] => words(slices(markdown, claim).join(" "));
 
-// Every inventory: each declaration's ranges are in source order, non-empty, inside the Markdown, and no
-// two ranges overlap, even across declarations, since a claim declared inside another is not its text.
-// References carry none.
 const wellFormed = (markdown: string, inventory: ClaimInventory): void => {
   const all: (readonly [number, number])[] = [];
   for (const claim of inventory.declarations) {
@@ -53,7 +49,6 @@ const read = (markdown: string, options: Parameters<typeof claimInventory>[1] = 
   return inventory;
 };
 
-// Each generated document reaches the inventory as the prose of a fixture snapshot, as a topic is read.
 const prose = (markdown: string): string => snapshotOf({ prose: [markdown] }).prose[0]?.text ?? "";
 
 describe("a list claim's text is its promise paragraph", () => {
@@ -223,8 +218,6 @@ describe("a legacy law section is its heading's explanation and its bullets up t
   });
 });
 
-// The Kit's own topics as a fixture: each list claim's promise paragraph, read line by line, independently
-// of the inventory's Markdown parser.
 const promiseParagraphs = (markdown: string): Map<string, string[]> => {
   const claims = new Map<string, string[]>();
   const lines = markdown.split("\n");

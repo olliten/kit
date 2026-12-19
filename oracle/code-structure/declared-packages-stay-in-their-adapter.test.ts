@@ -31,8 +31,6 @@ const owner: NonNullable<KitConfig["adapters"]>[number] = {
   globals: ["process", "Buffer"],
 };
 
-// What the fixture's imports, globals and accesses grant, and the zone rules over what each module then holds;
-// a fixture that doesn't compile throws. It has no legacy code, so no edge crosses placement.
 function inspect(
   files: Readonly<Record<string, string>> = {},
   config: Partial<KitConfig> = {},

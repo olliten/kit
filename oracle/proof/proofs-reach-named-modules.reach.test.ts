@@ -1,8 +1,6 @@
 import { expect, test } from "vitest";
 import { recordedReach } from "../substrate/compositions/recorded-reach.js";
 
-// What a test reaches, computed on compiled fixtures: its free names followed into declarations, every
-// statement that can change a mutable value it holds, the results of calls, `this`, and what can't be followed.
 const TEST = "src/reach.test.ts";
 const reach = (files: Readonly<Record<string, string>>, test: string) => recordedReach({ ...files, [TEST]: test }, TEST);
 const declared = (file: string, ...names: string[]) => names.map((name) => ({ file, name }));

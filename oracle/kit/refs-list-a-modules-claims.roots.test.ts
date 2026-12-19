@@ -38,7 +38,6 @@ test("kit refs answers with a module's claims, and as a read hook adds them to w
       "kit/config.md": "```yaml\napp: numbers\nroots:\n  src: src/\n  spec: spec/\n  oracle: oracle/\nterms: spec/terms.md\n```\n",
     });
     const request = (args: string[]) => ({ engineRoot: project.root, args, cwd: project.root });
-    // A hook's event arrives on its input; a listing never reads it, so it is handed the real terminal.
     const event = (text: string): TerminalInput => ({ read: () => text });
     const listed = await runRefs(request(["src/core/readings/actual.ts", "--root", ".", "--config", "kit/config.md"]), terminalInput);
     expect(listed.exitCode).toBe(0);

@@ -1,9 +1,6 @@
 import type { Snapshot } from "../primitives/snapshot.js";
 import { type AuthorityPart, type CapabilityContext, WINDOW_AUTHORITY, nativeKey } from "./capability-context.js";
 
-// What each checked file can do: the capabilities its own code acquires, and those it inherits through runtime
-// imports. Native roots an adapter reaches are kept apart, for the adapter check; failures already reported at
-// their cause are kept so the zone check doesn't report them twice.
 export interface AuthorityGraph {
   readonly direct: ReadonlyMap<string, ReadonlySet<string>>;
   readonly inherited: ReadonlyMap<string, ReadonlySet<string>>;
@@ -14,9 +11,6 @@ export interface AuthorityGraph {
   readonly edges: readonly { readonly file: string; readonly target: string }[];
 }
 
-// A module's authority is derived from its actual inputs: its adapter registration, parameters whose types
-// grant it, and what its accesses, globals and imports acquire. A type-only import grants none, and authority
-// flows to every runtime importer.
 export function authorityGraph(
   snapshot: Snapshot,
   context: CapabilityContext,

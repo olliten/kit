@@ -80,8 +80,6 @@ function inspect(
       ...extraAdapters,
     ],
   };
-  // A fixture that doesn't compile throws. What each module holds, the edges between them, the zone rules
-  // over what they hold and the behaviour the core may not take.
   const snapshot = projectSnapshot(
     { ...recordedAuthority(inputs, config), ...recordedImports(inputs, config), ...recordedContracts(inputs, config) },
     config,

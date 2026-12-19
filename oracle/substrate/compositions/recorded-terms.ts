@@ -8,7 +8,6 @@ import { openProgram } from "./program-fixture.js";
 
 type Project = CompilerFacts["projects"][number];
 
-// The term facts a compiled fixture records, and nothing else of its snapshot.
 export function recordedTerms(
   files: Readonly<Record<string, string>>,
   config: Partial<KitConfig> = {},

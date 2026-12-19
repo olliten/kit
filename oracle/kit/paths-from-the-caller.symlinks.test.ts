@@ -10,11 +10,9 @@ const engine = resolve(import.meta.dirname, "../..");
 const scratch = temporaryProjects.open("kit-symlink-cli-");
 afterAll(() => scratch.dispose());
 
-// Copy authored inputs without reading the example root's changing runtime-output inventory.
 const example = join(engine, "examples/tally");
 scratch.write(Object.fromEntries(Object.entries(authoredExample(example))
   .map(([path, text]) => [`tally/${path}`, text])));
-// The known violation: a module no claim names, planted in the copy of the clean example.
 scratch.write({
   "tally/src/substrate/compositions/save.ts": "export function save(text: string): string {\n  return text;\n}\n",
 });
@@ -27,7 +25,6 @@ const baseline = join(app, "kit/debt/legacy.json");
 const script = (name: string) => join(app, "node_modules/kit/scripts", name + ".mjs");
 function run(name: string, args: readonly string[]) {
   const result = processes.run(processes.node(), [script(name), ...args], app);
-  // A status means the program started and exited on its own rather than being killed by a signal.
   expect(result.status).not.toBeNull();
   return result;
 }

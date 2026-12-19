@@ -1,9 +1,6 @@
 import type { Snapshot } from "../primitives/snapshot.js";
 import { type CapabilityContext, type CapabilityFinding, capabilityFinding } from "./capability-context.js";
 
-// The type assertions registered refinement constructors may hold, each by its file and site, and a finding for
-// each registration that is not a constructor of a branded result whose assertion is reached only past a runtime
-// check and which a test calls directly. An assertion keeps its escape unless every part holds.
 export function refinementCheck(
   snapshot: Snapshot,
   context: CapabilityContext,

@@ -1,6 +1,5 @@
 import { normalizedPath } from "./config-values.js";
 
-// Paths the caller gives resolve against where the caller runs; the defaults check the Kit itself.
 export function kitCheckPaths(
   args: readonly string[],
   engineRoot: string,

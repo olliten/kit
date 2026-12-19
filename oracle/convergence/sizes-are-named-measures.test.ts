@@ -18,8 +18,6 @@ const spanning = (lines: number): GateFinding => ({
   lines,
 });
 
-// A baseline directory's file as baselines have always been written: a module's statements and calls, a
-// function's lines, and a reason beside them.
 const directory = "kit/baseline";
 const written = `${JSON.stringify({
   [moduleKey]: { statements: 10, calls: 4, reason: "Waits for the report split." },
@@ -29,7 +27,6 @@ const files = [{ path: `${directory}/src+legacy+report.ts.json`, text: written }
 const baseline = mergedBaseline(files);
 
 test("a baseline file written before measures were named holds, and tightens to the same text", () => {
-  // Calls into placed code may grow a module's statements; its own statements and a function's lines hold.
   const holding = [sized(12, 6), spanning(30)];
   expect(ratchetFindings(holding, baseline, [], [])).toEqual([]);
   expect(paidDebt(baseline, holding)).toEqual([]);
@@ -46,7 +43,6 @@ test("growth fails with the fixes it always had, and unrecorded sizes are new de
     "This legacy module has no recorded size, so its 3 statements are new debt: place it.",
     `${spanning(25).fix} The baseline records no lines for it, so it is new debt.`,
   ]);
-  // An entry whose calls exceed its statements records no size.
   expect(ratchetFindings([sized(3, 1)], { [moduleKey]: { statements: 3, calls: 4 } }, [], [])).toHaveLength(1);
 });
 

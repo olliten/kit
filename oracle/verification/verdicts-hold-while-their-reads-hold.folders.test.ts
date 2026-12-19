@@ -10,8 +10,6 @@ afterEach(() => {
   for (const project of projects.splice(0)) project.dispose();
 });
 
-// One tree. Its test probes the root inside itself, as Vite's resolver does, and a check after the tests reads
-// the invocation's evidence, which names the root.
 const TREE = {
   "kit/config.md":
     "```yaml\nroots: {src: src/, spec: spec/, oracle: oracle/}\nverify:\n  checks:\n    - {id: lint, command: node lint.mjs}\n" +
@@ -42,8 +40,6 @@ const summary = (stdout: string) => JSON.parse(stdout.slice(stdout.indexOf("Kit 
 test("the same tree verified in another folder sharing the store reuses every pass and keeps no new one", async () => {
   const project = temporaryProjects.open("kit-folders-");
   projects.push(project);
-  // The repository's own checkout, and a second worktree of it in another folder: its Git directory points into
-  // the first's, whose common directory holds the store.
   const first = join(project.root, "checkout");
   const second = join(project.root, "elsewhere/land-1a2b");
   project.write({
@@ -72,8 +68,6 @@ test("the same tree verified in another folder sharing the store reuses every pa
   expect(summary(elsewhere.stdout)).toMatchObject({ reused: 4, ran: 0 });
   expect(entries(store)).toEqual(kept);
 
-  // Reuse is no looser for it: an edit in the second folder reruns what read it there, and the check after the
-  // tests, whose evidence changed.
   project.write({ "elsewhere/land-1a2b/lib/a.mjs": "export const a = 1; // still one\n" });
   expect((await verify(second, "--plan")).stdout).toBe(
     "reuse lint\nrun test:tests/a.test.mjs\nreuse test:tests/b.test.mjs\nrun contracts\n",

@@ -9,9 +9,6 @@ export interface HandoverFinding extends Finding {
   readonly limit: "";
 }
 
-// Code outside the zones, legacy or an entrypoint, hands placed code data or a registered adapter's
-// contract, never other behaviour: a callable from there carries authority no check has established, so what
-// may cross is decided where it imports placed code, not by following each value it hands on.
 export function handoverCheck(snapshot: Snapshot): HandoverFinding[] {
   const { srcRoot, exceptions = [], layout, oracleRoot } = snapshot.config;
   const outside = (file: string): boolean =>

@@ -2,8 +2,6 @@ import { basename } from "node:path";
 import ts from "typescript";
 import type { ProgramScope } from "../primitives/program-scope.js";
 
-// What a node's syntax resolves to: the declaration it names, whether an import or export is type-only, the
-// global or raw primitive it reaches, whether it is a literal, and the type identities an annotation names.
 export function syntaxReading({ checker, local }: ProgramScope) {
   const targetOf = (node: ts.Node): ts.Declaration | undefined => {
     let symbol = checker.getSymbolAtLocation(node);

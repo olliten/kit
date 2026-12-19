@@ -21,7 +21,6 @@ function app(files: Readonly<Record<string, string>>) {
   return { project, verify };
 }
 
-// Every kept verdict's states, from the store under the project's Git directory.
 function keptStates(root: string): Record<string, string>[] {
   const store = join(root, ".git/kit-store/verdicts");
   return readdirSync(store, { recursive: true, encoding: "utf8" })
@@ -43,7 +42,6 @@ test("tests that share files read each file's state once, and a script's code on
     "tests/c.test.mjs": shared("c"),
   });
   expect((await verify()).exitCode).toBe(0);
-  // Run again once the fixture is older than any round's start, so every version is trusted.
   const again = summary((await verify("--fresh")).stdout);
   const kept = keptStates(project.root).map((states) => Object.keys(states).filter((key) => !key.endsWith("#kind")));
   expect(kept).toHaveLength(3);
@@ -66,7 +64,6 @@ test("a path one test edits during the run is read again, so a pass known before
     "y.txt": "y",
   });
   expect(summary((await verify()).stdout)).toMatchObject({ ran: 3, recorded: 3 });
-  // Planning the tests reads data.txt for x's pass; y then changes it, and the check after the tests reads it again.
   project.write({ "tests/y.test.mjs": 'import { readFileSync, writeFileSync } from "node:fs";\nreadFileSync("y.txt");\nwriteFileSync("data.txt", "2");\n' });
   const edited = await verify();
   expect(edited.stdout).toContain("passed lint\n");

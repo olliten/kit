@@ -11,7 +11,6 @@ import type { SpecTerm, TermSyntaxIssue } from "./term.js";
 
 export interface Snapshot {
   readonly termSyntax?: readonly TermSyntaxIssue[];
-  // Terms out of alphabetical order in the terms file.
   readonly termOrder?: readonly TermSyntaxIssue[];
   readonly semanticReferences?: readonly Reference[];
   readonly claims?: readonly Claim[];
@@ -25,7 +24,5 @@ export interface Snapshot {
   readonly comments: readonly SnapshotComment[];
   readonly config: KitConfig;
   readonly compiler?: CompilerFacts;
-  // What each test under the proof root ran, when the app's test command keeps it and every such test has a
-  // pass that still holds; the rules that read it wait otherwise.
   readonly runs?: Runs;
 }

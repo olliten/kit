@@ -14,8 +14,6 @@ import { recordedImports } from "../substrate/compositions/recorded-imports.js";
 const surface = "src/shell/adapters/surface.ts";
 const transport = "src/shell/adapters/transport.ts";
 
-// What each module holds and the zone rules over it; a fixture that doesn't compile throws. No fixture has
-// legacy code, so no edge crosses placement.
 function inspect(files: Readonly<Record<string, string>>, adapters: NonNullable<KitConfig["adapters"]>) {
   const inputs = {
     "tsconfig.json": JSON.stringify({

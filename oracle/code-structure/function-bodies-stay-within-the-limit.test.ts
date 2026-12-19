@@ -10,7 +10,6 @@ import { sourceFixture } from "../substrate/compositions/source-fixture.js";
 const LIMIT = 8;
 const limited: Partial<KitConfig> = { limits: { functionLines: LIMIT } };
 
-// The statements of a body spanning `lines` lines once its opening and closing braces are counted.
 const statements = (lines: number): string =>
   ["  let total = 0;", ...Array.from({ length: lines - 4 }, () => "  total += 1;"), "  return total;"].join("\n");
 const named = (name: string, lines: number): string => `export function ${name}(): number {\n${statements(lines)}\n}\n`;

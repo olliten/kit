@@ -4,8 +4,6 @@ import { digest } from "./fact-keys.js";
 
 export const discoveryIdentity = (tests: readonly string[]): string => digest(JSON.stringify([...new Set(tests)].sort()));
 
-// Selection narrows execution, never discovery or group validation. A caller cannot omit an unknown test
-// by supplying an old discovery digest, and an omitted selection always means the complete inventory.
 export function verificationSelection(input: unknown, discovered: readonly string[]): {
   readonly scope: "all" | "selected";
   readonly selected: readonly string[];
@@ -28,7 +26,6 @@ export function verificationSelection(input: unknown, discovered: readonly strin
   return { scope: "selected", selected: [...chosen].sort(), deferred: inventory.filter((test) => !chosen.has(test)), discovery, policy: selection.policy };
 }
 
-// Group classification is supplied by the same complete inventory used for ordinary verification.
 export function deferredGroupSelection(
   id: string,
   discovered: readonly string[],

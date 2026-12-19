@@ -16,7 +16,6 @@ function boundary(
   extra: Readonly<Record<string, string>> = {},
 ) {
   const settings: Partial<KitConfig> = { layout: { legacy: ["legacy"] }, ...config };
-  // A fixture that doesn't compile is an error, so its imports and exports are a clean program's.
   const facts = recordedImports(
     {
       "tsconfig.json": JSON.stringify({

@@ -7,8 +7,6 @@ import { isTestMeasures } from "./test-measures.js";
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-// How a check's processes used each path, from their recordings: each line is a use (read, list, probe or load)
-// and a path.
 export function pathUses(recordings: readonly string[]): Map<string, Set<string>> {
   const uses = new Map<string, Set<string>>();
   for (const line of recordings.flatMap((text) => text.split("\n"))) {
@@ -20,8 +18,6 @@ export function pathUses(recordings: readonly string[]): Map<string, Set<string>
   return uses;
 }
 
-// One process's file among a check's recordings or raw coverage, by its name, which holds the process id: a
-// recording is `<pid>-<thread>.txt`, a raw V8 coverage file `coverage-<pid>-<time>-<n>.json`.
 export interface ProcessFile {
   readonly name: string;
   readonly text: string;
@@ -29,9 +25,6 @@ export interface ProcessFile {
 
 const pidOf = (name: string): string | undefined => /^(?:coverage-)?(\d+)-/.exec(name)?.[1];
 
-// The paths a process other than the one that loaded the test loaded or ran, such as a child the test starts: the
-// test's coverage describes the process that loaded it, so what another process ran in a file is not in it, and
-// the file is kept whole. When no process is seen loading the test, every loaded path is.
 export function loadedBeside(recordings: readonly ProcessFile[], coverage: readonly ProcessFile[], test: string, root: string): Set<string> {
   const lines = recordings.map(({ name, text }) => ({ pid: pidOf(name), lines: text.split("\n") }));
   const testers = new Set(lines.filter((each) => each.lines.includes(`load ${test}`)).map((each) => each.pid));
@@ -49,16 +42,10 @@ export function loadedBeside(recordings: readonly ProcessFile[], coverage: reado
   return beside;
 }
 
-// The key a pass holds an installed package under, by its path in the lockfile, such as `node_modules/@a/b`: no
-// path in the app is written so.
 export const PACKAGE_KEY = "#package:";
 
-// The segment a recorded path holds where it spells the root's own location, as a resolver asking whether the
-// root holds itself reads `<root>/<root>`: it names wherever the app is, so a pass names no folder. No path in the
-// app is written so.
 export const ROOT_MARK = "#root";
 
-// Where a recorded path is, with each mark read as the root's own location.
 export function appPath(root: string, path: string): string {
   if (path === ".") return root;
   const own = root.split("/").filter(Boolean).join("/");
@@ -67,18 +54,11 @@ export function appPath(root: string, path: string): string {
 
 const MANIFEST = /(?:^|\/)package\.json$/;
 
-// What a pass depends on in each path, as the key its state is kept under: the path alone for its content (read
-// or listed), `#kind` for whether it is absent, a file or a directory (only probed), `#ran:` with the outermost
-// functions the run ran for a script only the module loader read, when the run's coverage covers it, and
-// `#manifest` for a `package.json` only the module loader or npm read, which read no scripts. An installed
-// package the run used is held under `#package:` and its lockfile path. The app's lockfile only the module loader
-// read, as Vite does to key its own cache, is held through the packages the run used.
 export function heldKeys(uses: ReadonlyMap<string, ReadonlySet<string>>, ran: ReadonlyMap<string, readonly number[]>): string[] {
   return [...uses]
     .flatMap(([path, kinds]) => {
       if (kinds.has("package")) return [`${PACKAGE_KEY}${path}`];
       if (kinds.has("read") || kinds.has("list")) return [path];
-      // Only a script's text is read as functions; any other file a coverage lists is held whole.
       const functions = /\.[cm]?[jt]sx?$/.test(path) ? ran.get(path) : undefined;
       if (kinds.has("load")) {
         if (path === "package-lock.json") return [];
@@ -90,8 +70,6 @@ export function heldKeys(uses: ReadonlyMap<string, ReadonlySet<string>>, ran: Re
     .sort();
 }
 
-// A kept key's path, and how the path is held: its content, its kind, its content without its scripts, the
-// functions a run ran in it, or the installed package it names.
 export function heldPath(key: string): {
   readonly path: string;
   readonly kind: boolean;
@@ -111,7 +89,6 @@ export function heldPath(key: string): {
   return { path: key, kind: false };
 }
 
-// A stored verdict, or null when its text isn't one, as a torn or foreign entry wouldn't be.
 export function verdictOf(text: string): Verdict | null {
   let parsed: unknown;
   try {
@@ -139,31 +116,18 @@ export function verdictOf(text: string): Verdict | null {
   };
 }
 
-// How a pass is recorded: what it keeps, such as a test's measures, the keys its states are kept under, a
-// state's text, a script's ran code and their digests, here and in what records them. A pass is kept under this
-// version, not under Kit's source, so a Kit release reuses every pass; it changes only when a pass recorded
-// before could be misread after, as one kept before measures were would replay none.
 export const RECORDING_FORMAT = 7;
 
-// The key a pass holds the source of a Kit outside the app under, when its processes loaded that Kit's code: no
-// path in the app is written so.
 export const KIT_KEY = "#kit";
 
-// Whether a check's command runs the app's package scripts: through a package manager, which may run a script
-// whatever its subcommand, or `node --run`. `npx` runs a package's binary, not a script.
 export const runsScripts = (line: string): boolean => /(?:^|[\s;&|(])(?:npm|yarn|pnpm|bun)(?=[\s;&|)]|$)|(?:^|[\s;&|(])node\s[^;&|]*--run\b/.test(line);
 
-// The runtime a check is kept under: the runtime, and the app manifest's scripts for a check that runs them.
 export const runtimeOf = (line: string, runtime: string, scripts: string): string =>
   runsScripts(line) ? digest(JSON.stringify([runtime, scripts])) : runtime;
 
-// Where one check's passes are kept: by its id, its command, the runtime it ran on and the recording format, so a
-// pass under another command, Node, set of installed packages or format is never taken for this one.
 export const verdictKind = (id: string, line: string, runtime: string, format: number = RECORDING_FORMAT): string =>
   `verdicts/${digest(JSON.stringify([id, line, runtime, format]))}`;
 
-// What each test with a valid pass ran. Missing evidence is reported separately and never suppresses the
-// execution obligations of unrelated modules.
 export function keptRuns(passes: ReadonlyMap<string, Verdict | undefined>): { readonly runs: Runs; readonly waiting: readonly string[] } {
   const waiting = [...passes].filter(([, pass]) => pass?.ran === undefined).map(([test]) => test).sort();
   return {
@@ -175,15 +139,10 @@ export function keptRuns(passes: ReadonlyMap<string, Verdict | undefined>): { re
   };
 }
 
-// What Kit keeps is kept with the state of every path it was read from: a check's pass, or a test's reach.
 type Held = { readonly states: Readonly<Record<string, string>> };
 
-// The entry that still describes the tree: every path it was read from is still in the state it was in. A run
-// reads the same paths while their content is the same, so no path it didn't read can change what it found.
 export function holding<T extends Held>(entries: readonly T[], states: ReadonlyMap<string, string>): T | undefined {
   return entries.find((entry) => Object.entries(entry.states).every(([path, state]) => states.get(path) === state));
 }
 
-// Where an entry is kept among its subject's: one per distinct set of states, so reads of one subject on different
-// trees, such as two worktrees' edits, each keep theirs.
 export const heldKey = (entry: Held): string => digest(JSON.stringify(Object.entries(entry.states).sort()));

@@ -1,7 +1,6 @@
 import type { Snapshot } from "../primitives/snapshot.js";
 import { type Adapter, type CapabilityContext, WINDOW_AUTHORITY, adapterPath, placed, zoneOf } from "./capability-context.js";
 
-// A declared core producer builds write descriptions as data and holds no other authority.
 export function coreProducer(snapshot: Snapshot, adapter: Adapter): boolean {
   const at = placed(snapshot, adapterPath(snapshot, adapter.module));
   return (
@@ -14,9 +13,6 @@ export function coreProducer(snapshot: Snapshot, adapter: Adapter): boolean {
   );
 }
 
-// Whether code at `path` may hold a capability: its zone must be one a registered adapter of that capability
-// permits, Window-only authority stays in Shell, a native root needs an adapter whose contract establishes it,
-// and a declared entrypoint may wire Shell and Substrate and use its entrypoint packages.
 export function permits(snapshot: Snapshot, context: CapabilityContext, path: string, capability: string): boolean {
   const startup = context.startups.includes(path);
   if (

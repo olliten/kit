@@ -26,8 +26,6 @@ const adapter = {
   globals: selectors,
 } satisfies NonNullable<KitConfig["adapters"]>[number];
 
-// Compile actual Node declarations from this checkout's physical dependency directory. The temporary
-// project stays outside node_modules, so the recorder retains that directory in declaration identities.
 function inspect(body: string, path = owner, adapters: NonNullable<KitConfig["adapters"]> = [adapter]) {
   const config = { adapters };
   const inputs = {

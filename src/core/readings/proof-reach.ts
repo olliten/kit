@@ -2,12 +2,6 @@ import type { Snapshot } from "../primitives/snapshot.js";
 import { type Finding, byDebtKey, finding } from "./finding.js";
 import { placementOf, proofOf } from "./placement-of.js";
 
-// What the tests of each claim reach, keyed by the claim's topic file and anchor: the files, the top-level
-// declarations of other files whose code they use, and the files they can't follow precisely, which count as
-// using every declaration. A test reaches what its code uses, as the compiler follows it into helpers and
-// modules, everything a file it can't follow precisely imports, and the modules of only types that code is
-// written in; a test no project compiles reaches everything its imports do. Variants prove parts of a claim,
-// so their reach is merged.
 export interface ClaimReach {
   readonly files: ReadonlySet<string>;
   readonly declarations: ReadonlySet<string>;
@@ -45,7 +39,6 @@ function testUses(snapshot: Snapshot): { uses: Map<string, Uses>; reach: (test: 
           }
     };
     follow(used === undefined ? [test] : [...used.whole]);
-    // A module of only types has no code to run: the code a test uses reaches the types it is written in.
     follow([...seen], facts);
     return seen;
   };
@@ -66,14 +59,12 @@ export function claimReach(snapshot: Snapshot): Map<string, ClaimReach> {
     const used = uses.get(file.path);
     for (const path of files) merged.files.add(path);
     for (const declaration of used?.declarations ?? []) merged.declarations.add(declaration);
-    // What a test reaches other than through the code it follows, it may use all of.
     for (const path of files) if (used === undefined || !used.reached.has(path)) merged.whole.add(path);
     claims.set(key, merged);
   }
   return claims;
 }
 
-// The placed modules a claim's term names: the module of that name, or of that name without a plural suffix.
 export function moduleHomes(snapshot: Snapshot): Map<string, string[]> {
   const { srcRoot, plurals } = snapshot.config;
   const homes = new Map<string, string[]>();
@@ -90,7 +81,6 @@ export function moduleHomes(snapshot: Snapshot): Map<string, string[]> {
   return homes;
 }
 
-// A claim's names are what a reader trusts about which modules keep it, so its tests must reach each one.
 export function proofReach(snapshot: Snapshot): Finding[] {
   const homes = moduleHomes(snapshot);
   const reached = claimReach(snapshot);

@@ -70,8 +70,6 @@ const BRANDS = [
   "",
 ].join("\n");
 
-// The compiler and refinement findings of the brands fixture with the given registrations, the given exports of
-// it called directly from a test.
 function refined(registered: readonly string[], called: readonly string[]) {
   const recorded = recordedEscapes({ "tsconfig.json": TSCONFIG, [ROW_ID]: BRANDS });
   const proof = { file: "oracle/row-id.test.ts", reached: [ROW_ID], whole: [], declarations: called.map((name) => ({ file: ROW_ID, name })) };

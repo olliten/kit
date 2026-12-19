@@ -18,7 +18,6 @@ export function termInventory(text: string): {
       : "children" in node
         ? node.children.map(plain).join("")
         : "";
-  // Each list of terms is alphabetical, so agents adding different terms at once edit different lines.
   const sorted = (list: Nodes): void => {
     if (list.type !== "list") return;
     let previous = "";

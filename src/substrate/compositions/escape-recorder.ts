@@ -4,10 +4,6 @@ import type { FileScope } from "./file-scope.js";
 
 type Project = CompilerFacts["projects"][number];
 
-// The escape hatches in checked code: `any`, a type assertion other than `as const`, a non-null assertion
-// other than on an indexed access, and a compiler directive comment, each keyed by its site. Given the checker,
-// an assertion also records the top-level declaration holding it, the branded type it produces when that is the
-// holder's declared result, and whether a runtime check of its value rejects other values before it.
 export function escapeRecorder(types?: { readonly checker: ts.TypeChecker; readonly local: (fileName: string) => string }) {
   const escapes: Project["escapes"][number][] = [];
   let comments = new Map<number, ts.CommentRange>();
@@ -74,8 +70,6 @@ export function escapeRecorder(types?: { readonly checker: ts.TypeChecker; reado
 type Assertion = ts.AsExpression | ts.TypeAssertion;
 type Holder = ts.FunctionDeclaration | ts.FunctionExpression | ts.ArrowFunction;
 
-// What makes an assertion a refinement: the top-level declaration holding it, the branded type it produces when
-// that is the holding function's declared result, and whether a rejecting check of its value comes first.
 function refinement(
   node: Assertion,
   types: { readonly checker: ts.TypeChecker; readonly local: (fileName: string) => string } | undefined,
@@ -95,8 +89,6 @@ function refinement(
   return { holder: name, ...(brand === undefined ? {} : { brand }), ...(fn !== undefined && checkedBefore(node, fn) ? { checked: true } : {}) };
 }
 
-// The asserted type, when it is the holder's declared result or one of its alternatives and intersects a base type with a brand member: an
-// object type each of whose properties is readonly and holds a literal or unique symbol, which no plain value has.
 function brandOf(
   node: Assertion,
   fn: Holder,
@@ -129,8 +121,6 @@ function brandOf(
     : undefined;
 }
 
-// Whether a runtime check of the asserted value guards the assertion inside its holder: an earlier `if` on the
-// value whose branch throws or returns, or an `if` or conditional on the value whose taken branch holds it.
 function checkedBefore(node: Assertion, fn: Holder): boolean {
   const names = new Set<string>();
   const collect = (child: ts.Node): void => {

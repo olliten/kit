@@ -1,7 +1,5 @@
 import { isRecord, isText, normalizedPath, relativeLocation } from "./config-values.js";
 
-// The refinement constructors an app registers. Each row names a relative module and the export that constructs
-// its branded result; a row repeating an earlier one is an error, since it would register nothing new.
 export function configuredRefinements(declared: unknown): readonly { readonly module: string; readonly export: string }[] {
   if (!Array.isArray(declared))
     throw new Error("Declare refinements as a list of rows, each with the module and the export that constructs a branded type.");

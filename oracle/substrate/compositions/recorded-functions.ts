@@ -7,7 +7,6 @@ import { openProgram } from "./program-fixture.js";
 
 type Project = CompilerFacts["projects"][number];
 
-// The named functions a compiled fixture records, and nothing else of its snapshot.
 export function recordedFunctions(
   files: Readonly<Record<string, string>>,
   config: Partial<KitConfig> = {},

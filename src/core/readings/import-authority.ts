@@ -8,9 +8,6 @@ import {
 } from "./capability-context.js";
 import { packageContract } from "./package-contract.js";
 
-// What a module acquires by importing outside the checked code. A package an adapter declares is that adapter's
-// raw operation, whatever a package row says; an entrypoint package grants its capabilities only for selected
-// named exports at an exact entrypoint; a declared package grants its row; anything else is a limit.
 export function importAuthority(snapshot: Snapshot, context: CapabilityContext): AuthorityPart {
   const checked = new Set(context.files);
   const { startups } = context;

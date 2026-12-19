@@ -9,9 +9,6 @@ import {
   nativeKey,
 } from "./capability-context.js";
 
-// What a module acquires through ambient globals: an installed package's global, such as Node's process,
-// reaches the host without an import, so only an adapter declaring it may use it; a declared global grants its
-// adapter's capability, and outside that adapter it is a raw use.
 export function globalAuthority(snapshot: Snapshot, context: CapabilityContext): AuthorityPart {
   const checked = new Set(context.files);
   const registered = context.adapters.map(({ adapter }) => adapter);
@@ -28,7 +25,6 @@ export function globalAuthority(snapshot: Snapshot, context: CapabilityContext):
     for (const global of project.globals) {
       if (!global.runtime || !checked.has(global.file)) continue;
       const name = global.name.startsWith("globalThis.") ? global.name.slice("globalThis.".length) : global.name;
-      // A declared selection covers this literal use and its selected value, not other uses of its root.
       const selectedAdapters = context.adapters.filter(({ adapter }) =>
         adapter.globals?.some((selector) =>
           global.selection === selector || global.selection?.startsWith(`${selector}.`),

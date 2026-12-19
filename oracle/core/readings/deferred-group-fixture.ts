@@ -9,7 +9,6 @@ export const DEFERRED_CONFIG = "```yaml\nroots: {src: src/, spec: spec/, oracle:
   "    - {id: third, command: 'node {test}', under: extra/}\n" +
   "    - {command: 'node {test}', under: unnamed/}\n```\n";
 
-// An application whose deferred group fails if run, with two other named groups and an unnamed group.
 export function deferredGroupFixture(): Readonly<Record<string, string>> {
   return {
     ".git/HEAD": "ref: refs/heads/main\n", "package.json": '{"type":"module"}',

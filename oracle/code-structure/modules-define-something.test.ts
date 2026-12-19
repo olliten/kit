@@ -5,7 +5,6 @@ import { forwarderCheck } from "../../src/core/readings/forwarder-check.js";
 import { ratchetFindings } from "../../src/core/readings/ratchet.js";
 import { sourceFixture } from "../substrate/compositions/source-fixture.js";
 
-// Two placed modules that do the work, which every case may re-export.
 const leaves = {
   "src/core/readings/total.ts": "export function total(values: readonly number[]): number {\n  return values.length;\n}\n",
   "src/core/readings/count.ts": "export const count = 1;\n",

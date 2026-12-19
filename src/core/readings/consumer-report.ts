@@ -11,7 +11,6 @@ export interface CheckOutput {
   readonly byCheck: Readonly<Record<string, number>>;
 }
 
-// The Kit commit an app pins, read from its lockfile's text.
 export function pinnedKit(lock: string | null): string | null {
   if (lock === null) return null;
   const parsed: unknown = JSON.parse(lock);
@@ -21,7 +20,6 @@ export function pinnedKit(lock: string | null): string | null {
   return typeof resolved === "string" ? (resolved.match(/#([0-9a-f]{7,40})$/)?.[1] ?? null) : null;
 }
 
-// One check's output as its counts and its failures, the failures grouped by check.
 export function readCheck(stdout: string, stderr: string): CheckOutput {
   const summary = stdout.split("\n").find((line) => line.startsWith("Kit check "));
   const parsed: unknown = summary === undefined ? undefined : JSON.parse(summary.slice("Kit check ".length));

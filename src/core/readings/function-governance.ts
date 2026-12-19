@@ -11,7 +11,6 @@ export interface GovernanceFinding extends Finding {
   readonly limit: "";
 }
 
-// Application journeys retain integration evidence but cannot establish that a module works independently.
 export function functionGovernance(snapshot: Snapshot, runs: Runs): GovernanceFinding[] {
   const findings: GovernanceFinding[] = [];
   for (const { module, functions, naming, ran } of claimRuns(snapshot, independentRuns(snapshot, runs))) {

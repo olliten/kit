@@ -14,7 +14,6 @@ test("the real run checks an app checkout against this Kit and does not fail on 
   const app = join(scratch.root, "tally");
   scratch.write(Object.fromEntries(Object.entries(authoredExample(join(engine, "examples/tally")))
     .map(([path, text]) => [`tally/${path}`, text])));
-  // The known violation: a module no claim names, planted in the copy of the clean example.
   mkdirSync(join(app, "src/substrate/compositions"), { recursive: true });
   writeFileSync(join(app, "src/substrate/compositions/save.ts"), "export function save(text: string): string {\n  return text;\n}\n");
   writeFileSync(join(app, "package-lock.json"), lock("git+https://github.com/olliten/kit.git#552affb"));

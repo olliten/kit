@@ -24,7 +24,6 @@ test("a pass holds while the functions its test ran hold, whatever happens in fu
     "lib/m.mjs": module("1", "2"),
     "tests/runs.test.mjs":
       'import { test } from "node:test";\nimport { used } from "../lib/m.mjs";\ntest("runs", () => { if (used() !== 1) throw new Error("no"); });\n',
-    // A test that reads the module as text depends on all of it.
     "tests/reads.test.mjs":
       'import { test } from "node:test";\nimport { readFileSync } from "node:fs";\nimport { used } from "../lib/m.mjs";\ntest("reads", () => { if (!readFileSync("lib/m.mjs", "utf8").includes("used") || used() !== 1) throw new Error("no"); });\n',
   });
@@ -47,7 +46,6 @@ test("a pass holds while the functions its test ran hold, whatever happens in fu
 test("a file a process the test starts also loads is kept whole, since the test's coverage doesn't show what that process ran", async () => {
   const project = temporaryProjects.open("kit-ran-");
   projects.push(project);
-  // A runner whose coverage, like an in-process runner's, describes only its own process: the test ran `used`.
   const lcov = (root: string) => `SF:${root}/lib/m.mjs\nFN:1,used\nFN:4,unused\nFNDA:1,used\nFNDA:0,unused\nend_of_record\n`;
   project.write({
     ".git/HEAD": "ref: refs/heads/main\n",
@@ -133,12 +131,10 @@ test("a pass holds while only comments or whitespace change in code its test ran
   expect((await verify()).exitCode).toBe(0);
   expect(await planned()).toBe("reuse test:tests/reads.test.mjs\nreuse test:tests/runs.test.mjs\n");
 
-  // A comment inside the function the test ran: the test that reads the file runs again, the other doesn't.
   project.write({ "lib/m.mjs": commented("uno") });
   expect(await planned()).toBe("run test:tests/reads.test.mjs\nreuse test:tests/runs.test.mjs\n");
   project.write({ "lib/m.mjs": `${commented("one", "    ").replace("{\n", "{\n\n")}  \n` });
   expect(await planned()).toBe("run test:tests/reads.test.mjs\nreuse test:tests/runs.test.mjs\n");
-  // A string's text is code, though it holds what looks like a comment.
   project.write({ "lib/m.mjs": commented("one", "  ", "a // c") });
   expect(await planned()).toBe("run test:tests/reads.test.mjs\nrun test:tests/runs.test.mjs\n");
   project.write({ "lib/m.mjs": commented("one", "  ", "a // b", "@ts-expect-error still not a number") });
@@ -178,9 +174,7 @@ test("a file's code is its tokens and the comments a tool reads, with where a li
     ..."g ( ) ;".split(" "),
     "//# sourceMappingURL=m.js.map",
   ]);
-  // A TypeScript file's types are its code, so its `/**` comments don't count.
   expect(code("m.ts")).not.toContain("/** @param {number} n */");
-  // Whether a line breaks before a token can change what the code means, as with `return` and its value.
   const lines = (source: string) => compilerWorkspace.code("r.ts", source).flatMap((token) => (token.comment ? [] : [token.line]));
   expect(lines("return x")).not.toEqual(lines("return /*\n*/ x"));
   expect(lines("return x")).toEqual(lines("return  /* why */  x"));

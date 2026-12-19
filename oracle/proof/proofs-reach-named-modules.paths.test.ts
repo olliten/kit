@@ -5,7 +5,6 @@ import { expect, test } from "vitest";
 import { proofReach } from "../../src/core/readings/proof-reach.js";
 import { readSnapshot } from "../../src/substrate/compositions/read-snapshot.js";
 
-// A test that imports through a tsconfig `paths` alias reaches the module the compiler resolves it to.
 const options = {
   target: "ES2022",
   module: "NodeNext",
@@ -87,8 +86,6 @@ test("an alias without a project, or a file outside every project, reaches nothi
   ).toEqual([UNREACHED]);
 });
 
-// The compiler tries a pattern's substitutions in order and takes the first that exists, as here a legacy
-// module of the same name listed before the placed one.
 test("an alias reaches the first of its substitutions that exists", () => {
   const files = {
     "src/legacy/total.ts": "export const total = (n: number[]): number => n.length;\n",
@@ -108,7 +105,6 @@ test("an alias reaches the first of its substitutions that exists", () => {
   expect(placedFirst.keys).toEqual([]);
 });
 
-// Of two patterns that both match, the compiler takes the one with the longer prefix, whatever their order.
 test("of two matching paths patterns, the alias reaches what the compiler chooses", () => {
   expect(
     app({
@@ -119,7 +115,6 @@ test("of two matching paths patterns, the alias reaches what the compiler choose
   ).toEqual({ keys: [UNREACHED], edges: ["oracle/topic/total-sums.test.ts > src/legacy/total.ts"] });
 });
 
-// `paths` resolve from the `baseUrl` of the extended config that declares them, through a helper.
 test("an alias declared in an extended config with a baseUrl reaches through a helper", () => {
   expect(
     app({

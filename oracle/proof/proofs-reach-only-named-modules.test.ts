@@ -68,7 +68,6 @@ test("unplaced code needs no name", () => {
   ).toEqual([]);
 });
 
-// Placed oracle modules need the oracle root among the code roots, as an app that places its harness declares.
 const rooted = (parts: Parameters<typeof snapshotOf>[0], srcRoot: string[], oracleRoot = "oracle") => {
   const snapshot = snapshotOf(parts);
   return proofScope({ ...snapshot, config: { ...snapshot.config, srcRoot, oracleRoot } }).map((finding) => finding.debtKey);

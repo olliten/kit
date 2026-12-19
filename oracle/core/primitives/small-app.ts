@@ -1,8 +1,3 @@
-// A small app the real reader extracts: a project whose options extend a base, a reading that imports a package
-// and a primitive, a reading taking a union of named types and holding two type errors, a reading whose return type is inferred
-// and one that imports it, a file declaring a
-// global, a test, an `evidence/` folder the config ignores, and a package
-// README the compiler never opens.
 export const SMALL_APP: Readonly<Record<string, string>> = {
   "config/base.json":
     "{\"compilerOptions\":{\"target\":\"ES2022\",\"module\":\"NodeNext\",\"moduleResolution\":\"NodeNext\",\"lib\":[\"ES2022\"],\"strict\":true,\"noEmit\":true,\"skipLibCheck\":true}}",
@@ -26,5 +21,4 @@ export const SMALL_APP: Readonly<Record<string, string>> = {
   "evidence/read-cost/1.json": "{}\n",
 };
 
-// What the small app's config adds to the defaults: the evidence folder it never reads.
 export const SMALL_IGNORE: readonly string[] = ["evidence"];

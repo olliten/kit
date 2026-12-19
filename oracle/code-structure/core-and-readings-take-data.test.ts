@@ -18,7 +18,6 @@ const journal: NonNullable<KitConfig["adapters"]>[number] = {
   contract: { type: "Journal" },
 };
 
-// What the behaviour check finds, and what the zone rules find for a contract it leaves to them.
 function keys(files: Readonly<Record<string, string>>, adapters = [journal]): string[] {
   const config = { adapters };
   const sources = {

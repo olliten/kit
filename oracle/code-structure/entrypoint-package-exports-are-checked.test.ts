@@ -15,7 +15,6 @@ import { projectSnapshot } from "../core/readings/project-snapshot.js";
 import { recordedAuthority } from "../substrate/compositions/recorded-authority.js";
 import { recordedImports } from "../substrate/compositions/recorded-imports.js";
 
-// The declared entrypoint: a claim proof that registers its cases.
 const proof = "oracle/count/increments.test.ts";
 const contract = {
   name: "vitest",
@@ -25,8 +24,6 @@ const contract = {
 const source =
   "import { test, expect } from 'vitest'; test('increments', () => { expect(1 + 1).toBe(2); });\n";
 
-// Which declared exceptions are entrypoints, what each module holds, the zone rules over it and the behaviour
-// the core may not take. No fixture has legacy code between zones, so no edge crosses placement.
 function check(snapshot: Snapshot) {
   const { startups, findings } = startupCheck(snapshot);
   const context = capabilityContext(snapshot, startups);
@@ -43,7 +40,6 @@ function check(snapshot: Snapshot) {
   };
 }
 
-// A fixture that doesn't compile throws.
 function inspect(
   code = source,
   files: Readonly<Record<string, string>> = {},

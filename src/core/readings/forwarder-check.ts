@@ -9,10 +9,6 @@ export interface ForwarderFinding extends Finding {
   readonly limit: "";
 }
 
-// A module that only re-exports hides the edge its importers really have, and it is the shape both a dodge of
-// the dependency rules and an unfinished split take. Placed, it is a violation; legacy, it is debt the baseline
-// may hold but never add to. A declaration file describes code it does not hold, and a declared entrypoint,
-// such as a package's public index, is a face the app chose, so neither is a forwarder.
 export function forwarderCheck(snapshot: Snapshot): ForwarderFinding[] {
   const { srcRoot, exceptions = [] } = snapshot.config;
   return (snapshot.sizes ?? [])

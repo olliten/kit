@@ -15,7 +15,6 @@ afterEach(() => {
 
 const lint = 'import { readFileSync } from "node:fs";\nreadFileSync("data.txt");\n';
 const APP = {
-  // A repository, so the store lives in its own Git directory.
   ".git/HEAD": "ref: refs/heads/main\n",
   "kit/config.md":
     "```yaml\nroots: {src: src/, spec: spec/, oracle: oracle/}\nverify:\n  checks:\n    - {id: lint, command: node lint.mjs}\n  tests:\n    command: node {test}\n    under: tests/\n```\n",
@@ -89,9 +88,7 @@ test("a pass that loaded no Kit code holds across Kits that read the app from ou
     runVerify({ engineRoot, args: ["--root", project.root, "--config", config, ...flags], cwd: project.root });
   expect((await verify(join(kits.root, "one"))).exitCode).toBe(0);
   expect((await verify(join(kits.root, "one"), "--plan")).stdout).toContain("reuse lint\n");
-  // Kit's source decides how a pass is recorded, not whether it passes, so another Kit's release reuses it.
   expect((await verify(join(kits.root, "two"), "--plan")).stdout).toContain("reuse lint\n");
-  // A Kit that is the app is read like the rest of it, so its own edits don't set its passes apart.
   expect((await verify(project.root)).exitCode).toBe(0);
   project.write({ "src/unread.ts": "export const unread = 1;\n" });
   expect((await verify(project.root, "--plan")).stdout).toContain("reuse lint\n");

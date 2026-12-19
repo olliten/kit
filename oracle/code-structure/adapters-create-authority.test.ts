@@ -16,8 +16,6 @@ import { recordedImports } from "../substrate/compositions/recorded-imports.js";
 import { sourceLoader } from "../../src/substrate/adapters/source-loader.mjs";
 import { temporaryProjects } from "../substrate/adapters/temporary-project.js";
 
-// What the authority rules decide over a compiled fixture: each file's derived capabilities, and what the
-// registration, authority, zone and construction checks find. A fixture that doesn't compile throws.
 function inspect(extra: Readonly<Record<string, string>>, configChange?: Partial<KitConfig>) {
   const config: Partial<KitConfig> = {
     adapters: [
@@ -76,8 +74,6 @@ function inspect(extra: Readonly<Record<string, string>>, configChange?: Partial
   return { snapshot, result };
 }
 
-// A contract beside its real implementation, which throws if anything loads it, and a fake that imports only
-// the contract's type.
 const contracts = temporaryProjects.open("kit-adapter-contracts-");
 contracts.write({
   "clock.ts": `export interface Clock {

@@ -8,7 +8,6 @@ export interface TemporaryProject {
   directory(relative: string): void;
   remove(relative: string): void;
   symlink(targetRelative: string, pathRelative: string): void;
-  // A link inside the project to a directory outside it, such as installed packages it runs.
   link(targetAbsolute: string, pathRelative: string): void;
   dispose(): void;
 }

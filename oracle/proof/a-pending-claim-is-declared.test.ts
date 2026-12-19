@@ -15,7 +15,6 @@ afterEach(() => {
 const roots = { src: "src/", spec: "spec/", oracle: "oracle/" };
 const reason = "Its test lands in the next pull request.";
 
-// An app with a claim no test proves yet, and a test still naming a claim's old anchor.
 function app(pending: string) {
   const project = temporaryProjects.open("kit-pending-");
   projects.push(project);

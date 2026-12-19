@@ -9,8 +9,6 @@ export interface BehaviourFinding extends Finding {
   readonly limit: "";
 }
 
-// The core decides and a reading derives, so neither takes behaviour: what they are handed is data, or a
-// registered adapter's contract, whose capability the zone rules then check.
 export function behaviourCheck(snapshot: Snapshot): BehaviourFinding[] {
   const { srcRoot, layerNames } = snapshot.config;
   const findings = new Map<string, BehaviourFinding>();

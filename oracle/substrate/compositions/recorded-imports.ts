@@ -11,7 +11,6 @@ import { openProgram } from "./program-fixture.js";
 
 type Project = CompilerFacts["projects"][number];
 
-// The imports and exports a compiled fixture records, and nothing else of its snapshot.
 export function recordedImports(
   files: Readonly<Record<string, string>>,
   config: Partial<KitConfig> = {},

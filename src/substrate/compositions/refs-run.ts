@@ -5,7 +5,6 @@ import { textFiles } from "../adapters/text-files.js";
 import { readConfig } from "./read-config.js";
 import type { TerminalInput } from "../adapters/terminal-input.js";
 
-// The spec files under a folder, by their path from the root.
 function markdown(root: string, folder: string): string[] {
   if (!textFiles.exists(`${root}/${folder}`)) return [];
   return textFiles.entries(`${root}/${folder}`).flatMap((entry) =>
@@ -17,8 +16,6 @@ function markdown(root: string, folder: string): string[] {
   );
 }
 
-// The claims a module keeps, for a governed root. As a read hook it takes the opened path from its input and
-// answers in the hook's format, so an agent sees a module's promises when it opens the file.
 export async function moduleClaims(root: string, configPath: string, target: string) {
   const loaded = readConfig(configPath);
   if ("failure" in loaded) throw new Error(loaded.failure.stderr.trim());
