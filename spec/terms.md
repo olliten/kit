@@ -233,6 +233,10 @@
   - Role: derived
   - Zone: core
   - From: {{capability-context}}, {{dependency-check}}, {{snapshot}}
+- **engine-map** — the temporary measure of how code files fall into engines through the claims that name them: each file's engines, the page listing them, and the share in one engine.
+  - Role: derived
+  - Zone: core
+  - From: {{default-config}}, {{placement-of}}, {{proof-reach}}, {{snapshot}}
 - **excerpt-cohesion** — debt from a module holding the excerpts of two or more claims: code only one claim runs, held by no code others run.
   - Role: derived
   - Zone: core
