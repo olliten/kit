@@ -44,6 +44,12 @@ export function claimRuns(snapshot: Snapshot, runs: Runs): ModuleRuns[] {
           const key = `${fact.name}@${fact.line}`;
           if (names.has(key) && identities.get(key) === 1) ids.add(fact.id);
         }
+        const lines = new Set(own.map((fact) => `${fact.name}@${fact.line}`));
+        for (const name of names) {
+          if (lines.has(name)) continue;
+          const named = own.filter((fact) => `${fact.name}@` === name.slice(0, name.lastIndexOf("@") + 1));
+          if (named.length === 1 && named[0] !== undefined) ids.add(named[0].id);
+        }
         ran.set(claim, ids);
       }
       return { module, functions: own, naming: naming.get(module) ?? new Set<string>(), ran };
