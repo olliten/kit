@@ -4,6 +4,7 @@ import { placementOf, proofOf } from "./placement-of.js";
 interface Entry {
   readonly term: string;
   readonly retired: boolean;
+  readonly word: string;
 }
 
 export function nameCheck(snapshot: Snapshot): Finding[] {
@@ -15,10 +16,10 @@ export function nameCheck(snapshot: Snapshot): Finding[] {
   for (const { term, line } of snapshot.terms) {
     const identity = term.toLowerCase().trim().replace(/\s+/g, " ");
     termLines.set(identity, [...(termLines.get(identity) ?? []), line]);
-    entries.set(wordsOf(term).join(" "), { term, retired: false });
+    entries.set(wordsOf(term).join(" "), { term, retired: false, word: wordsOf(term).join(" ") });
   }
   for (const { term, retired } of snapshot.terms) {
-    for (const word of retired) entries.set(wordsOf(word).join(" "), { term, retired: true });
+    for (const word of retired) entries.set(wordsOf(word).join(" "), { term, retired: true, word: wordsOf(word).join(" ") });
   }
   for (const [term, lines] of termLines) {
     if (lines.length < 2) continue;
@@ -44,7 +45,7 @@ export function nameCheck(snapshot: Snapshot): Finding[] {
       i += n;
       if (entry?.retired === true) {
         const fix = `In ${path}, \`${run}\` is retired: use the defined term \`${entry.term}\`.`;
-        findings.push(finding("R3", "retired-word", path, fix, run.replaceAll(" ", "-")));
+        findings.push(finding("R3", "retired-word", path, fix, entry.word.replaceAll(" ", "-")));
       }
     }
   };
