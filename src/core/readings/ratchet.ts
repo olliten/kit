@@ -124,6 +124,7 @@ export function tightenedBaseline(
   findings: readonly GateFinding[],
   waiting: readonly string[] = [],
   ceilings: MeasureCeilings = {},
+  adopted: ReadonlySet<string> = new Set(),
 ): Record<string, unknown> {
   const current = new Map(
     findings
@@ -140,7 +141,9 @@ export function tightenedBaseline(
   });
   const added = [...current.values()].flatMap((item): [string, unknown][] => {
     const measures = measuresOf(item);
-    return Object.hasOwn(entries, item.debtKey) || !admitted(measures, ceilings) ? [] : [[item.debtKey, recordedEntry(null, measures)]];
+    return Object.hasOwn(entries, item.debtKey) || !(admitted(measures, ceilings) || adopted.has(item.debtKey))
+      ? []
+      : [[item.debtKey, recordedEntry(null, measures)]];
   });
   return Object.fromEntries([...kept, ...added.sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))]);
 }

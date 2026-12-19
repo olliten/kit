@@ -85,3 +85,16 @@ and its size are debt that may only shrink, and placed code is held to every rul
   · {#paydown-requires-a-real-reduction}
   - Implementation: {{debt-policy}}, {{debt-comparison}}, {{ratchet}}, {{check-run}}
   - Proof: {{temporary-project}}
+- A scope Kit begins to enforce is adopted once: its existing findings become debt without counting as growth. The
+  adoptable scopes are comment shape (`R3:comment-shape`), type escapes in a test that is no entrypoint, held only
+  under `escapes: {scope: all}`, and proof scope as each test owns what its own code uses (`R4:proof-scope`). A
+  baseline records the scopes it was tightened under beside its entries, in `.scopes` for a directory or
+  `<name>.scopes` for a file; a baseline with none records no scope. `kit check --tighten` records each finding
+  of a scope the head enforces and the baseline does not, and records the head's scopes. Against
+  `--baseline-reference`, a new key is not growth when its scope is enforced by the head and absent from the
+  reference's scopes; a key under a scope the reference records, or a grown measure, stays growth. In the run that
+  adopts a scope, every key of it is admitted. Kit reads no history, so it cannot see what else that change
+  touches: the change that adopts carries only the Kit pin, the Kit config and the baseline files, and keeping it
+  so is the caller's. · {#new-scopes-are-adopted-once}
+  - Implementation: {{scope-adoption}}, {{debt-comparison}}, {{ratchet}}, {{check-run}}, {{baseline-files}}, {{placement-of}}, {{text-files}}
+  - Proof: {{temporary-project}}

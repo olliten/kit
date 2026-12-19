@@ -124,7 +124,7 @@ test.each(["file", "directory"])("one call proves the drain left in a %s baselin
     };
     const read = (): Record<string, unknown> => form === "file"
       ? JSON.parse(readFileSync(join(project.root, candidate), "utf8"))
-      : mergedBaseline(readdirSync(join(project.root, candidate)).map((name) => ({ path: name, text: readFileSync(join(project.root, candidate, name), "utf8") })));
+      : mergedBaseline(readdirSync(join(project.root, candidate)).filter((name) => name.endsWith(".json")).map((name) => ({ path: name, text: readFileSync(join(project.root, candidate, name), "utf8") })));
     project.write({ "reference.json": JSON.stringify(approved) });
     write(oversized);
     const rejected = await runCheck(request("--baseline-reference", reference));
