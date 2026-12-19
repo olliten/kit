@@ -1,7 +1,7 @@
 import type { Nodes, Root } from "mdast";
 import type { Snapshot } from "../primitives/snapshot.js";
 import { type Finding, byDebtKey, finding } from "./finding.js";
-import { claimMarkdown, claimModules, tableModules } from "./claim-inventory.js";
+import { claimMarkdown, claimModules, heldTable, tableModules } from "./claim-inventory.js";
 
 // A topic has one shape, so a requirement has nowhere to hide but a claim, and every claim is tested.
 const INTRO_SENTENCES = 3;
@@ -78,14 +78,28 @@ export function topicShape(snapshot: Snapshot): Finding[] {
       if (node.type === "list") {
         for (const item of node.children) {
           const [paragraph, ...more] = item.children;
+          const rows = heldTable(item);
+          const after = rows === undefined ? more : more.slice(1);
           if (
             paragraph?.type !== "paragraph" ||
-            (more.length > 0 && claimModules(item, text) === null) ||
+            (after.length > 0 && claimModules(item, text) === null) ||
             !closes.test(textOf(paragraph))
           )
             add(
               item,
-              "Close the claim paragraph with its anchor; only Implementation and Proof module-reference rows may follow it.",
+              "Close the claim paragraph with its anchor; only a table of its rows, then Implementation and Proof module-reference rows, may follow it.",
+            );
+          const [header, ...data] = rows?.children ?? [];
+          const labels = header?.children.map((cell) => textOf(cell).trim()) ?? [];
+          if (
+            rows !== undefined &&
+            (labels.some((label) => !label || label === "Implementation" || label === "Proof") ||
+              data.some((row) => row.children.length !== labels.length) ||
+              rows.children.some((row) => row.children.some((cell) => new RegExp(anchor).test(textOf(cell)))))
+          )
+            add(
+              rows,
+              "Name each field in the rows' header, give every row one cell per field, and hold no anchor, Implementation or Proof column in the rows.",
             );
         }
         continue;

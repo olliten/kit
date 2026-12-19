@@ -45,6 +45,8 @@ export interface KitConfig {
   };
   // The claims awaiting their proof and the tests awaiting their claim's new anchor, each declared with its reason.
   readonly pending?: readonly Pending[];
+  // The modules generated from a claim's rows, each named with that claim as `<topic file>:<anchor>`.
+  readonly generated?: readonly Generated[];
   // Explicit separation of local code. Selectors are exact relative files or directory prefixes.
   readonly dependencyExclusions?: readonly {
     readonly from: string;
@@ -134,6 +136,12 @@ export type RunRule = "ungoverned-function" | "excerpt-cohesion";
 // The authority rules an app may scope to production code, since a test that drives a browser or the runtime uses
 // its host's authority by design.
 export type ScopedRule = "native-authority" | "ambient-global";
+
+// A module generated from a claim's rows, and that claim, named by its topic file and anchor as `<file>:<anchor>`.
+export interface Generated {
+  readonly module: string;
+  readonly claim: string;
+}
 
 // A claim awaiting its proof, named by its topic file and anchor as `<file>:<anchor>`, or a test awaiting its
 // claim's new anchor, named by its path; either with the reason it is pending.

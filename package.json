@@ -7,6 +7,7 @@
   "scripts": {
     "check": "node scripts/kit-check.mjs",
     "refs": "node scripts/kit-refs.mjs",
+    "generate": "node scripts/kit-generate.mjs",
     "consumers": "node scripts/kit-consumers.mjs",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "node scripts/kit-proof.mjs run --dir oracle",

@@ -6,8 +6,8 @@ a claim depends on are named in it, so each module's claims are found from its n
 ## Topics
 
 - A topic is a `# ` title, an intro of at most three sentences, then only `## ` sections and claims, presented
-  as list items or Markdown table rows. A list claim may follow its closing paragraph with one unordered
-  list of plain `Implementation:` and `Proof:` rows, each occurring at most once and containing a nonempty
+  as list items or Markdown table rows. A list claim may follow its closing paragraph with one table of its
+  rows, and then with one unordered list of plain `Implementation:` and `Proof:` rows, each occurring at most once and containing a nonempty
   comma-separated list of distinct module references. Other nested blocks, a module heading or prose after
   the intro are findings. · {#topics-have-one-shape}
   - Implementation: {{topic-shape}}, {{claim-inventory}}, {{finding}}
@@ -53,14 +53,22 @@ a claim depends on are named in it, so each module's claims are found from its n
   · {#table-annotations-keep-claim-relationships}
   - Implementation: {{topic-shape}}, {{claim-inventory}}, {{claim-proof-binder}}, {{module-references}}, {{finding}}, {{placement-of}}
   - Proof: {{fixture-snapshot}}, {{binding-findings}}
+- A list claim may hold its rows as one table, between its promise paragraph and its module rows. The table has
+  a header naming its fields and data rows with one cell for each header, and none of it holds an anchor or an
+  `Implementation` or `Proof` column: the rows are data the one claim's promise holds over, not claims, and the
+  claim's own rows name its modules. References and module names are read from every cell as from the promise.
+  The claim's tests, at its anchor's paths, prove the promise over every row, so no row has a test of its own and
+  a test named after a row names no claim. · {#a-claim-may-hold-its-rows}
+  - Implementation: {{topic-shape}}, {{claim-inventory}}, {{claim-proof-binder}}, {{finding}}, {{placement-of}}
+  - Proof: {{fixture-snapshot}}
 - In a configured legacy area, an anchored paragraph followed by explanatory bullets, or a
   `### law · id — explanation` heading, declares a claim; new topics keep the strict grammar
   ({{claim-inventory}}). A legacy claim with Implementation or Proof rows follows the same module-reference,
   claim-proof and proof-reach rules as a topic claim; other legacy claims remain outside those checks. · {#legacy-claims-keep-their-grammar}
   - Implementation: {{claim-proof-binder}}, {{proof-reach}}, {{finding}}, {{placement-of}}
   - Proof: {{fixture-snapshot}}, {{temporary-project}}, {{processes}}
-- A claim's text is what its declaration holds, in source order: a list claim's promise paragraph, or a table
-  claim's cells, without its anchor and without its Implementation and Proof rows. A legacy claim adds its
+- A claim's text is what its declaration holds, in source order: a list claim's promise paragraph and the cells
+  of the table of rows it holds, or a table claim's cells, without its anchor and without its Implementation and Proof rows. A legacy claim adds its
   explanatory bullets or its law section, less any claim declared inside it; a bullet that is only a label, one
   word and a colon, is structure, not text. The inventory gives each declaration the ranges of its text, so a
   reader takes a claim's words without parsing its grammar again. · {#a-claim-has-its-text}
