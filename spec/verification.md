@@ -218,7 +218,10 @@ so a later gate runs only what an edit can have changed.
   those it made of another test of the invocation, and a file it loaded is each test's that executed it, or every
   test's when none did. A file a process the test's process started loaded or ran is kept whole. A failing test
   fails alone and leaves the others kept; a test whose process ran another test file, whose coverage holds
-  another, or whose invocation failed without a test failing or with unhandled errors, runs again alone. The
+  another, or whose invocation failed without a test failing or with unhandled errors, runs again alone. Only a
+  process a test's process started runs under V8's own coverage, written into that test's directory; the runner
+  and its workers do not, since the provider gives each test's own coverage and V8's slows every process it
+  covers. The
   provider depends on vitest 1.x's coverage provider interface and worker message; `{test}` serves any
   runner. · {#a-group-runs-its-tests-in-one-runner}
   - Implementation: {{verify-run}}, {{batch-attribution}}, {{coverage-provider}}, {{read-recorder}}

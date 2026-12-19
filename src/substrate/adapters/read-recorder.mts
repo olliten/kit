@@ -284,7 +284,7 @@ if (directory && root) {
   const belongs = (test: string): void => {
     append(out, `test ${test}\n`);
     process.env["KIT_TEST"] = test;
-    const coverage = process.env["NODE_V8_COVERAGE"];
+    const coverage = process.env["KIT_V8_COVERAGE"] || process.env["NODE_V8_COVERAGE"];
     if (coverage) process.env["NODE_V8_COVERAGE"] = `${coverage}/${encodeURIComponent(test)}`;
   };
   if (inherited) append(out, `under ${inherited}\n`);
