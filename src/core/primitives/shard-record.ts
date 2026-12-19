@@ -15,5 +15,6 @@ export interface ShardRecord {
   readonly shard: { readonly index: number; readonly count: number };
   readonly discovery: string;
   readonly split: string;
+  readonly env: { readonly keys: readonly string[]; readonly digest: string };
   readonly entries: readonly ShardEntry[];
 }

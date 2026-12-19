@@ -448,8 +448,8 @@ A gate can be split across machines that have checked out the same commit. Each 
 record, and one machine merges the records:
 
 ```sh
-kit verify --shard 1/3 --weights weights.json --record shard-1.json   # on each machine, i = 1..3
-kit verify --merge shard-1.json shard-2.json shard-3.json --weights-out weights.json
+kit verify --shard 1/3 --env-keys FC_NUM_RUNS --weights weights.json --record shard-1.json   # each machine, i = 1..3
+kit verify --merge shard-1.json shard-2.json shard-3.json --env-keys FC_NUM_RUNS --weights-out weights.json
 ```
 
 The split is the same on every machine, since it reads only the discovered tests, `n` and the optional weights
@@ -461,6 +461,8 @@ changes.
 The merge runs no test. It passes only when all of these hold:
 
 - every shard from 1 to `n` is present once, on this commit and tree, with this discovery and one split;
+- every shard ran under the same `--env-keys` values the merge runs under, such as property-test run counts;
+  otherwise it names a foreign env;
 - every discovered test and whole-tree check is in exactly one record and passed;
 - every kept pass was kept under the command and runtime it runs under here, and still holds here.
 

@@ -4,7 +4,7 @@ import type { InvocationEvidence } from "../../core/primitives/invocation-eviden
 import type { ShardEntry, ShardRecord } from "../../core/primitives/shard-record.js";
 import type { ExecutionContext } from "../../core/primitives/runs.js";
 import { deferredGroupSelection, discoveryIdentity, verificationSelection } from "../../core/readings/verification-selection.js";
-import { shardMerge, shardRecordOf } from "../../core/readings/shard-merge.js";
+import { runEnv, runEnvKeys, shardMerge, shardRecordOf } from "../../core/readings/shard-merge.js";
 import { type ShardWeights, shardOf, shardSplit, shardWeights, splitIdentity } from "../../core/readings/shard-split.js";
 import { executionContext, executionContextOf } from "../../core/readings/execution-context.js";
 import { invocationChunks, invocationIdentity } from "../../core/readings/invocation-passes.js";
@@ -68,6 +68,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   let shard: ReturnType<typeof shardOf> | undefined;
   let weights: ShardWeights | undefined;
   let head: { readonly commit: string; readonly tree: string } | undefined;
+  let env: ReturnType<typeof runEnv> | undefined;
   const merging = args.includes("--merge");
   const mergeAt = args.indexOf("--merge");
   const recordPaths = merging ? args.slice(mergeAt + 1, ((at) => (at < 0 ? args.length : mergeAt + 1 + at))(args.slice(mergeAt + 1).findIndex((argument) => argument.startsWith("--")))) : [];
@@ -84,6 +85,8 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
       if ("failure" in at) throw new Error(`${merging ? "merge" : "shard"}: no commit to hold the run to: ${at.failure}`);
       if (!at.clean) throw new Error(`${merging ? "merge" : "shard"}: the worktree has changes, so no commit and tree name what runs.`);
       head = { commit: at.commit, tree: at.tree };
+      const envKeys = runEnvKeys(option("env-keys"));
+      env = runEnv(envKeys, Object.fromEntries(envKeys.map((key) => [key, processes.environment(key)])));
     }
     if (sharding) {
       shard = shardOf(option("shard"));
@@ -509,7 +512,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
             const children = namedIn(`${coverage}/v8/${encodeURIComponent(outcome.test)}`);
             const beside = loadedBeside([], children, outcome.test, root);
             const ownRun = own(outcome.test, "execution.json");
-            settle(each, seconds, outcome.uses, beside, lcov, [...children.map((child) => child.text), ...(ownRun === undefined ? [] : [ownRun])], supplementalContexts(`${coverage}/${encodeURIComponent(outcome.test)}`, each), recorded.measures);
+            settle(each, outcome.seconds ?? seconds, outcome.uses, beside, lcov, [...children.map((child) => child.text), ...(ownRun === undefined ? [] : [ownRun])], supplementalContexts(`${coverage}/${encodeURIComponent(outcome.test)}`, each), recorded.measures);
           } else if (outcome.outcome === "failed") fail(each, result);
           else again.push(each);
         }
@@ -562,7 +565,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   const named = (check: Check): string => (check.group !== undefined && groups.length > 1 ? `${check.id} in tests[${check.group}]` : check.id);
   const left = unassigned.map((test) => `unassigned test:${test}`);
   let merge: { readonly shards: number; readonly merged: number; readonly groups: readonly { readonly takes: number; readonly merged: number }[] } | undefined;
-  if (merging && head !== undefined) {
+  if (merging && head !== undefined && env !== undefined) {
     const problems: string[] = [];
     const records = recordPaths.flatMap((path): ShardRecord[] => {
       try {
@@ -572,7 +575,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
         return [];
       }
     });
-    const judged = shardMerge(records, { ...head, discovery, tests: found, checks: first.flatMap((check) => (check.test === undefined ? [check.id] : [])) });
+    const judged = shardMerge(records, { ...head, discovery, env, tests: found, checks: first.flatMap((check) => (check.test === undefined ? [check.id] : [])) });
     problems.push(...judged.problems, ...unassigned.map((test) => `unassigned test:${test}: no group takes it.`));
     const byId = new Map(first.map((check) => [check.id, check]));
     if (!fresh) held.since(fileTime());
@@ -607,6 +610,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
       unrecordedChecks.push({ id: entry.id, reason: "unrecorded-on-shard" });
     }
     const weightsOut = option("weights-out");
+    if (weightsOut !== undefined) textFiles.directory(at(weightsOut).replace(/\/[^/]*$/, "") || "/");
     if (weightsOut !== undefined)
       textFiles.write(at(weightsOut), `${JSON.stringify(Object.fromEntries(judged.entries.flatMap((entry) => (entry.test === undefined || entry.seconds === undefined ? [] : [[entry.test, entry.seconds]])).sort(([a], [b]) => (String(a) < String(b) ? -1 : 1))), null, 2)}\n`);
     const mergedTests = new Set(judged.entries.flatMap((entry) => (entry.test === undefined ? [] : [entry.test])));
@@ -643,7 +647,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   publish();
   evidenceStore.prune(store);
   const recordPath = option("record");
-  if (shard !== undefined && head !== undefined && split !== undefined && recordPath !== undefined) {
+  if (shard !== undefined && head !== undefined && env !== undefined && split !== undefined && recordPath !== undefined) {
     const unkept = new Map(unrecordedChecks.map((each) => [each.id, each.reason]));
     const record: ShardRecord = {
       version: 1,
@@ -651,6 +655,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
       shard,
       discovery,
       split,
+      env,
       entries: first.map((check): ShardEntry => {
         const pass = keptPasses.get(check.id);
         const outcome = failedIds.has(check.id) || !passed.has(check.id) ? "failed" : pass !== undefined ? "passed" : unkept.get(check.id) === "invalidated" ? "invalidated" : "unrecorded";
@@ -663,6 +668,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
         };
       }),
     };
+    textFiles.directory(at(recordPath).replace(/\/[^/]*$/, "") || "/");
     textFiles.write(at(recordPath), `${JSON.stringify(record)}\n`);
   }
   const failed = lines.filter((line) => line.startsWith("failed ")).length;
@@ -689,7 +695,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
     unassigned: unassigned.length,
     shared: { read: sharedRead, published },
     ...(merge === undefined ? {} : { merge }),
-    ...(shard === undefined || head === undefined ? {} : { shard, commit: head.commit, tree: head.tree, split, record: recordPath }),
+    ...(shard === undefined || head === undefined ? {} : { shard, commit: head.commit, tree: head.tree, split, env, record: recordPath }),
     states: { ...held.receipt },
     seconds: (stopwatch.now() - started) / 1000,
   };

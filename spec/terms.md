@@ -428,7 +428,7 @@
 - **shard-merge** — whether a split gate's shard records together pass as one run would: the records read back, and each shard, test and check missing, repeated, failed, foreign or from another commit, tree, discovery or split.
   - Role: derived
   - Zone: core
-  - From: {{config-values}}, {{shard-record}}, {{verdict-reuse}}
+  - From: {{config-values}}, {{fact-keys}}, {{shard-record}}, {{verdict-reuse}}
 - **shard-split** — the shard a gate run takes, read from `i/n`, the tests of each shard, balanced by given durations or else by count, and the identity of the split.
   - Role: derived
   - Zone: core

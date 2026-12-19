@@ -42,7 +42,12 @@ export const coverageProvider: CoverageProvider = {
     const keep = provider.onAfterSuiteRun.bind(provider);
     const report = provider.reportCoverage.bind(provider);
     type Meta = Parameters<typeof keep>[0];
-    const files = () => provider.ctx.state.getFiles().map((task) => ({ file: task.filepath, state: task.result?.state, measures: recordedMeasures(task) }));
+    const files = () => provider.ctx.state.getFiles().map((task) => ({
+      file: task.filepath,
+      state: task.result?.state,
+      measures: recordedMeasures(task),
+      seconds: ((task.collectDuration ?? 0) + (task.setupDuration ?? 0) + (task.result?.duration ?? 0)) / 1000,
+    }));
     const runs = new Map<string, Meta[]>();
     provider.onAfterSuiteRun = (meta: Meta) => {
       const tests = new Set(files().map(({ file }) => file));
@@ -56,14 +61,14 @@ export const coverageProvider: CoverageProvider = {
       const reports = all.reportsDirectory;
       fs.mkdirSync(reports, { recursive: true });
       fs.writeFileSync(join(reports, "batch.json"), JSON.stringify({ errors: provider.ctx.state.getUnhandledErrors().length }));
-      for (const { file, state, measures } of files()) {
+      for (const { file, state, measures, seconds } of files()) {
         const test = relative(root, file);
         const directory = join(reports, encodeURIComponent(test));
         fs.mkdirSync(directory, { recursive: true });
         if (measures.length > 0) fs.writeFileSync(join(directory, "measures.json"), JSON.stringify(measures));
         const [meta, ...more] = runs.get(file) ?? [];
         const single = more.length === 0 ? meta : undefined;
-        fs.writeFileSync(join(directory, "run.json"), JSON.stringify({ test, state: state ?? null, scripts: single === undefined ? null : scriptsOf(single.coverage) }));
+        fs.writeFileSync(join(directory, "run.json"), JSON.stringify({ test, state: state ?? null, seconds, scripts: single === undefined ? null : scriptsOf(single.coverage) }));
         if (single === undefined) continue;
         fs.writeFileSync(join(directory, "execution.json"), JSON.stringify(single.coverage));
         provider.coverageFiles = new Map();

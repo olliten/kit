@@ -1,5 +1,6 @@
 import type { ShardEntry, ShardRecord } from "../primitives/shard-record.js";
-import { isRecord } from "./config-values.js";
+import { isRecord, isTexts } from "./config-values.js";
+import { digest } from "./fact-keys.js";
 import { heldKey, verdictOf } from "./verdict-reuse.js";
 
 const OUTCOMES: readonly ShardEntry["outcome"][] = ["passed", "unrecorded", "invalidated", "failed"];
@@ -29,6 +30,17 @@ function entryOf(value: unknown): ShardEntry {
   };
 }
 
+export function runEnvKeys(text: string | undefined): string[] {
+  const keys = text === undefined || text === "" ? [] : text.split(",").map((key) => key.trim());
+  if (keys.some((key) => !/^[A-Za-z_][A-Za-z0-9_]*$/.test(key))) throw new Error("env-keys: give environment variable names, separated by commas.");
+  return [...new Set(keys)].sort();
+}
+
+export const runEnv = (keys: readonly string[], values: Readonly<Record<string, string | undefined>>): { readonly keys: readonly string[]; readonly digest: string } => {
+  const sorted = [...new Set(keys)].sort();
+  return { keys: sorted, digest: digest(JSON.stringify(["run-env/1", sorted.map((key) => [key, (Object.hasOwn(values, key) ? values[key] : undefined) ?? null])])) };
+};
+
 export function shardRecordOf(text: string): ShardRecord {
   let value: unknown;
   try {
@@ -45,6 +57,8 @@ export function shardRecordOf(text: string): ShardRecord {
     throw new Error("shard record: its shard is <i>/<n> with 1 <= i <= n.");
   const entries = value["entries"];
   if (!Array.isArray(entries)) throw new Error("shard record: it lists its entries.");
+  const env = value["env"];
+  if (!isRecord(env) || !isTexts(env["keys"]) || !isName(env["digest"])) throw new Error("shard record: it names the run environment's keys and digest.");
   return {
     version: 1,
     commit: value["commit"],
@@ -52,6 +66,7 @@ export function shardRecordOf(text: string): ShardRecord {
     shard: { index: Number(index), count: Number(count) },
     discovery: value["discovery"],
     split: value["split"],
+    env: { keys: [...env["keys"]], digest: env["digest"] },
     entries: entries.map(entryOf),
   };
 }
@@ -60,6 +75,7 @@ export interface MergeHere {
   readonly commit: string;
   readonly tree: string;
   readonly discovery: string;
+  readonly env: { readonly keys: readonly string[]; readonly digest: string };
   readonly tests: readonly string[];
   readonly checks: readonly string[];
 }
@@ -80,6 +96,8 @@ export function shardMerge(records: readonly ShardRecord[], here: MergeHere): { 
     if (record.commit !== here.commit) problems.push(`${named(record)} ran on commit ${record.commit}, not ${here.commit}.`);
     if (record.tree !== here.tree) problems.push(`${named(record)} ran on tree ${record.tree}, not ${here.tree}.`);
     if (record.discovery !== here.discovery) problems.push(`${named(record)} took another discovery than this one.`);
+    if (JSON.stringify(record.env.keys) !== JSON.stringify(here.env.keys) || record.env.digest !== here.env.digest)
+      problems.push(`foreign env in ${named(record)}: it ran under ${record.env.keys.join(",") || "no keys"} at ${record.env.digest}, not the env this merge requires.`);
     if (record.split !== first.split) problems.push(`${named(record)} took another split than ${named(first)}.`);
   }
   const owners = new Map<string, { entry: ShardEntry; record: ShardRecord }[]>();

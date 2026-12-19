@@ -1,5 +1,6 @@
 import { join } from "node:path";
 import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
 import { afterEach, expect, test } from "vitest";
 import { shardOf, shardSplit, shardWeights, splitIdentity } from "../../src/core/readings/shard-split.js";
 import { shardRecordOf } from "../../src/core/readings/shard-merge.js";
@@ -105,3 +106,28 @@ test("a shard refuses a changed worktree, a missing record, an index outside the
   expect(dirty.exitCode).toBe(2);
   expect(dirty.stderr).toContain("worktree has changes");
 });
+
+const VITEST = "node node_modules/vitest/vitest.mjs run --pool=forks --poolOptions.forks.isolate=true {tests} " +
+  "--coverage.enabled --coverage.all=false --coverage.provider=custom --coverage.customProviderModule={provider} " +
+  "--coverage.reporter=lcovonly --coverage.reportOnFailure --coverage.reportsDirectory={dir}";
+
+test("a file a runner times keeps its own seconds, not its invocation's", async () => {
+  const project = temporaryProjects.open("kit-shard-seconds-");
+  projects.push(project);
+  project.link(fileURLToPath(new URL("../../node_modules", import.meta.url)), "node_modules");
+  project.write({
+    ".gitignore": "node_modules\nrecords/\n",
+    "package.json": JSON.stringify({ type: "module" }),
+    "kit/config.md": `\`\`\`yaml\nroots: {src: src/, spec: spec/, oracle: t/}\nverify:\n  checks: []\n  tests:\n    command: ${VITEST}\n    under: t/\n\`\`\`\n`,
+    "t/slow.test.ts": 'import { test } from "vitest";\ntest("slow", async () => { await new Promise((done) => setTimeout(done, 1500)); });\n',
+    "t/quick.test.ts": 'import { test } from "vitest";\ntest("quick", () => {});\n',
+  });
+  git(project.root, "init", "-q");
+  git(project.root, "add", "-A");
+  git(project.root, "commit", "-q", "-m", "app");
+  const result = await runVerify(request(project, "--shard", "1/1", "--record", "records/1.json"));
+  expect(result.exitCode, result.stderr).toBe(0);
+  const seconds = Object.fromEntries(shardRecordOf(readFileSync(join(project.root, "records/1.json"), "utf8")).entries.map((entry) => [entry.test, entry.seconds ?? -1]));
+  expect(seconds["t/slow.test.ts"]).toBeGreaterThanOrEqual(1.4);
+  expect(seconds["t/quick.test.ts"]).toBeLessThan(1);
+}, 120_000);

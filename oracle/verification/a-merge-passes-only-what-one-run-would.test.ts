@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { readFileSync } from "node:fs";
 import { afterEach, expect, test } from "vitest";
 import type { ShardEntry, ShardRecord } from "../../src/core/primitives/shard-record.js";
-import { type MergeHere, shardMerge, shardRecordOf } from "../../src/core/readings/shard-merge.js";
+import { type MergeHere, runEnv, runEnvKeys, shardMerge, shardRecordOf } from "../../src/core/readings/shard-merge.js";
 import { heldKey } from "../../src/core/readings/verdict-reuse.js";
 import { processes } from "../../src/substrate/adapters/processes.js";
 import { runVerify } from "../../src/substrate/compositions/verify-run.js";
@@ -15,11 +15,12 @@ afterEach(() => {
 
 const COMMIT = "a".repeat(40);
 const TREE = "b".repeat(40);
-const here: MergeHere = { commit: COMMIT, tree: TREE, discovery: "d", tests: ["t/a", "t/b", "t/c"], checks: ["lint"] };
+const ENV = runEnv(["FC_NUM_RUNS"], { FC_NUM_RUNS: "100" });
+const here: MergeHere = { commit: COMMIT, tree: TREE, discovery: "d", env: ENV, tests: ["t/a", "t/b", "t/c"], checks: ["lint"] };
 const ids = ["lint", "test:t/a", "test:t/b", "test:t/c"];
 const entryOf = (id: string, outcome: ShardEntry["outcome"] = "passed"): ShardEntry => ({ id, outcome, ...(id.startsWith("test:") ? { test: id.slice(5) } : {}) });
 const recordOf = (index: number, count: number, entries: readonly ShardEntry[], change: Partial<ShardRecord> = {}): ShardRecord => ({
-  version: 1, commit: COMMIT, tree: TREE, shard: { index, count }, discovery: "d", split: "s", entries, ...change,
+  version: 1, commit: COMMIT, tree: TREE, shard: { index, count }, discovery: "d", split: "s", env: ENV, entries, ...change,
 });
 const whole = (): [ShardRecord, ShardRecord] => [recordOf(1, 2, [entryOf("lint"), entryOf("test:t/a")]), recordOf(2, 2, [entryOf("test:t/b"), entryOf("test:t/c", "unrecorded")])];
 
@@ -35,6 +36,9 @@ test.each<[string, (records: [ShardRecord, ShardRecord]) => ShardRecord[], strin
   ["another commit", (records) => [records[0], { ...(records[1]), commit: "c".repeat(40) }], "ran on commit"],
   ["another tree", (records) => [{ ...(records[0]), tree: "c".repeat(40) }, records[1]], "ran on tree"],
   ["another discovery", (records) => [{ ...(records[0]), discovery: "e" }, records[1]], "another discovery"],
+  ["another env", (records) => [records[0], { ...records[1], env: runEnv(["FC_NUM_RUNS"], { FC_NUM_RUNS: "25" }) }], "foreign env in shard 2/2"],
+  ["another set of env keys", (records) => [{ ...records[0], env: runEnv([], {}) }, records[1]], "foreign env in shard 1/2"],
+  ["an env other than the merge requires", (records) => records.map((record) => ({ ...record, env: runEnv(["FC_NUM_RUNS"], { FC_NUM_RUNS: "25" }) })), "foreign env"],
   ["another split", (records) => [records[0], { ...(records[1]), split: "t" }], "another split"],
   ["a missing test", (records) => [records[0], { ...(records[1]), entries: [entryOf("test:t/b")] }], "missing test:t/c"],
   ["a missing check", (records) => [{ ...(records[0]), entries: [entryOf("test:t/a")] }, records[1]], "missing lint"],
@@ -70,11 +74,25 @@ test("law: a merge passes exactly when one record set covers every test and chec
       }
     }
     const shuffled = next(10) === 0;
-    const records = entries.map((list, at) => recordOf(at + 1, count, list, shuffled && at === count - 1 ? { tree: "c".repeat(40) } : {}));
-    const dropped = next(10) === 0 ? records.slice(1) : records;
+    const foreign = next(10) === 0;
+    const records = entries.map((list, at) => recordOf(at + 1, count, list, {
+      ...(shuffled && at === count - 1 ? { tree: "c".repeat(40) } : {}),
+      ...(foreign && at === 0 ? { env: runEnv(["FC_NUM_RUNS"], { FC_NUM_RUNS: "25" }) } : {}),
+    }));
+    const drop = next(10) === 0;
+    const dropped = drop ? records.slice(1) : records;
     const covered = ids.every((id) => times.get(id) === 1) && times.get("test:t/z") === 0;
-    expect(shardMerge(dropped, here).problems.length === 0).toBe(good && covered && !shuffled && dropped.length === count);
+    expect(shardMerge(dropped, here).problems.length === 0).toBe(good && covered && !shuffled && !(foreign && !drop) && dropped.length === count);
   }
+});
+
+test("the run environment is the named keys and their values, in any order, with an unset key apart from an empty one", () => {
+  expect(runEnvKeys("B, A,B")).toEqual(["A", "B"]);
+  expect(runEnvKeys(undefined)).toEqual([]);
+  expect(() => runEnvKeys("A,=B")).toThrow();
+  expect(runEnv(["B", "A"], { A: "a", B: "b" }).digest).toBe(runEnv(["A", "B"], { B: "b", A: "a" }).digest);
+  expect(runEnv(["A"], {}).digest).not.toBe(runEnv(["A"], { A: "" }).digest);
+  expect(runEnv(["A"], { A: "1" }).digest).not.toBe(runEnv(["A"], { A: "2" }).digest);
 });
 
 test("a record whose pass is not its own, or that passed without one, is refused", () => {
@@ -86,6 +104,7 @@ test("a record whose pass is not its own, or that passed without one, is refused
   expect(() => shardRecordOf(record({ id: "test:t/a", test: "t/a", outcome: "passed" }))).toThrow();
   expect(() => shardRecordOf(record({ id: "test:t/a", test: "t/b", outcome: "unrecorded" }))).toThrow();
   expect(() => shardRecordOf("{")).toThrow();
+  expect(() => shardRecordOf(JSON.stringify({ ...recordOf(1, 1, []), env: undefined }))).toThrow();
 });
 
 const TESTS = ["t/a.test.mjs", "t/b.test.mjs", "t/c.test.mjs"];
@@ -181,4 +200,27 @@ test("a pass that no longer holds here, or a commit that moved, fails the merge"
   expect(moved.stdout).toContain("ran on commit");
   project.write({ "t/b.test.mjs": "process.exit(0); // dirty\n" });
   expect((await runVerify(request(project, "--merge", ...records))).stderr).toContain("worktree has changes");
+});
+
+test("shards under different property counts, or under counts the merge does not require, fail it as a foreign env", async () => {
+  const project = mergeProject("kit-merge-env-");
+  const environment = processes.environment;
+  let runs = "100";
+  const under = async (value: string, ...flags: string[]) => {
+    runs = value;
+    return runVerify(request(project, "--env-keys", "KIT_PROOF_RUNS", ...flags));
+  };
+  Object.assign(processes, { environment: (name: string) => (name === "KIT_PROOF_RUNS" ? runs : environment(name)) });
+  try {
+    await under("100", "--shard", "1/2", "--record", "records/1.json");
+    await under("25", "--shard", "2/2", "--record", "records/2.json");
+    const mixed = await under("100", "--merge", "records/1.json", "records/2.json");
+    expect(mixed.exitCode).toBe(1);
+    expect(mixed.stdout).toContain("foreign env in shard 2/2");
+    await under("100", "--shard", "2/2", "--record", "records/2.json");
+    expect((await under("100", "--merge", "records/1.json", "records/2.json")).exitCode).toBe(0);
+    expect((await under("25", "--merge", "records/1.json", "records/2.json")).stdout).toContain("foreign env in shard 1/2");
+  } finally {
+    Object.assign(processes, { environment });
+  }
 });

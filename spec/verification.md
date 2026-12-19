@@ -163,14 +163,18 @@ so a later gate runs only what an edit can have changed.
   `n` and the weights. Shard 1 also runs the checks without `after`; no shard runs a check that runs after the
   tests. A shard refuses a worktree with changes, a missing record path, an index outside 1 to `n`, and a selection
   or deferred group beside it. Its record holds the commit and tree it ran on, `i` and `n`, the discovery and split
-  identities, and each check it owns with its outcome, its seconds and its pass, reused or run; a pass's seconds are
-  the time its own invocation took, shared evenly by the tests of a `{tests}` invocation. It prints `Kit verify null`
+  identities, the run environment, and each check it owns with its outcome, its seconds and its pass, reused or run.
+  The run environment is the digest of the variables `--env-keys <A,B>` names and their values, an unset one apart
+  from an empty one, such as the property-test run counts a gate sets. A pass's seconds are the time its own
+  invocation took; in a `{tests}` invocation, a file's own time as Kit's coverage provider reads it from vitest,
+  collecting, setting up and running it, or else the invocation's time shared evenly. It prints `Kit verify null`
   before its `Kit shard` result, as a selection does. · {#a-shard-runs-its-part-of-the-split}
-  - Implementation: {{shard-split}}, {{shard-record}}, {{git-head}}, {{verify-run}}, {{verification-selection}}
+  - Implementation: {{shard-split}}, {{shard-record}}, {{shard-merge}}, {{git-head}}, {{verify-run}}, {{verification-selection}}, {{batch-attribution}}, {{coverage-provider}}
   - Proof: {{temporary-project}}, {{processes}}
 - `kit verify --merge <record>...` passes a split gate only where one run of it on the same tree would pass, and runs
   no test. It fails, naming each, unless the records are shards 1 to `n` of one split, each once, all on the commit
-  and clean tree checked out here; the discovery here is theirs and a group takes every discovered test; every
+  and clean tree checked out here, and all under the run environment the merge requires: the same `--env-keys`
+  with the values the merge itself runs under, else it names a foreign env; the discovery here is theirs and a group takes every discovered test; every
   discovered test is in exactly one record and passed there; every check without `after` is in exactly one record
   and passed there; each kept pass was kept under the command and runtime it would run under here and still holds
   here, as a reused pass must; and no record names a test or check this gate lacks. A test that passed but whose pass

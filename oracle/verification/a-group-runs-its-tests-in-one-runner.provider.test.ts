@@ -60,11 +60,12 @@ test("the provider writes each test file's result, coverage and executed scripts
   expect(JSON.parse(written("tests/a.test.mjs", "run.json") ?? "")).toEqual({
     test: "tests/a.test.mjs",
     state: "pass",
+    seconds: 0,
     scripts: [`${root}/lib/m.mjs`, `${root}/tests/a.test.mjs`],
   });
   expect(written("tests/a.test.mjs", "lcov.info")).toMatch(/SF:lib\/m\.mjs[\s\S]*FNDA:1,f\nFNDA:0,g\n/);
   expect(JSON.parse(written("tests/b.test.mjs", "run.json") ?? "")).toMatchObject({ state: "fail" });
   expect(written("tests/b.test.mjs", "lcov.info")).toMatch(/FNDA:0,f\nFNDA:1,g\n/);
-  expect(JSON.parse(written("tests/c.test.mjs", "run.json") ?? "")).toEqual({ test: "tests/c.test.mjs", state: null, scripts: null });
+  expect(JSON.parse(written("tests/c.test.mjs", "run.json") ?? "")).toEqual({ test: "tests/c.test.mjs", state: null, seconds: 0, scripts: null });
   expect(written("tests/c.test.mjs", "lcov.info")).toBeUndefined();
 });
