@@ -1,6 +1,7 @@
 import type { Runs } from "../primitives/runs.js";
 import type { Snapshot } from "../primitives/snapshot.js";
 import { legacyCodeOf, proofOf, rootOf } from "./placement-of.js";
+import { twinOf } from "./stripped-check.js";
 
 export function independentRuns(snapshot: Snapshot, runs: Runs): Runs {
   const original = new Set(snapshot.files.filter((file) =>
@@ -35,12 +36,17 @@ export function independentRuns(snapshot: Snapshot, runs: Runs): Runs {
         dependent.add(importer);
         pending.push(importer);
       }
+  const twins = new Map((snapshot.config.stripped ?? []).flatMap((module) => {
+    const twin = twinOf(module);
+    return twin === undefined ? [] : [[twin, module] as const];
+  }));
   const tests = Object.fromEntries(
     Object.entries(runs.tests).filter(([test, modules]) => {
       const context = runs.contexts?.[test];
+      const loaded = (context?.loaded ?? []).map((path) => twins.get(path) ?? path);
       return context?.complete === true && context.runtime !== "" && !dependent.has(test) &&
-        context.loaded.includes(test) && Object.keys(modules).every((module) => context.loaded.includes(module)) &&
-        !context.loaded.some((path) => dependent.has(path) || !original.has(path));
+        loaded.includes(test) && Object.keys(modules).every((module) => loaded.includes(module)) &&
+        !loaded.some((path) => dependent.has(path) || !original.has(path));
     }),
   );
   return {

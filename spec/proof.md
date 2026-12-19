@@ -135,7 +135,7 @@ application code a browser journey runs, is not. · {#proofs-reach-only-named-mo
   line; a pass kept across an edit that only moved lines, such as a comment added above, names the line it ran,
   so a run whose line no function has names the module's only function of that name, and none when two share
   it. · {#every-function-is-governed}
-  - Implementation: {{function-governance}}, {{independent-runs}}, {{execution-context}}, {{runs}}, {{claim-runs}}, {{function-recorder}}, {{finding}}, {{placement-of}}, {{proof-reach}}, {{fact-walk}}, {{compiler}}
+  - Implementation: {{function-governance}}, {{independent-runs}}, {{stripped-check}}, {{execution-context}}, {{runs}}, {{claim-runs}}, {{function-recorder}}, {{finding}}, {{placement-of}}, {{proof-reach}}, {{fact-walk}}, {{compiler}}
   - Proof: {{recorded-functions}}, {{project-snapshot}}
 - Claims that share a module share its code. A named function only one claim's tests run, and that no named
   function other claims run holds, is that claim's excerpt; a module that holds the excerpts of two or more
@@ -144,7 +144,7 @@ application code a browser journey runs, is not. · {#proofs-reach-only-named-mo
   obligation keyed by its module, claim and stable function identity, so existing debt cannot hide an added
   excerpt and individual removals can pay it down. An adapter is defined by its operations, so it is exempt.
   · {#claims-keep-their-excerpts-apart}
-  - Implementation: {{excerpt-cohesion}}, {{independent-runs}}, {{claim-runs}}, {{function-recorder}}, {{finding}}, {{placement-of}}, {{proof-reach}}, {{fact-walk}}, {{compiler}}
+  - Implementation: {{excerpt-cohesion}}, {{independent-runs}}, {{stripped-check}}, {{claim-runs}}, {{function-recorder}}, {{finding}}, {{placement-of}}, {{proof-reach}}, {{fact-walk}}, {{compiler}}
   - Proof: {{recorded-functions}}, {{project-snapshot}}
 - Execution context records normalized loaded original-source identities and runtime identity for each test.
   Browser execution is attributable only when its served code, source maps and original sources correspond,

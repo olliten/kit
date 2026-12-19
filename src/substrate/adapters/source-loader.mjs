@@ -4,20 +4,19 @@ import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getHeapStatistics } from "node:v8";
 
-/** @typedef {(name: string) => Promise<Record<string, unknown>>} Load */
-/** @typedef {{ isMain(moduleUrl: string, entry?: string): boolean; load(engineRoot: string, modules: readonly string[]): Promise<Record<string, unknown>>; run(launcherUrl: string, module: string, name: string): Promise<void>; heapFlag(execArgv: readonly string[], nodeOptions: string, limitBytes: number): string | null }} SourceLoader */
+                                                               
+                               
+                                                     
+                                                                                         
+                                                                        
+                                                                                                
+ 
 
 // cost: a first read of a large app holds near 2 GB in the compiler's checked program
 const HEAP_MB = 4096;
 
-// platform: Node runs no TypeScript, so the loader that reaches Kit's modules is JavaScript
-/**
- * @template T
- * @param {string} engineRoot
- * @param {(load: Load) => Promise<T>} use
- * @returns {Promise<T>}
- */
-async function withKit(engineRoot, use) {
+// platform: Node strips no types under node_modules, so consumers run this module's .mjs twin
+async function withKit   (engineRoot        , use                            )             {
   const { createServer } = await import("vite");
   const { ViteNodeServer } = await import("vite-node/server");
   const { ViteNodeRunner } = await import("vite-node/client");
@@ -45,16 +44,14 @@ async function withKit(engineRoot, use) {
   }
 }
 
-/** @type {SourceLoader} */
-export const sourceLoader = {
+export const sourceLoader               = {
   isMain(moduleUrl, entry = process.argv[1]) {
     if (entry === undefined) return false;
     return realpathSync(entry) === realpathSync(fileURLToPath(moduleUrl));
   },
   load(engineRoot, modules) {
     return withKit(engineRoot, async (load) => {
-      /** @type {Record<string, unknown>} */
-      const exports = {};
+      const exports                          = {};
       for (const module of modules) Object.assign(exports, await load(module));
       return exports;
     });

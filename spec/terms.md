@@ -296,7 +296,7 @@
 - **independent-runs** — complete attributable runs whose proof's runtime imports and observed loaded sources reach no declared application bootstrap.
   - Role: derived
   - Zone: core
-  - From: {{placement-of}}, {{runs}}, {{snapshot}}
+  - From: {{placement-of}}, {{runs}}, {{snapshot}}, {{stripped-check}}
 - **invocation-passes** — serialization of timing-free invocation input, the identity it is kept under apart from the root's location, and passing test verdicts from its validated envelope whose root, runtime, commands and held states match the check.
   - Role: derived
   - Zone: core
@@ -417,6 +417,10 @@
   - Role: derived
   - Zone: core
   - From: {{capability-context}}, {{finding}}, {{placement-of}}, {{snapshot}}
+- **stripped-check** — the check that each JavaScript twin the config lists is its TypeScript module with the types stripped, byte for byte.
+  - Role: derived
+  - Zone: core
+  - From: {{finding}}, {{snapshot}}
 - **term-inventory** — global term definitions and inline declarations interpreted from supplied Markdown, with retained prose and syntax findings.
   - Role: derived
   - Zone: core
@@ -444,7 +448,7 @@
 - **test-runs** — what each test ran, from its coverage reports: the named functions of each placed module.
   - Role: derived
   - Zone: core
-  - From: {{compiler-facts}}, {{coverage-report}}, {{default-config}}, {{file}}, {{placement-of}}
+  - From: {{compiler-facts}}, {{coverage-report}}, {{default-config}}, {{file}}, {{placement-of}}, {{stripped-check}}
 - **topic-shape** — the check that a topic is a title, a short intro, then only section headings and claims with optional module relationships.
   - Role: derived
   - Zone: core
@@ -615,11 +619,11 @@
 - **gate** — the workflow that runs every rule on one snapshot and gathers what the ratchet judges.
   - Role: composition
   - Zone: core
-  - Of: {{capability-check}}, {{claim-cohesion}}, {{claim-proof-binder}}, {{comment-check}}, {{comment-debt}}, {{default-config}}, {{dependency-exclusions}}, {{finding}}, {{forwarder-check}}, {{function-size}}, {{generated-check}}, {{handover-check}}, {{layout-check}}, {{legacy-size}}, {{module-references}}, {{name-check}}, {{pending-claims}}, {{placement-of}}, {{proof-reach}}, {{proof-scope}}, {{excerpt-cohesion}}, {{function-governance}}, {{ratchet}}, {{rule-switch}}, {{semantic-references}}, {{snapshot}}, {{term-model}}, {{term-order}}, {{topic-shape}}
+  - Of: {{capability-check}}, {{claim-cohesion}}, {{claim-proof-binder}}, {{comment-check}}, {{comment-debt}}, {{default-config}}, {{dependency-exclusions}}, {{stripped-check}}, {{finding}}, {{forwarder-check}}, {{function-size}}, {{generated-check}}, {{handover-check}}, {{layout-check}}, {{legacy-size}}, {{module-references}}, {{name-check}}, {{pending-claims}}, {{placement-of}}, {{proof-reach}}, {{proof-scope}}, {{excerpt-cohesion}}, {{function-governance}}, {{ratchet}}, {{rule-switch}}, {{semantic-references}}, {{snapshot}}, {{term-model}}, {{term-order}}, {{topic-shape}}
 - **generate-run** — the `kit generate` workflow: write each generated module from its claim's rows, rewriting only what differs, and name each module it cannot render.
   - Role: composition
   - Zone: substrate
-  - Of: {{claim-inventory}}, {{command}}, {{config-values}}, {{generated-module}}, {{read-config}}, {{text-files}}
+  - Of: {{claim-inventory}}, {{command}}, {{compiler}}, {{config-values}}, {{generated-module}}, {{read-config}}, {{stripped-check}}, {{text-files}}
 - **held-state** — what a kept key's path in the app holds now: its content, its kind, or its code as the functions a run ran see it, read once per version of the path within one run, a package manifest without its scripts, an installed package's lockfile entry, and the Kit outside the app a pass that loaded its code holds.
   - Role: composition
   - Zone: substrate
@@ -659,7 +663,7 @@
 - **read-snapshot** — the workflow that acquires codebase and compiler facts, connects their interpretations and assembles one snapshot.
   - Role: composition
   - Zone: substrate
-  - Of: {{comment}}, {{compiler-facts}}, {{default-config}}, {{exported-symbol}}, {{file}}, {{import}}, {{snapshot}}, {{term}}, {{claim-inventory}}, {{ignored-import}}, {{placement-of}}, {{relative-import}}, {{semantic-references}}, {{term-inventory}}, {{compiler}}, {{filesystem}}, {{project-facts}}, {{source-size}}
+  - Of: {{comment}}, {{compiler-facts}}, {{default-config}}, {{exported-symbol}}, {{file}}, {{import}}, {{snapshot}}, {{term}}, {{claim-inventory}}, {{ignored-import}}, {{placement-of}}, {{relative-import}}, {{semantic-references}}, {{term-inventory}}, {{fact-keys}}, {{stripped-check}}, {{compiler}}, {{filesystem}}, {{project-facts}}, {{source-size}}
 - **recorded-authority** — the workflow that compiles a fixture and records only its parameters, accesses and globals.
   - Role: composition
   - Zone: substrate

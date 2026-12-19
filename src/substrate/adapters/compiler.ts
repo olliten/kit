@@ -1,3 +1,4 @@
+import * as nodeModule from "node:module";
 import { dirname, join } from "node:path";
 import ts from "typescript";
 import type { CodeToken } from "../../core/primitives/code-token.js";
@@ -24,6 +25,7 @@ export interface CompilerWorkspace {
   ): ts.ResolvedModuleFull | undefined;
   outermostFunctions(path: string, text: string): FunctionSpan[];
   code(path: string, text: string): CodeToken[];
+  strip(text: string): string;
 }
 
 let lastScript: { readonly path: string; readonly text: string; readonly file: ts.SourceFile } | undefined;
@@ -75,6 +77,19 @@ export const compilerWorkspace: CompilerWorkspace = {
     };
     visit(sf);
     return spans;
+  },
+  strip(text) {
+    const warn = process.emitWarning;
+    // platform: Node warns that stripTypeScriptTypes is experimental on its first call
+    process.emitWarning = () => undefined;
+    try {
+      const strip: unknown = Reflect.get(nodeModule, "stripTypeScriptTypes");
+      const stripped: unknown = typeof strip === "function" ? Reflect.apply(strip, nodeModule, [text, { mode: "strip" }]) : undefined;
+      if (typeof stripped !== "string") throw new Error("Stripping types needs Node 22.18 or later.");
+      return stripped;
+    } finally {
+      process.emitWarning = warn;
+    }
   },
   code(path, text) {
     const sf = scriptOf(path, text);

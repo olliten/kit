@@ -18,6 +18,7 @@ const CONFIG_KEYS: Keys = {
   "legacy-areas": null,
   comments: { keys: { platforms: null } },
   escapes: { keys: { scope: null } },
+  stripped: null,
   "legacy-zones": { rows: { zone: null, root: null, files: null } },
   "legacy-test-roots": null,
   layout: { keys: { legacy: null } },

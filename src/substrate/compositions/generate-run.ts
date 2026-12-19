@@ -2,6 +2,8 @@ import type { CommandRequest, CommandResponse } from "../../core/primitives/comm
 import { claimInventory } from "../../core/readings/claim-inventory.js";
 import { normalizedPath } from "../../core/readings/config-values.js";
 import { generatedModule } from "../../core/readings/generated-module.js";
+import { twinOf } from "../../core/readings/stripped-check.js";
+import { compilerWorkspace } from "../adapters/compiler.js";
 import { textFiles } from "../adapters/text-files.js";
 import { readConfig } from "./read-config.js";
 
@@ -50,6 +52,19 @@ export async function runGenerate({ engineRoot, args: given, cwd }: CommandReque
     textFiles.directory(target.slice(0, target.lastIndexOf("/")));
     textFiles.write(target, rendered.text);
     written.push(module);
+  }
+  for (const module of loaded.config.stripped ?? []) {
+    const twin = twinOf(module);
+    const source = `${root}/${module}`;
+    if (twin === undefined || !textFiles.exists(source)) {
+      failed.push(`${module}: no such TypeScript module to strip.`);
+      continue;
+    }
+    const text = compilerWorkspace.strip(textFiles.read(source));
+    const target = `${root}/${twin}`;
+    if (textFiles.exists(target) && textFiles.read(target) === text) continue;
+    textFiles.write(target, text);
+    written.push(twin);
   }
   return {
     stdout: written.map((module) => `${module}\n`).join(""),

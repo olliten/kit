@@ -30,18 +30,29 @@ exceptions:
   - oracle/code-structure/imports-have-no-cycles.test.ts
   - oracle/kit/source-fixtures-own-their-files.test.ts
   - oracle/code-structure/window-authority-stays-in-shell.test.ts
-  - scripts/kit-check.mjs
-  - scripts/kit-consumers.mjs
-  - scripts/kit-verify.mjs
-  - scripts/kit-refs.mjs
-  - scripts/kit-proof.mjs
-  - scripts/kit-generate.mjs
+  - scripts/kit-check.mts
+  - scripts/kit-consumers.mts
+  - scripts/kit-verify.mts
+  - scripts/kit-refs.mts
+  - scripts/kit-proof.mts
+  - scripts/kit-generate.mts
 bootstraps:
-  - scripts/kit-check.mjs
-  - scripts/kit-consumers.mjs
-  - scripts/kit-verify.mjs
-  - scripts/kit-refs.mjs
-  - scripts/kit-generate.mjs
+  - scripts/kit-check.mts
+  - scripts/kit-consumers.mts
+  - scripts/kit-verify.mts
+  - scripts/kit-refs.mts
+  - scripts/kit-generate.mts
+stripped:
+  - scripts/kit-check.mts
+  - scripts/kit-consumers.mts
+  - scripts/kit-generate.mts
+  - scripts/kit-proof.mts
+  - scripts/kit-refs.mts
+  - scripts/kit-verify.mts
+  - src/substrate/adapters/coverage-provider.mts
+  - src/substrate/adapters/read-recorder.mts
+  - src/substrate/adapters/source-loader.mts
+  - src/substrate/compositions/configuration-runner.mts
 dependency-exclusions:
   - from: src
     to: oracle
@@ -136,6 +147,8 @@ adapters:
     kind: external
     zones: [substrate]
     contract: {type: CompilerWorkspace}
+    globals: [process]
+    packages: [node:module]
   - module: src/substrate/adapters/compiler
     export: compilerWorkspace
     capability: filesystem
@@ -148,7 +161,7 @@ adapters:
     kind: external
     zones: [substrate]
     contract: {type: CompilerWorkspace}
-  - module: src/substrate/adapters/source-loader.mjs
+  - module: src/substrate/adapters/source-loader.mts
     export: sourceLoader
     capability: source-loading
     kind: external
@@ -211,14 +224,14 @@ adapters:
     kind: external
     zones: [substrate]
     contract: {type: Toolchain}
-  - module: src/substrate/adapters/read-recorder.mjs
+  - module: src/substrate/adapters/read-recorder.mts
     export: readRecorder
     capability: read-recording
     kind: external
     zones: [substrate]
     globals: [process]
     packages: [node:module, node:worker_threads, node:buffer]
-  - module: src/substrate/adapters/coverage-provider.mjs
+  - module: src/substrate/adapters/coverage-provider.mts
     export: coverageProvider
     capability: coverage-reporting
     kind: external
@@ -245,8 +258,9 @@ Filesystem and process-environment are real requirements of the native compiler 
 The dependency and source-fixture proofs are checked entrypoints, not rule waivers. Their test registration and assertions
 use only the declared Vitest exports. The runner is effectful; shared proof modules gain no runner permission.
 
-The launchers in `scripts/` are entrypoints: each loads one Kit composition through the source loader, which is
-JavaScript because nothing could load it otherwise. YAML parsing, URL conversion and V8 serialization compute
+The launchers in `scripts/` are entrypoints: each loads one Kit composition through the source loader. The
+launchers, the loader, the read recorder, the coverage provider and the configuration runner run as their
+stripped `.mjs` twins, since an app loads them from `node_modules`, where Node strips no types. YAML parsing, URL conversion and V8 serialization compute
 on what they are given, so they are declared pure.
 
 The temporary-project adapter owns temporary directories and writes. Locating the operating system's

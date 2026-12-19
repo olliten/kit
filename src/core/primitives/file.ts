@@ -4,6 +4,7 @@ export interface SnapshotFile {
   readonly path: string;
   readonly type: FileType;
   readonly digest?: string;
+  readonly stripped?: string;
 }
 
 export interface SourceSize {
