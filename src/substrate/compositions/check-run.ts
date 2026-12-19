@@ -9,6 +9,7 @@ import { invocationPasses } from "../../core/readings/invocation-passes.js";
 import { independentRuns } from "../../core/readings/independent-runs.js";
 import { claimRuns } from "../../core/readings/claim-runs.js";
 import { exportGroups } from "../../core/readings/export-groups.js";
+import { engineLine, engineMap } from "../../core/readings/engine-map.js";
 import { claimReach } from "../../core/readings/proof-reach.js";
 import { proofOf } from "../../core/readings/placement-of.js";
 import { paidDebt, ratchetFindings, reasonOf, startupCheckRoots, tightenedBaseline } from "../../core/readings/ratchet.js";
@@ -188,6 +189,8 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
   const splits = exportGroups(snapshot);
   if (splits.length > 0)
     stdout += `Kit groups: ${splits.length} placed modules hold two or more groups of exports imported apart; \`kit check --report\` lists them.\n`;
+  const engines = engineMap(snapshot);
+  if (engines !== undefined) stdout += engineLine(engines);
   if (!records && engagedRules(config).length > 0)
     stdout += "Kit runs: execution obligations are not established; configure a recording test command with {dir} and run `kit verify`.\n";
   if (waiting.length > 0)

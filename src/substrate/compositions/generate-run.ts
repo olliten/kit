@@ -1,9 +1,11 @@
 import type { CommandRequest, CommandResponse } from "../../core/primitives/command.js";
 import { claimInventory } from "../../core/readings/claim-inventory.js";
 import { normalizedPath } from "../../core/readings/config-values.js";
+import { engineMap, enginePage } from "../../core/readings/engine-map.js";
 import { generatedModule } from "../../core/readings/generated-module.js";
 import { twinOf } from "../../core/readings/stripped-check.js";
 import { compilerWorkspace } from "../adapters/compiler.js";
+import { readSnapshot } from "./read-snapshot.js";
 import { textFiles } from "../adapters/text-files.js";
 import { readConfig } from "./read-config.js";
 
@@ -65,6 +67,17 @@ export async function runGenerate({ engineRoot, args: given, cwd }: CommandReque
     if (textFiles.exists(target) && textFiles.read(target) === text) continue;
     textFiles.write(target, text);
     written.push(twin);
+  }
+  const engines = loaded.config.engines;
+  const measure = engines === undefined ? undefined : engineMap(readSnapshot(root, loaded.config));
+  if (engines !== undefined && measure !== undefined) {
+    const target = `${root}/${engines.map}`;
+    const page = enginePage(measure);
+    if (!textFiles.exists(target) || textFiles.read(target) !== page) {
+      textFiles.directory(target.slice(0, target.lastIndexOf("/")));
+      textFiles.write(target, page);
+      written.push(engines.map);
+    }
   }
   return {
     stdout: written.map((module) => `${module}\n`).join(""),
