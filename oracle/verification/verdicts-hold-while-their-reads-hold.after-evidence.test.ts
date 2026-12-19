@@ -29,7 +29,7 @@ test("post-test evidence is a real cache input: identical proofs reuse the check
       }, include: ["src/**/*.ts", "oracle/**/*.ts"] }),
       "kit/config.md": "```yaml\nroots: {src: [src/, oracle/], spec: spec/, oracle: oracle/}\nverify:\n  checks:\n    - {id: contracts, command: 'node check-driver.mjs {evidence}', after: tests}\n  tests:\n" +
         `    command: ${command}\n    under: oracle/\n\`\`\`\n`,
-      [module]: "export function one(): number { return 1; }\nexport function two(): number { return 2; }\n",
+      [module]: "export const counter: readonly string[] = [\"one\", \"two\"];\nexport function one(): number { return 1; }\nexport function two(): number { return 2; }\n",
       [first]: "import { one } from '../../src/core/readings/counter.ts';\nif (one() !== 1) throw new Error('one returns one');\n",
       [second]: "import { two } from '../../src/core/readings/counter.ts';\nif (two() !== 2) throw new Error('two returns two');\n",
       "spec/terms.md": "# Terms\n\n- **counter** — the two counts.\n  - Role: derived\n  - Zone: core\n  - From: []\n",
