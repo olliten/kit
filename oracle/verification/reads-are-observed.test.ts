@@ -227,3 +227,29 @@ test("a path spelling the root's own location inside the root is recorded with t
   expect(appPath(app, ".")).toBe(app);
   expect(appPath(app, "src/a.ts")).toBe(`${app}/src/a.ts`);
 });
+
+test("a check whose process registers module hooks is not kept, so an edit its hooks load is never hidden", async () => {
+  const project = temporaryProjects.open("kit-register-");
+  projects.push(project);
+  project.write({
+    ".git/HEAD": "ref: refs/heads/main\n",
+    "package.json": JSON.stringify({ type: "module" }),
+    "alias.mjs": 'import { register } from "node:module";\nregister("./hooks.mjs", import.meta.url);\n',
+    "hooks.mjs":
+      "export async function resolve(specifier, context, next) {\n" +
+      '  return specifier.startsWith("@src/") ? next(new URL(`./src/${specifier.slice(5)}`, import.meta.url).href, context) : next(specifier, context);\n' +
+      "}\n",
+    "src/a.mjs": "export const a = 1;\n",
+    "oracle/t/t.test.mjs": 'import { a } from "@src/a.mjs";\nif (a !== 1) process.exit(1);\n',
+    "spec/terms.md": "# Terms\n",
+    "kit/config.md": "```yaml\nroots: {src: src/, spec: spec/, oracle: oracle/}\nverify:\n  checks: []\n  tests:\n    command: node --import ./alias.mjs {test}\n    under: oracle/\n```\n",
+  });
+  const verify = () => runVerify({ engineRoot: project.root, args: ["--root", project.root, "--config", join(project.root, "kit/config.md")], cwd: project.root });
+  const first = await verify();
+  expect(first.exitCode).toBe(0);
+  expect(first.stdout).toContain("unobserved-module-hooks");
+  project.write({ "src/a.mjs": "export const a = 2;\n" });
+  const second = await verify();
+  expect(second.stdout).toContain('"reused":0');
+  expect(second.exitCode).not.toBe(0);
+});
