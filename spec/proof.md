@@ -131,7 +131,10 @@ application code a browser journey runs, is not. · {#proofs-reach-only-named-mo
   entrypoints, not application bootstraps. Missing or incomplete context grants no independent credit. Other
   tests retain their integration evidence. A named function none of those qualified tests runs is
   debt: proved only incidentally by another claim, or by none. A module of only types has no functions, and an
-  anonymous function belongs to the named function that holds it. · {#every-function-is-governed}
+  anonymous function belongs to the named function that holds it. A test's run names a function by its name and
+  line; a pass kept across an edit that only moved lines, such as a comment added above, names the line it ran,
+  so a run whose line no function has names the module's only function of that name, and none when two share
+  it. · {#every-function-is-governed}
   - Implementation: {{function-governance}}, {{independent-runs}}, {{execution-context}}, {{runs}}, {{claim-runs}}, {{function-recorder}}, {{finding}}, {{placement-of}}, {{proof-reach}}, {{fact-walk}}, {{compiler}}
   - Proof: {{recorded-functions}}, {{project-snapshot}}
 - Claims that share a module share its code. A named function only one claim's tests run, and that no named
