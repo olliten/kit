@@ -11,6 +11,8 @@ roots:
 terms: spec/terms.md
 claim-separator: "·"
 legacy-areas: []
+escapes:
+  scope: all
 comments:
   platforms: [Node, TypeScript, Vitest, V8, Playwright, Chromium, git]
 verify:
