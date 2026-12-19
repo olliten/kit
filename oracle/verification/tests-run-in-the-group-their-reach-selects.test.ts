@@ -116,7 +116,6 @@ const APP = {
     "```yaml\nroots: {src: src/, spec: spec/, oracle: oracle/}\nverify:\n  checks: []\n  tests:\n" +
     "    - command: node {test} browser\n      under: [tests/, other/]\n      reaching: [lib/browser]\n" +
     "    - command: node {test} unit\n      under: tests/\n```\n",
-  // The browser helper fails unless its test runs under the browser group's command.
   "lib/browser.mjs": 'if (process.argv[2] !== "browser") process.exit(1);\n',
   "lib/boot.mjs": 'import "./browser.mjs";\n',
   "lib/sum.mjs": "export const sum = 1;\n",
@@ -152,7 +151,6 @@ const BY_CAPABILITY = {
     "    - command: node {test} browser\n      under: tests/\n      capabilities: [browser-driving]\n" +
     "    - command: node {test} unit\n      under: tests/\n" +
     "adapters:\n  - {module: shell/adapters/browser.mjs, export: browser, capability: browser-driving, kind: external, zones: [shell]}\n```\n",
-  // The adapter fails unless its test runs under the browser group's command.
   "src/shell/adapters/browser.mjs": 'if (process.argv[2] !== "browser") process.exit(1);\nexport const browser = {};\n',
   "lib/boot.mjs": 'import "../src/shell/adapters/browser.mjs";\n',
   "lib/sum.mjs": "export const sum = 1;\n",
@@ -205,7 +203,6 @@ test("kit check reads each test's pass under the command of the group its reach 
   });
   expect((await runVerify(request())).exitCode).toBe(0);
   expect((await runCheck(request())).stdout).not.toContain("wait for");
-  // The test's own reads still hold, but it now runs in the first group, under whose command it has no pass yet.
   project.write({ "kit/config.md": configOf("src/core/readings/total") });
   expect((await runCheck(request())).stdout).toContain("1 tests have no current execution evidence");
   expect(JSON.parse((await runVerify(request())).stdout.split("Kit verify ")[1] ?? "{}")).toMatchObject({ ran: 1, reused: 0, failed: 0 });

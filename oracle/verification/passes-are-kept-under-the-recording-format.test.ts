@@ -17,7 +17,6 @@ const open = (prefix: string): TemporaryProject => {
   return project;
 };
 
-// A Kit outside the app: its own source, which a release changes, and a module a check of the app may load.
 function kit(release: string): string {
   const project = open("kit-release-");
   project.write({
@@ -29,7 +28,6 @@ function kit(release: string): string {
   return project.root;
 }
 
-// An app with a check that reads only its own files, a check that loads the installed Kit's code and a test.
 function app() {
   const project = open("kit-format-");
   project.write({
@@ -44,7 +42,6 @@ function app() {
     "a.txt": "a",
   });
   const root = project.root;
-  // The Kit is installed in the app, as a package link to its own directory.
   const verify = (engineRoot: string, ...flags: string[]) => {
     project.remove("node_modules/kit");
     project.directory("node_modules");
@@ -67,7 +64,6 @@ test("two Kit releases under one recording format reuse every pass that did not 
   const second = await verify(two);
   expect(lines(second.stdout)).toEqual(["passed kit-check", "reused lint", "reused test:tests/a.test.mjs"]);
   expect(summary((await verify(two)).stdout)).toMatchObject({ reused: 3, ran: 0 });
-  // Back on the first release, the check that loaded Kit holds the source it ran under then.
   expect(lines((await verify(one)).stdout)).toEqual(["reused kit-check", "reused lint", "reused test:tests/a.test.mjs"]);
 }, 120_000);
 
@@ -81,7 +77,6 @@ test("a pass is kept under the recording format, so a pass kept under another fo
   const store = evidenceStore.directory(root);
   const kept = evidenceStore.entries(store, kind);
   expect(kept).toHaveLength(1);
-  // The pass as a Kit with the next format would find it: under the next format's kind alone.
   const next = verdictKind("lint", "node lint.mjs", runtime, RECORDING_FORMAT + 1);
   expect(next).not.toBe(kind);
   for (const [index, text] of kept.entries()) evidenceStore.write(store, next, `${index}`.padStart(64, "0"), text);
@@ -105,7 +100,6 @@ test("a Kit installed among the app's packages is held by the files a run used, 
     "data.txt": "1",
     "tests/a.test.mjs": 'import { readFileSync } from "node:fs";\nreadFileSync("a.txt");\n',
     "a.txt": "a",
-    // The Kit running the gate, installed in the app: a file the check loads, and one nothing loads.
     "node_modules/kit/package.json": JSON.stringify({ name: "kit", type: "module" }),
     "node_modules/kit/src/tool.mjs": "export const tool = 1;\n",
     "node_modules/kit/src/other.mjs": "export const other = 1;\n",
@@ -118,10 +112,8 @@ test("a Kit installed among the app's packages is held by the files a run used, 
   const [pass] = evidenceStore.entries(evidenceStore.directory(root), verdictKind("kit-check", "node check.mjs", toolchain.runtime(root))).map((text) => JSON.parse(text));
   expect(Object.keys(pass.states)).toContain("node_modules/kit/src/tool.mjs");
   expect(Object.keys(pass.states).filter((key) => key === "#kit" || key.startsWith("#package:node_modules/kit"))).toEqual([]);
-  // A release that changes only a file no run used, and the lockfile's entry for Kit, reuses every pass.
   project.write({ "node_modules/kit/src/other.mjs": "export const other = 2;\n", "package-lock.json": lock("1.1.0") });
   expect((await verify("--plan")).stdout).toBe("reuse lint\nreuse kit-check\nreuse test:tests/a.test.mjs\n");
-  // One that changes a file a check loaded reruns that check alone.
   project.write({ "node_modules/kit/src/tool.mjs": "export const tool = 1; // 1.2.0\n" });
   expect((await verify("--plan")).stdout).toBe("reuse lint\nrun kit-check\nreuse test:tests/a.test.mjs\n");
 }, 120_000);

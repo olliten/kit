@@ -7,7 +7,6 @@ import { claimInventory } from "../../src/core/readings/claim-inventory.js";
 import { readSnapshot } from "../../src/substrate/compositions/read-snapshot.js";
 import { bindingFindings } from "../core/readings/binding-findings.js";
 
-// A declaration's text is proved by a-claim-has-its-text; this proof compares every other field exactly.
 const inventoryOf = (...input: Parameters<typeof claimInventory>) => {
   const inventory = claimInventory(...input);
   return { ...inventory, declarations: inventory.declarations.map(({ text: _text, ...claim }) => claim) };

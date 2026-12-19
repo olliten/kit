@@ -7,8 +7,6 @@ import { type TemporaryProject, temporaryProjects } from "../adapters/temporary-
 
 export const SMALL_CONFIG: KitConfig = { ...DEFAULT_CONFIG, ignore: SMALL_IGNORE };
 
-// The small app in a temporary project, read through a store of its own beside it, so a proof sees exactly what
-// each read reused and can compare it with a read that has no store.
 export interface SmallApp {
   readonly root: string;
   readonly store: string;
@@ -16,7 +14,6 @@ export interface SmallApp {
   remove(path: string): void;
   stored(engine?: string, config?: KitConfig): { readonly snapshot: Snapshot; readonly receipt: ExtractionReceipt };
   fresh(): Snapshot;
-  // From now on every entry the store holds reads as text that isn't an entry, as a torn or foreign file would.
   corrupt(): void;
   dispose(): void;
 }
@@ -24,7 +21,6 @@ export interface SmallApp {
 export function smallApp(files: Readonly<Record<string, string>> = SMALL_APP, shared?: string): SmallApp {
   const project: TemporaryProject = temporaryProjects.open("kit-small-");
   const app = `${project.root}/app`;
-  // The store lives outside the app, so the app's own walk never lists it.
   const store = shared ?? `${project.root}/store`;
   project.write(Object.fromEntries(Object.entries(files).map(([path, text]) => [`app/${path}`, text])));
   let unreadable = false;

@@ -73,7 +73,6 @@ test("a check's reads, listings, probes and loads are recorded in its process, i
     "main.mjs": expect.arrayContaining(["load"]),
     "worker.mjs": expect.arrayContaining(["load"]),
     "child.mjs": expect.arrayContaining(["load"]),
-    // An installed package's files are recorded as the package they fall in.
     "node_modules/pkg": ["package"],
     "node_modules/vitest": ["package"],
   });
@@ -174,7 +173,6 @@ test("loaded without being asked to record, the recorder changes nothing", async
   const project = temporaryProjects.open("kit-reads-");
   projects.push(project);
   project.write({ "probe.mjs": 'import fs from "node:fs";\nconsole.log(fs.readFileSync.toString().includes("note(") ? "wrapped" : "native");\n' });
-  // Recording is asked for by both variables; a gate recording this test sets them, so the probe clears them.
   const [result] = await processes.shells(
     [{ line: "node probe.mjs", env: { NODE_OPTIONS: `--import ${readRecorder.location}`, KIT_READS: "", KIT_ROOT: "" } }],
     project.root,
@@ -191,8 +189,6 @@ test("recordings are read as each path's uses, and each path is kept by what it 
   expect(heldPath("m.mjs#ran:")).toEqual({ path: "m.mjs", kind: false, ran: [] });
   expect(heldPath("a.txt#kind")).toEqual({ path: "a.txt", kind: true });
   expect(heldPath("odd#name.txt")).toEqual({ path: "odd#name.txt", kind: false });
-  // An installed package is kept by its lockfile path; a manifest only a loader read, without its scripts; and the
-  // lockfile only a loader read, through the packages alone.
   expect(heldKeys(pathUses(["package node_modules/@a/b\nload package.json\nload package-lock.json\nload lib/package.json\nread lib/package.json"]), new Map())).toEqual([
     "#package:node_modules/@a/b",
     "lib/package.json",
@@ -208,8 +204,6 @@ test("a path spelling the root's own location inside the root is recorded with t
   const app = join(project.root, "app");
   const reads = join(project.root, "reads");
   project.write({
-    // As Vite's resolver asks whether the root holds itself, and a Kit installed among the packages resolves from
-    // its own folder the same way.
     "app/main.mjs": [
       'import { existsSync, readFileSync } from "node:fs";',
       'import { join } from "node:path";',
@@ -224,7 +218,6 @@ test("a path spelling the root's own location inside the root is recorded with t
   const uses = await recorded(app, reads, "node main.mjs");
   expect(uses.get("#root")).toEqual(new Set(["probe"]));
   expect(uses.get("node_modules/kit/#root/node_modules/a")).toEqual(new Set(["package"]));
-  // Only the whole location is marked: a folder named as the root's last segment is the app's own.
   expect(uses.get("data/app/x.txt")).toEqual(new Set(["read"]));
   expect([...uses.keys()].filter((path) => path.includes(app.slice(1)))).toEqual([]);
   expect(heldKeys(uses, new Map())).toContain("#root#kind");

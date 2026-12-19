@@ -9,9 +9,6 @@ type NamedFunction = NonNullable<CompilerFacts["projects"][number]["functions"]>
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 
-// The named functions raw V8 coverage shows ran in each placed module, as `name@line`. Raw offsets count in the
-// code as it ran, so a function counts only where its name and line match a named function of the source:
-// code a tool transformed before running it is left to the LCOV report, which maps it back.
 function rawRuns(
   text: string,
   local: (file: string) => string,
@@ -47,9 +44,6 @@ function rawRuns(
   return ran;
 }
 
-// What each test ran, from its LCOV reports and raw V8 coverage, which also covers processes the test starts: the
-// named functions of each placed module it ran, as `name@line`. A report names a file absolutely or relative to
-// the app root.
 export function testRuns(
   reports: readonly { readonly test: string; readonly lcov: readonly string[]; readonly v8: readonly string[] }[],
   files: readonly SnapshotFile[],

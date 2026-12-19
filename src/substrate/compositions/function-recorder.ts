@@ -4,8 +4,6 @@ import type { FileScope } from "./file-scope.js";
 
 type Project = CompilerFacts["projects"][number];
 
-// The name a runtime reports for a function with a body: its own, or the binding, property or method it is
-// assigned to. A function without one is anonymous and belongs to the named function that holds it.
 function nameOf(node: ts.Node): string | null {
   if (!ts.isFunctionLike(node) || !("body" in node) || node.body === undefined) return null;
   if (ts.isConstructorDeclaration(node)) return null;
@@ -26,9 +24,6 @@ function nameOf(node: ts.Node): string | null {
   return null;
 }
 
-// The named functions of each checked source, each with an id unique in its file: the names of the named
-// functions holding it, then its own, numbered when a file repeats it. Its lines are its body's span, so what
-// it holds, anonymous or named, counts toward it.
 export function functionRecorder() {
   const functions: NonNullable<Project["functions"]>[number][] = [];
   let ids = new Map<ts.Node, string>();

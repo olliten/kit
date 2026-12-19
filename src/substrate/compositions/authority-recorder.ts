@@ -8,9 +8,6 @@ import type { SyntaxReading } from "./syntax-reading.js";
 
 type Project = CompilerFacts["projects"][number];
 
-// Where a file's code can acquire authority: the parameters of its exports and what their types grant, the
-// raw primitives, dynamic code and native members it reaches, and the ambient globals it names. Only the
-// window host has a global the worker host lacks.
 export function authorityRecorder(
   { checker, local, source }: ProgramScope,
   workerGlobals: ReadonlySet<string>,
@@ -126,7 +123,6 @@ export function authorityRecorder(
           if (member !== undefined && (nativeMember(member) || authority.length > 0)) native(node, authority);
         }
       }
-      // A cast erases which global is reached, so the authority it acquires has no identity.
       if ((ts.isAsExpression(node) || ts.isTypeAssertionExpression(node)) && globalName(node.expression) === "globalThis")
         access(node, "dynamic");
       if (ts.isNewExpression(node)) {
@@ -156,8 +152,6 @@ export function authorityRecorder(
           !(ts.isPropertyAssignment(node.parent) && node.parent.name === node)
         ) {
           const type = checker.getTypeAtLocation(node);
-          // A host function such as fetch hands out the native handles it returns, so calling it is
-          // their authority even when the caller never touches a member of the result.
           const returned =
             ts.isFunctionDeclaration(declaration) && nativeLibrary(declaration)
               ? type

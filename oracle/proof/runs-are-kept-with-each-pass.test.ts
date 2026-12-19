@@ -121,7 +121,6 @@ test("kit check retains valid per-test execution credit while missing or changed
         "```yaml\napp: sums\nroots:\n  src: src/\n  spec: spec/\n  oracle: oracle/\nterms: spec/terms.md\nverify:\n  checks: []\n  tests:\n    under: oracle/\n" +
         "    command: node --experimental-strip-types --no-warnings --test --experimental-test-coverage --test-reporter=lcov --test-reporter-destination={dir}/lcov.info {test}\n```\n",
     });
-    // Missing execution is explicit debt, never permission to suspend the execution rules.
     const awaiting = (await runCheck(request())).stdout;
     expect(awaiting).toContain("1 tests have no current execution evidence");
     expect(awaiting).not.toContain("wait for");
@@ -137,7 +136,6 @@ test("kit check retains valid per-test execution credit while missing or changed
     expect(recorded).not.toContain("wait for");
     expect(recorded).not.toContain("execution obligations are not established");
 
-    // The new test has no pass, but the existing total proof remains useful.
     project.write({
       "src/core/readings/round.ts": "export function round(value: number): number { return Math.round(value); }\n",
       "oracle/sums/rounds-down.test.ts": roundsTest,
@@ -148,7 +146,6 @@ test("kit check retains valid per-test execution credit while missing or changed
     expect(JSON.parse((await runVerify(request())).stdout.split("Kit verify ")[1] ?? "{}")).toMatchObject({ reused: 1, ran: 1, failed: 0 });
     expect((await runCheck(request())).stdout).not.toContain("wait for");
 
-    // An edit to what a test ran makes its pass stop holding.
     project.write({ "src/core/readings/total.ts": "export function total(values: readonly number[]): number { return values.length === 0 ? 0 : values.reduce((sum, value) => sum + value); }\n" });
     expect((await runCheck(request())).stdout).toContain("1 tests have no current execution evidence");
     expect(await ungoverned()).toContain("R4:ungoverned-function:src/core/readings/total.ts:total");

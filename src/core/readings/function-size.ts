@@ -10,10 +10,6 @@ export interface FunctionSizeFinding extends Finding {
   readonly lines: number;
 }
 
-// A function body too long to hold at once is read in pieces, and its parts can't be named, moved or proved
-// apart. A named function's span includes everything it holds, so code moved into an inline closure, or a named
-// one, stays its weight; only code moved out of the body leaves it. Tests are left out, since a test's cases
-// are read one at a time. With no limit declared, nothing is measured, since a fitting limit depends on the app.
 export function functionSize(snapshot: Snapshot): FunctionSizeFinding[] {
   const { srcRoot, layerNames, layout, limits } = snapshot.config;
   if (limits === undefined) return [];

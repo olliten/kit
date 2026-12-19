@@ -16,6 +16,7 @@ A config's YAML fence declares only these keys. Any other key, at any level, is 
 | `claim-separator` | The text that separates a claim's promise from its anchor, such as `·`. |
 | `ignore` | Relative paths the walk never lists or reads; an import into one is an error. |
 | `exceptions` | Exact executable entrypoints outside every zone. |
+| `comments.platforms` | The platform names a `platform:` comment may name, such as `[iOS, Safari, Node]`. |
 | `limits.functionLines` | The most lines a named function's body may span; without it no function is measured. |
 | `measures` | A ceiling for each named measure, as `<name>: {ceiling: <whole number from zero>}`; a measured finding the baseline records nothing for is admitted while each of its measures is within its ceiling. |
 | `rules` | Rules switched off, each the rule's name mapped to `off` and the reason, such as `excerpt-cohesion: {off: <reason>}`; only `ungoverned-function` and `excerpt-cohesion` may be, and a switched-off rule reports no finding. The authority rules `native-authority` and `ambient-global` may instead be scoped to production code, as `native-authority: {tests: off, reason: <reason>}`: the rule then reports nothing on a test file (`<name>.test.<extension>`) and everything else as before. |
@@ -203,6 +204,35 @@ fits depends on the app.
 A placed function over the limit is a violation. A legacy one is debt whose baseline entry records its lines,
 such as `"R3:function-size:src/old/plan.ts:plan": { "lines": 140 }`: it fails when it grows past them or when
 the baseline records none, and `--tighten` lowers the record when it shrinks.
+
+## Comments
+
+```yaml
+comments:
+  platforms: [iOS, Safari, WebKit, Chrome, Firefox, Android, Node]
+```
+
+A comment is one line of at most 100 characters that starts with exactly one headline:
+
+| Headline | Its shape | Example |
+| --- | --- | --- |
+| `cost:` | a number with a unit (`ms`, `s`, `KB`, `MB`, `items`, `ops`, `×`, `%`, …) | `// cost: one pass, since a year of steps is 40 MB` |
+| `platform:` | names an entry of `comments.platforms` | `// platform: Safari fires blur before the click lands` |
+| `order:` | "… before …" | `// order: read the config before the snapshot` |
+| `workaround:` | an issue URL | `// workaround: https://github.com/microsoft/TypeScript/issues/9998` |
+
+A tool directive passes with its reason: `// @ts-expect-error <reason>`, `// biome-ignore <rule>: <reason>`,
+`// eslint-disable-next-line <rule> -- <reason>`; `eslint-enable` needs none, `@ts-ignore` is refused, and a
+triple-slash `/// <reference … />` passes. In a JavaScript file, a JSDoc of type tags alone (`@type`, `@param`,
+`@returns`, `@typedef`, `@template`, …) is the file's types and passes; a word of prose in it does not.
+
+Every other comment fails: a block or JSDoc, a CSS comment, a run of line comments on adjacent lines, and a
+comment without a headline. Comments are the scanner's, so a string, a template or a regular expression holding
+`//` is none, and a shebang is none. Every source, style and test file under a code root, the proof root or a
+legacy location is held, placed or not, as one finding per file, `R3:comment-shape:<path>`, whose measure
+`comment-lines` counts the lines of its failing comments. A first baseline records what each file owes; the
+measure may only shrink, and a file the baseline records nothing for starts exact. Citations, `{#anchor}`,
+`[[topic]]`, `{{term}}`, a `.md` path or a module identity, stay a violation in a placed module or a proof.
 
 ## Measure ceilings
 

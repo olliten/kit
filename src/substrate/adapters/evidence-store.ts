@@ -3,19 +3,13 @@ import { homedir } from "node:os";
 import { createHash } from "node:crypto";
 import { basename, dirname, join, resolve } from "node:path";
 
-// Where what a machine learns about an app is kept between runs: one file per key, so writers never contend
-// for an index, and the least recently used are evicted past a limit.
 export interface EvidenceStore {
   directory(root: string): string;
   read(store: string, kind: string, key: string): string | undefined;
   write(store: string, kind: string, key: string, text: string): void;
-  // Every entry of one kind, each as its text.
   entries(store: string, kind: string): string[];
-  // Every entry of one kind, most recently used first, each as its key and a read of its text (undefined when
-  // another run evicted it meanwhile), so a reader that stops at the first it needs reads no more.
   newest(store: string, kind: string): { readonly key: string; text(): string | undefined }[];
   prune(store: string): void;
-  // The store as one reader and writer of its entries, as extraction takes it.
   at(store: string): {
     read(kind: string, key: string): string | undefined;
     write(kind: string, key: string, text: string): void;
@@ -51,7 +45,6 @@ function files(directory: string): { readonly path: string; readonly bytes: numb
 }
 
 export const evidenceStore: EvidenceStore = {
-  // Worktrees of one repository share the store through the common Git directory; outside Git it is per root.
   directory(root) {
     for (let directory = resolve(root); ; directory = dirname(directory)) {
       const dotGit = join(directory, ".git");
@@ -71,7 +64,6 @@ export const evidenceStore: EvidenceStore = {
     const name = createHash("sha256").update(resolve(root)).digest("hex");
     return join(process.env["XDG_CACHE_HOME"] || join(homedir(), ".cache"), "kit", name);
   },
-  // A read marks the entry used, so eviction keeps what runs keep asking for.
   read(store, kind, key) {
     const path = pathOf(store, kind, key);
     let text;
@@ -84,12 +76,9 @@ export const evidenceStore: EvidenceStore = {
     try {
       utimesSync(path, now, now);
     } catch {
-      // An entry another run evicted meanwhile was still read whole.
     }
     return text;
   },
-  // Written beside its place and renamed into it, so a reader never sees half an entry; a key names its content,
-  // so two writers of one key write the same thing.
   write(store, kind, key, text) {
     const path = pathOf(store, kind, key);
     mkdirSync(dirname(path), { recursive: true });

@@ -6,8 +6,6 @@ import type { SyntaxReading } from "./syntax-reading.js";
 
 type TermFacts = NonNullable<CompilerFacts["projects"][number]["termFacts"]>;
 
-// What the glossary checks read of a source file: whether it holds only facts (types, imports and literal
-// constants), and the properties of each type it declares with the types their annotations name.
 export function termRecorder({ checker }: ProgramScope, { literal, annotation }: SyntaxReading) {
   const sources: TermFacts["sources"][number][] = [];
   const types: TermFacts["types"][number][] = [];

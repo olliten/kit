@@ -13,9 +13,6 @@ afterEach(() => {
   for (const project of projects.splice(0)) project.dispose();
 });
 
-// A runner for several test files, as vitest is to Kit: it forks a process per file and sends it the file, as
-// vitest's worker message does, writes each file's result and executed script as Kit's provider does, and holds
-// the invocation a while, so what overlaps it shows. Each start and end is stamped outside the app.
 const RUNNER = [
   'import { fork } from "node:child_process";',
   'import { appendFileSync, mkdirSync, writeFileSync } from "node:fs";',
@@ -46,7 +43,6 @@ const WORKER = [
   'process.on("message", (message) => process.exit(readFileSync(message.task.files[0], "utf8").includes("fail") ? 1 : 0));',
   "",
 ].join("\n");
-// A whole-tree check that holds a while and exits as told.
 const STAMP = [
   'import { appendFileSync } from "node:fs";',
   "const [stamps, label, wait, code] = process.argv.slice(2);",
@@ -80,7 +76,6 @@ function app(tests: number) {
   const group = `  tests:\n    command: ${command}\n    under: tests/\n`;
   const verify = (...flags: string[]) =>
     runVerify({ engineRoot: project.root, args: ["--root", project.root, "--config", join(project.root, "kit/config.md"), ...flags], cwd: project.root });
-  // Each command's start and end, and, from them, the most of the capacity that ran at once.
   const stamped = (): Stamp[] => {
     const lines = textFiles.exists(stamps) ? textFiles.read(stamps).split("\n").filter(Boolean) : [];
     textFiles.write(stamps, "");
@@ -103,7 +98,6 @@ function app(tests: number) {
 
 const summary = (stdout: string) => JSON.parse(stdout.slice(stdout.indexOf("Kit verify ") + 11));
 const overlap = (a: Stamp, b: Stamp): boolean => a.start < b.end && b.start < a.end;
-// The most of the capacity taken at once: a chunk takes half of it, any other command one.
 const peak = (stamps: readonly Stamp[], capacity: number): number =>
   Math.max(
     ...stamps.map((at) =>
@@ -125,7 +119,6 @@ test("a chunk starts while another finishes, within the capacity, and each test 
   if (first === undefined || second === undefined || third === undefined) throw new Error("three chunks ran");
   expect(overlap(first, second)).toBe(true);
   expect(peak(stamps, 4)).toBeLessThanOrEqual(4);
-  // A test of the second chunk, run beside the first, keeps its own file and the runner's, not another test's.
   expect(kept("tests/t100.test.mjs")).toEqual(["runner.mjs", "tests/t100.test.mjs", "worker.mjs"]);
   project.write({ "tests/t100.test.mjs": "export const edited = 1;\n" });
   const planned = (await verify("--plan")).stdout.split("\n").filter((line) => line.startsWith("run "));
@@ -160,7 +153,6 @@ test("a check starts once the checks it needs have passed, others run beside the
   expect(after.start).toBeGreaterThanOrEqual(build.end);
   expect(overlap(build, beside)).toBe(true);
 
-  // A check whose pass still holds is reused whatever its needs did, so this one is changed.
   configure(`  capacity: 4\n  checks:\n${check("build", 0, 1)}${check("after", 1, 0, ["build"])}${check("beside", 0)}`);
   const failed = await verify();
   expect(failed.exitCode).toBe(1);

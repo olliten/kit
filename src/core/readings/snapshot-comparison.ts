@@ -1,5 +1,3 @@
-// Two snapshots are the same when their graphs are, without expanding shared references into JSON text. The
-// compiler numbers well-known symbols per process, so names differing only in that number are the same.
 export function sameSnapshot(first: unknown, second: unknown): boolean {
   const pairs = new WeakMap<object, WeakSet<object>>();
   const name = (value: string): string => value.replace(/^__@([\w$]+)@\d+$/, "__@$1");

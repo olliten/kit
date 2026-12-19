@@ -34,12 +34,6 @@ function baselineTexts(path: string, optional: boolean): { path: string; text: s
     .map((entry) => ({ path: `${path}/${entry.name}`, text: textFiles.read(`${path}/${entry.name}`) }));
 }
 
-// `kit check`: read the governed root, run every rule, and fail on what the baseline doesn't hold. Facts read
-// before are reused while what they depend on is unchanged; `--fresh` reads everything again and stores nothing.
-// What each test ran comes from the passes `kit verify` kept, while each still holds.
-// A baseline entry whose debt is paid fails until `--tighten` shrinks the baseline to what is left. `--report`
-// prints the findings and the paid entries, each with the reason its entry carries. A pending finding is one
-// stdout line with its declared reason, and never fails.
 export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promise<CommandResponse> {
   let stdout = "";
   let stderr = "";
@@ -68,8 +62,6 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
         },
   );
   if (!args.includes("--fresh")) evidenceStore.prune(store);
-  // Missing recording is missing proof, never permission to suspend an enabled execution rule. Each test's pass
-  // belongs to the command of the group `kit verify` chose for it.
   const groups = config.verify?.tests ?? [];
   const records = groups.length > 0 && groups.every((group) => group.command.includes("{dir}"));
   const runtime = toolchain.runtime(root);
@@ -107,8 +99,6 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
       if (passes.get(test) === undefined)
         return { stdout, stderr: `Kit evidence: ${test}'s inputs changed since this invocation ran.\n`, exitCode: 2 };
   const { runs, waiting } = keptRuns(passes);
-  // Missing attribution must not look like a paid cohesion obligation. Preserve only the affected modules'
-  // existing cohesion entries; ungoverned functions still produce findings from the sparse evidence.
   const independent = independentRuns(snapshot, runs);
   const uncaptured = tests.filter((test) => !Object.hasOwn(independent.tests, test));
   const uncertain = new Set(uncaptured.flatMap((test) => {
@@ -122,7 +112,6 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
     ).map(({ module }) => `R4:excerpt-cohesion:${module}:`),
     ...(["ungoverned-function", "excerpt-cohesion"] as const)
       .filter((rule) => config.rules?.[rule] !== undefined).map((rule) => `R4:${rule}:`),
-    // A test with no pass recorded nothing this run can read, so its measures' entries are not judged paid.
     ...tests.filter((test) => passes.get(test) === undefined).map(measureKeyPrefix),
   ];
   const read = stopwatch.now();
@@ -130,10 +119,7 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
   const receipt = { ...extraction, seconds: (read - started) / 1000, checkSeconds: (stopwatch.now() - read) / 1000 };
   const checked = { result, receipt };
   const { placedPaths, imports, requiredLimits } = checked.result;
-  // What each test's pass recorded is measured debt beside what the rules find, replayed alike from a reused pass.
   const findings = [...checked.result.findings, ...measureFindings(passes)];
-  // A baseline is one file of debt keys, or a directory of one such file per finding path. The report reads it
-  // only for the reasons its entries carry, so a report needs none.
   const single = baselinePath.endsWith(".json");
   const report = args.includes("--report");
   const kept = baselineTexts(baselinePath, report || !single);
@@ -163,14 +149,11 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
       const text = JSON.stringify(tightened, null, 2) + "\n";
       if (text !== JSON.stringify(recorded, null, 2) + "\n") textFiles.write(baselinePath, text);
     } else {
-      // Only the files whose keys changed are rewritten, and a file left with no keys is removed.
       const files = baselineFiles(baselinePath, tightened);
       for (const { path } of kept) if (!files.has(path)) textFiles.remove(path);
       for (const [path, text] of files) if (kept.find((file) => file.path === path)?.text !== text) textFiles.write(path, text);
     }
   }
-  // Paid debt is judged on the baseline as this run leaves it, so tightening clears it. A key that already
-  // fails for another reason shows that failure's fix alone.
   const failing = new Set(failures.map((item) => item.debtKey));
   const paid = paidDebt(left, findings, resting).filter((item) => !failing.has(item.debtKey));
   const counts: Record<string, number> = {};

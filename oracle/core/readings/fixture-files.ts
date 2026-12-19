@@ -1,8 +1,6 @@
 import type { CompilerOptions } from "typescript";
 import { DEFAULT_CONFIG, type KitConfig } from "../../../src/core/primitives/default-config.js";
 
-// The files of a compiler fixture: a strict project over the declared code roots and legacy locations, with
-// the given sources.
 export function fixtureFiles(
   files: Readonly<Record<string, string>>,
   config: Partial<KitConfig> = {},

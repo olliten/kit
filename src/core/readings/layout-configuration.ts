@@ -1,6 +1,5 @@
 import { isRecord, isText, relativeLocation } from "./config-values.js";
 
-// The layout an app opts into: existing legacy locations, each a relative file or directory without patterns.
 export function configuredLayout(declaration: unknown): { readonly legacy: readonly string[] } {
   const legacy = isRecord(declaration) ? declaration["legacy"] : undefined;
   if (!isRecord(declaration) || Object.keys(declaration).some((key) => key !== "legacy") || !Array.isArray(legacy))

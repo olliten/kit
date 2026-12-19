@@ -10,8 +10,6 @@ const appPath = (path: unknown): path is string =>
 const keys = (value: Readonly<Record<string, unknown>>, allowed: readonly string[]): boolean =>
   Object.keys(value).every((key) => allowed.includes(key));
 
-// A map artifact is the app's word for which served bytes are its code, so anything it cannot state exactly is
-// no artifact: a capture given one is incomplete rather than attributed by guess.
 export function browserMapOf(value: unknown): BrowserMapArtifact | undefined {
   if (!record(value) || value["version"] !== 1 || !keys(value, ["version", "scripts", "external"])) return undefined;
   const scripts = value["scripts"];

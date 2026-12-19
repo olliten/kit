@@ -6,7 +6,6 @@ afterEach(() => {
   for (const app of apps.splice(0)) app.dispose();
 });
 
-// A fixed seed, so a failure replays; each step picks one edit, inside or outside what extraction reads.
 function random(seed: number): () => number {
   let state = seed >>> 0;
   return () => {
@@ -31,8 +30,6 @@ const EDITS: readonly ((app: SmallApp, n: number) => void)[] = [
       "src/core/readings/double.ts",
       `import type { Shape } from "a";\nimport { value } from "../primitives/value.js";\nexport const double = (shape: Shape): number => shape.n * value * ${n};\n`,
     ),
-  // Bodies the test may or may not follow, behind an outline that stays the same: one reaches another module or
-  // not, and one writes into a binding of its module or not.
   (app, n) =>
     app.put(
       "src/core/readings/double.ts",
@@ -63,6 +60,5 @@ test("over seeded random edits, a read through the store always equals a read wi
     reused += receipt.files.reused;
     expect(snapshot).toEqual(app.fresh());
   }
-  // The walk proves equivalence on both paths: steps reused facts, and steps computed them.
   expect(reused).toBeGreaterThan(0);
 }, 600_000);

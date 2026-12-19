@@ -1,5 +1,3 @@
-// A line `- **<term>** — <meaning>` of the terms file, optionally ending `Retired: <word>, <word>.`:
-// the retired words this term replaces. `line` is 1-based.
 export interface SpecTerm {
   readonly term: string;
   readonly meaning: string;

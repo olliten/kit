@@ -1,6 +1,5 @@
 import { createHash } from "node:crypto";
 
-// Text chunks must keep each UTF-16 surrogate pair together so their UTF-8 bytes match the complete text.
 export const digest = (value: string | Uint8Array | Iterable<string>): string => {
   const hash = createHash("sha256");
   if (typeof value === "string" || value instanceof Uint8Array) hash.update(value);
@@ -8,11 +7,6 @@ export const digest = (value: string | Uint8Array | Iterable<string>): string =>
   return hash.digest("hex");
 };
 
-// What every fact of one compiler project depends on besides the files a fact's own file imports: the Kit that
-// reads it, the compiler, the config, the project's options, every declaration file the program loads, every
-// file that declares globals or ambient modules, and the adapter modules whose exports name the registered
-// contracts. A file that uses a contract imports it, so what the contract's own module imports is in that file's
-// closure already; holding the adapters' closures here would make most edits re-read the whole project.
 export interface ProjectInputs {
   readonly engine: string;
   readonly typescript: string;
@@ -42,8 +36,6 @@ export function projectKey(inputs: ProjectInputs): string {
   );
 }
 
-// Each file and every file its imports reach, transitively. A fact about a file depends only on these and on
-// its project, so a change recomputes exactly the files whose closure holds it.
 export function importClosures(files: readonly string[], edges: ReadonlyMap<string, readonly string[]>): Map<string, string[]> {
   const closures = new Map<string, string[]>();
   for (const file of files) {
@@ -60,9 +52,6 @@ export function importClosures(files: readonly string[], edges: ReadonlyMap<stri
   return closures;
 }
 
-// The key of one file's facts: its project's key, its own content, and the outline of every other file its
-// imports reach, since what another file lends a fact is its declarations, not the bodies of functions whose
-// return type it declares. A test's reach keys on its test the same way, and names the files whose code it followed besides.
 export function factsKey(
   project: string,
   file: string,

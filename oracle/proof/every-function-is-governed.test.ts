@@ -30,8 +30,6 @@ function snapshot(): Snapshot {
   };
 }
 
-// These fixtures describe independently recorded runs. Tests of missing/incomplete recording call the
-// public reading directly, rather than receiving this fixture's complete context.
 function functionGovernance(value: Snapshot, runs: Runs) {
   return readGovernance(value, {
     ...runs,
@@ -78,7 +76,6 @@ const startup = "src/start.ts";
 const allFunctions = ["total@1", "average@4", "half@5"];
 type Edge = { readonly from: string; readonly to: string; readonly typeOnly?: boolean };
 
-// Both projections contain erased edges, so only compiler-established runtime imports exclude a proof.
 function graph(edges: readonly Edge[], fallback = false, declared: readonly string[] = [startup]): Snapshot {
   const base = snapshot();
   const project = base.compiler?.projects[0];

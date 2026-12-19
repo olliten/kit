@@ -9,8 +9,6 @@ const sourcePath = (path: string): boolean =>
 
 const executable = (path: string): boolean => /\.[cm]?[jt]sx?$/.test(path) && !path.split("/").includes("node_modules");
 
-// A context supplied by a recorder must describe original sources inside the governed root. Unknown contexts
-// remain unqualified rather than being guessed from coverage, which lists only code that happened to run.
 export function executionContextOf(value: unknown): ExecutionContext | undefined {
   if (!record(value) || typeof value["complete"] !== "boolean" || typeof value["runtime"] !== "string" || !value["runtime"])
     return undefined;
@@ -19,9 +17,6 @@ export function executionContextOf(value: unknown): ExecutionContext | undefined
   return { complete: value["complete"], loaded: [...new Set<string>(loaded)].sort(), runtime: value["runtime"] };
 }
 
-// Attributable Node loads and complete supplemental runtime captures form one proof's context. Shared runner
-// coverage belongs to no individual proof and must not be passed here. Browser capture supplies original-source
-// context separately; an LCOV report alone cannot establish everything a page loaded.
 export function executionContext(
   uses: ReadonlyMap<string, ReadonlySet<string>>,
   v8: readonly string[],

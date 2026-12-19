@@ -4,8 +4,6 @@ import { projectSnapshot } from "../core/readings/project-snapshot.js";
 import { recordedAuthority } from "../substrate/compositions/recorded-authority.js";
 import { recordedImports } from "../substrate/compositions/recorded-imports.js";
 
-// The globals and accesses a fixture records, and what the core composition it hands a callback is found to
-// take; a fixture that doesn't compile throws.
 function inspect(source: string, declarations: Readonly<Record<string, string>> = {}) {
   const files = {
     "tsconfig.json": JSON.stringify({

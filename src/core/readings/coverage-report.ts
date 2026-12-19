@@ -1,5 +1,3 @@
-// One source file of an LCOV report: the named functions it lists, by the line each starts on, and how often
-// each ran. Runtimes number their anonymous functions, which belong to the named function holding them.
 export interface CoveredFile {
   readonly file: string;
   readonly functions: readonly { readonly name: string; readonly line: number; readonly count: number }[];
@@ -7,8 +5,6 @@ export interface CoveredFile {
 
 const ANONYMOUS = /^\(?anonymous_\d+\)?$/;
 
-// Every function an LCOV report lists for each file, anonymous ones too. A count is matched to its function by
-// name in order, so a file that names two functions alike pairs each count with its own line.
 function lcovFunctions(text: string): { readonly file: string; readonly functions: readonly { readonly name: string; readonly line: number; readonly count: number }[] }[] {
   const files: { file: string; functions: { name: string; line: number; count: number }[] }[] = [];
   let file: string | null = null;
@@ -38,13 +34,10 @@ function lcovFunctions(text: string): { readonly file: string; readonly function
   return files;
 }
 
-// An LCOV report as its files and their named functions.
 export function coverageReport(text: string): CoveredFile[] {
   return lcovFunctions(text).map(({ file, functions }) => ({ file, functions: functions.filter((fn) => !ANONYMOUS.test(fn.name)) }));
 }
 
-// The start line of every function an LCOV report shows ran, anonymous ones too, for each file it lists: a file
-// it lists ran its top level even when no function of it ran.
 export function ranLines(text: string): { readonly file: string; readonly lines: readonly number[] }[] {
   return lcovFunctions(text).map(({ file, functions }) => ({ file, lines: functions.filter((fn) => fn.count > 0).map((fn) => fn.line) }));
 }

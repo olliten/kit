@@ -1,17 +1,9 @@
 import { spawnSync } from "node:child_process";
 
-// One ref of a repository's `origin` as a store shared by every clone, through git alone: a read fetches the tip,
-// and an advance pushes a commit on the tip it expects without force, so the remote takes it only while the tip
-// is still that one. Any failure other than a moved tip throws, with what git said.
 export interface GitRefs {
-  // The ref's tip, fetched, and each file of its tree with its blob; null when origin has no such ref.
   read(root: string, ref: string): { readonly tip: string; readonly files: readonly { readonly path: string; readonly blob: string }[] } | null;
-  // Removes the clone's copies of every other ref beside these, such as earlier days' refs no reading asks for again.
   forget(root: string, kept: readonly string[]): void;
-  // Each blob's text, in the order asked.
   texts(root: string, blobs: readonly string[]): string[];
-  // A commit whose tree is `expected`'s (empty when null) with `files` added, pushed to the ref: the new tip, or
-  // null when the ref had moved from `expected`.
   advance(
     root: string,
     ref: string,
@@ -21,7 +13,6 @@ export interface GitRefs {
   ): string | null;
 }
 
-// A credential prompt would hang a gate that has no one to answer it.
 const ENV = { ...process.env, GIT_TERMINAL_PROMPT: "0" };
 
 function git(root: string, args: readonly string[], input?: string | Buffer): { stdout: Buffer; stderr: string; status: number | null } {
@@ -29,7 +20,6 @@ function git(root: string, args: readonly string[], input?: string | Buffer): { 
   return { stdout: result.stdout ?? Buffer.alloc(0), stderr: `${result.stderr?.toString("utf8") ?? ""}${result.error?.message ?? ""}`, status: result.status };
 }
 
-// What git said, on one line.
 const said = (stderr: string): string =>
   stderr
     .split("\n")
@@ -43,12 +33,9 @@ function output(root: string, args: readonly string[], input?: string | Buffer):
   return result.stdout.toString("utf8");
 }
 
-// A push the remote refused because the ref is no longer the expected tip: locally a non-fast-forward, and on a
-// hosted remote also a lost lock on the ref. A refusal for permission or by a hook is not one.
 const lostRace = (stderr: string): boolean =>
   /\[rejected\]|non-fast-forward|fetch first/.test(stderr) || /\[remote rejected\][^\n]*cannot lock ref[^\n]*but expected/.test(stderr);
 
-// Where a fetched tip is kept in the clone, so its objects outlive the fetch.
 const mirror = (ref: string): string => `refs/kit-shared/${ref.replace(/^refs\//, "")}`;
 
 export const gitRefs: GitRefs = {
@@ -97,7 +84,6 @@ export const gitRefs: GitRefs = {
     return texts;
   },
   advance(root, ref, expected, files, message) {
-    // The commit is built in one fast-import on a scratch ref of this process, from the expected tip's tree.
     const scratch = `refs/kit-shared/scratch/${process.pid}`;
     const parts: Buffer[] = [];
     const add = (text: string): void => {
@@ -115,7 +101,6 @@ export const gitRefs: GitRefs = {
     output(root, ["fast-import", "--quiet", "--force", "--date-format=now", "--done"], Buffer.concat(parts));
     const commit = output(root, ["rev-parse", scratch]).trim();
     output(root, ["update-ref", "-d", scratch]);
-    // The consumer's normal Git hooks retain authority over publication.
     const push = git(root, ["push", "--quiet", "origin", `${commit}:${ref}`]);
     if (push.status === 0) return commit;
     if (lostRace(push.stderr)) return null;

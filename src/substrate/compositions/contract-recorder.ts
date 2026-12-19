@@ -8,9 +8,6 @@ import type { NativeReading } from "./native-reading.js";
 
 type Project = CompilerFacts["projects"][number];
 
-// The contracts a file declares, with their operations, ports and native authority, and the values it
-// constructs of a named type: an object literal, or a class implementing an interface, which constructs that
-// interface's values as a literal does.
 export function contractRecorder(
   { checker }: ProgramScope,
   { nativeContract }: NativeReading,

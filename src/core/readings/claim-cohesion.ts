@@ -2,10 +2,6 @@ import type { Snapshot } from "../primitives/snapshot.js";
 import { type Finding, byDebtKey, finding } from "./finding.js";
 import { claimReach, moduleHomes } from "./proof-reach.js";
 
-// Two claims that share no code should not share a file, or agents working on them collide for nothing. So
-// when the claims naming a module fall into groups whose tests use disjoint declarations of it, the module is
-// several modules. A module of only types links no claims, and a test that can't be followed precisely into a
-// module uses all of it.
 export function claimCohesion(snapshot: Snapshot): Finding[] {
   const homes = moduleHomes(snapshot);
   const reached = claimReach(snapshot);

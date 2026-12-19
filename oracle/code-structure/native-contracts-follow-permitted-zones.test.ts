@@ -12,8 +12,6 @@ import { recordedAuthority } from "../substrate/compositions/recorded-authority.
 import { recordedContracts } from "../substrate/compositions/recorded-contracts.js";
 import { recordedImports } from "../substrate/compositions/recorded-imports.js";
 
-// What each module of a fixture holds and the zone rules over it, with the behaviour the core may not take; a
-// fixture that doesn't compile throws. No fixture has legacy code, so no edge crosses placement.
 function zoneFindings(files: Readonly<Record<string, string>>, adapters: NonNullable<KitConfig["adapters"]>) {
   const config = { adapters };
   const snapshot = projectSnapshot(

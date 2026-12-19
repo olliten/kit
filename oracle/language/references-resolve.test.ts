@@ -11,7 +11,6 @@ import {
 import { termInventory } from "../../src/core/readings/term-inventory.js";
 import { bindingFindings } from "../core/readings/binding-findings.js";
 
-// A declaration's text is proved by a-claim-has-its-text; this proof compares every other field exactly.
 const inventoryOf = (...input: Parameters<typeof claimInventory>) => {
   const inventory = claimInventory(...input);
   return { ...inventory, declarations: inventory.declarations.map(({ text: _text, ...claim }) => claim) };
@@ -32,8 +31,6 @@ function snapshot(
   };
 }
 
-// Spec documents read as a snapshot holds them: each file's markers come from its raw text, and the terms
-// file contributes its terms and the prose around their definitions.
 function readDocuments(documents: Readonly<Record<string, string>>): Snapshot {
   const terms = termInventory(documents[DEFAULT_CONFIG.termsFile] ?? "");
   return {
@@ -212,7 +209,6 @@ test("case-insensitive term duplicates remain ambiguous", () => {
 });
 
 test("reading markup preserves real reference spelling and source lines", () => {
-  // A topic written as a reader would: references in prose, beside code spans and fences that hold none.
   const text = [
     "# Planning",
     "",

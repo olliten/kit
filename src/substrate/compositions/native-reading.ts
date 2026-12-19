@@ -6,9 +6,7 @@ import type { ProgramScope } from "../primitives/program-scope.js";
 type Project = CompilerFacts["projects"][number];
 export type NativeAuthority = NonNullable<Project["parameters"][number]["nativeAuthority"]>[number];
 
-/** The host types that are values: they parse, format or transcode what they are given and do no I/O. */
 const VALUE_TYPES: readonly string[] = ["URL", "URLSearchParams", "TextEncoder", "TextDecoder"];
-/** The static members of a value type's constructor that are as pure as its instances. */
 export const VALUE_STATICS: readonly string[] = ["canParse", "parse"];
 const HOST_DECLARATIONS = /(?:^|\/)node_modules\/@types\/node\//;
 
@@ -17,8 +15,6 @@ export const referenceType = (type: ts.Type): type is ts.TypeReference =>
   typeof type.objectFlags === "number" &&
   (type.objectFlags & ts.ObjectFlags.Reference) !== 0;
 
-// What host authority the checker says a type or member reaches: the DOM or host declaration that roots it,
-// its bases, and whether only a window host has it. A value type such as URL reaches none.
 export function nativeReading({ program, checker, local, workerTypes }: ProgramScope) {
   type NativeType = NativeAuthority["root"];
   const nativeLibrary = (node: ts.Node): boolean =>
@@ -27,14 +23,10 @@ export function nativeReading({ program, checker, local, workerTypes }: ProgramS
   const hostDeclaration = (node: ts.Node): boolean =>
     program.isSourceFileDefaultLibrary(node.getSourceFile()) ||
     HOST_DECLARATIONS.test(node.getSourceFile().fileName);
-  // Only the host's own declaration of a value type is a value; a project's own augmentation of it is
-  // behaviour like any other.
   const hostValue = (symbol: ts.Symbol | undefined): boolean =>
     symbol !== undefined &&
     VALUE_TYPES.includes(symbol.name) &&
     symbol.declarations?.some(hostDeclaration) === true;
-  // A value type's own members, and the pure statics of its constructor, are data access. Every other
-  // static, such as the object-URL registry on URL, stays native.
   const valueMember = (node: ts.Node): boolean => {
     if (!hostDeclaration(node)) return false;
     const owner = node.parent;
@@ -74,8 +66,6 @@ export function nativeReading({ program, checker, local, workerTypes }: ProgramS
       (node) =>
         nativeLibrary(node) && (ts.isInterfaceDeclaration(node) || ts.isClassDeclaration(node)),
     );
-    // Constructor-backed Window objects can mutate the document through properties alone. Plain
-    // option dictionaries have no host value declaration and remain supplied data.
     const windowObject = symbol !== undefined && !workerTypes.has(symbol.name) &&
       symbol.declarations?.some((node) => nativeLibrary(node) && ts.isVariableDeclaration(node)) === true;
     return declaration !== undefined &&

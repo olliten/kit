@@ -26,9 +26,6 @@ import { heldKey, holding } from "../../core/readings/verdict-reuse.js";
 type Project = CompilerFacts["projects"][number];
 type Diagnostic = Project["diagnostics"][number];
 
-// What later steps need of a project once its program is released: its options, the files it compiles and
-// their module formats, which decide how their non-relative imports resolve, and the sizes of the sources it
-// compiles. Holding every project's program until the end held every checker at once.
 export interface Scope {
   readonly directory: string;
   readonly file: string;
@@ -37,7 +34,6 @@ export interface Scope {
   readonly sizes: ReadonlyMap<string, SourceSize>;
 }
 
-// What every project of one app shares while its facts are read.
 export interface AppContext {
   readonly appRoot: string;
   readonly config: KitConfig;
@@ -53,11 +49,9 @@ export interface AppContext {
   readonly workerGlobals: ReadonlySet<string>;
 }
 
-// Where facts read before are kept, by the key of what they depend on.
 export interface FactReuse {
   read(kind: string, key: string): string | undefined;
   write(kind: string, key: string, text: string): void;
-  // Every entry of one kind, each as its text.
   entries(kind: string): readonly string[];
 }
 
@@ -86,8 +80,6 @@ const category = (diagnostic: ts.Diagnostic): Diagnostic["category"] =>
         ? "suggestion"
         : "message";
 
-// The module specifiers a file names anywhere: imports, re-exports, `import =`, `import()`, `require()` and
-// `import("…")` types.
 function specifiersOf(sf: ts.SourceFile): ts.StringLiteralLike[] {
   const found: ts.StringLiteralLike[] = [];
   const visit = (node: ts.Node): void => {
@@ -108,9 +100,6 @@ function specifiersOf(sf: ts.SourceFile): ts.StringLiteralLike[] {
   return found;
 }
 
-// What a file lends the files that import it: its text without the bodies of functions whose return type it
-// declares, which no importer's types can see. A body whose return type is inferred stays, since the type is
-// the body's. Initializers stay too, since readings follow a constant to what it holds.
 function outlineOf(sf: ts.SourceFile): string {
   const cuts: (readonly [number, number])[] = [];
   const visit = (node: ts.Node): void => {
@@ -138,7 +127,6 @@ function outlineOf(sf: ts.SourceFile): string {
   return digest(outline + sf.text.slice(at));
 }
 
-// A file that declares globals or ambient modules changes what every file of its program means.
 const declaresGlobals = (sf: ts.SourceFile): boolean =>
   !ts.isExternalModule(sf) ||
   sf.statements.some(
@@ -151,9 +139,6 @@ const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 const byIdentity = (a: { readonly file: string; readonly name: string }, b: { readonly file: string; readonly name: string }): number =>
   byText(a.file, b.file) || byText(a.name, b.name);
 
-// The compiler lists a type's members and a union's parts in the order it happened to create them, which depends
-// on what it checked first. These lists are sets to every check, so they are kept in one order, and a fact reads
-// the same whether its file was walked alone or with the whole program.
 function canonical(facts: FileFacts): FileFacts {
   return {
     ...facts,
@@ -190,9 +175,6 @@ function compareDiagnostics(a: Diagnostic, b: Diagnostic): number {
   return 0;
 }
 
-// One compiler project's facts. Each file's facts and each test's reach are stored under the key of what they
-// depend on, so a later read reuses every file and test whose key still matches and walks only the rest; with
-// nothing to reuse, every file is walked.
 export function projectFacts(context: AppContext, file: string, reuse?: FactReuse): ProjectRead {
   const { appRoot, config, source, tests, local, ignored } = context;
   const absolute = join(appRoot, file);
@@ -227,8 +209,6 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
   const adapterFiles = (config.adapters ?? []).flatMap((adapter) =>
     [...closures.keys()].filter((path) => path === adapter.module || path.replace(/\.[^./]+$/, "") === adapter.module),
   );
-  // Only extraction inputs belong here. Rules, limits, debt policy and gate scheduling interpret the facts
-  // later; changing them must rerun their checks without making the compiler produce the same facts again.
   const extracted = {
     srcRoot: config.srcRoot,
     layerNames: config.layerNames,
@@ -249,8 +229,6 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
   const outlines = new Map<string, string>();
   for (const sf of own) outlines.set(local(sf.fileName), outlineOf(sf));
   const keyOf = (path: string): string => factsKey(project, path, closures.get(path) ?? [path], digests, outlines, roles);
-  // A test's reaches are kept one per set of files followed, so worktrees that differ in those files each keep theirs.
-  // A reach recorded before it held its uses is never read back: the key names what a reach holds.
   const reachesOf = (path: string): string => `reaches/${digest(`reach-uses\u0000${keyOf(path)}`)}`;
 
   const stored = <T>(kind: string, key: string): T | undefined => {
@@ -282,8 +260,6 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
     const found = holding(kept, digests);
     if (found !== undefined) proofs.set(local(sf.fileName), found.proof);
   }
-  // What belongs to no one file also depends on the text of each compiler config, whose errors the options
-  // don't show, and on which files the project compiles.
   const wideKey = digest(
     JSON.stringify([project, configs.map(([path, text]) => [local(path), digest(text)]), parsed.fileNames.map(local).sort()]),
   );
@@ -360,13 +336,10 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
 
   const dirtyProofs = proofFiles.filter((sf) => !proofs.has(local(sf.fileName)));
   if (dirtyProofs.length > 0) {
-    // A test reaches what its code uses, followed into helpers and modules as a capture is, so a helper that
-    // imports many modules lends a test only the ones the code it calls uses.
     const proofOf = testReach(checker, new Set([...source, ...tests]), local, importTarget);
     for (const sf of dirtyProofs) {
       const path = local(sf.fileName);
       const { reached, whole, declarations, uses, read } = proofOf(sf);
-      // An import for its effect alone runs the module it names.
       const run = sf.statements.flatMap((statement) =>
         ts.isImportDeclaration(statement) && statement.importClause === undefined && ts.isStringLiteral(statement.moduleSpecifier)
           ? [importTarget(statement.moduleSpecifier.text, sf.fileName) ?? []].flat()
@@ -385,8 +358,6 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
     }
   }
 
-  // What belongs to no one file: the config's and options' errors, global errors, and the declaration files'
-  // own errors, which depend only on what the project key holds.
   const wide =
     projectWide?.diagnostics ??
     (() => {

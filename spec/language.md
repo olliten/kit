@@ -1,8 +1,8 @@
 # Language
 
 Every word the code and the spec use for a module is a term, defined once in the terms file with its role
-and zone. Topics and claims refer to terms as `{{term}}` and to topics as `[[topic]]`. Comments say only
-why the code is built the way it is.
+and zone. Topics and claims refer to terms as `{{term}}` and to topics as `[[topic]]`. A comment never
+describes behaviour; it carries one checked headline.
 
 ## Terms
 
@@ -57,10 +57,34 @@ why the code is built the way it is.
 
 ## Comments
 
-- A comment that says why is free; one that cites a claim anchor, a Markdown file or a module identity is a
-  finding whose fix says what to delete. · {#comments-cite-nothing}
+- A comment cites nothing: a claim anchor, a topic or term link, a Markdown file or a module identity in a
+  placed module's or a proof's comment is a finding whose fix says what to delete, since the spec alone
+  describes behaviour and the spec names the code, never the reverse. · {#comments-cite-nothing}
   - Implementation: {{comment-check}}, {{comment}}, {{finding}}, {{placement-of}}
   - Proof: {{fixture-snapshot}}
+
+- A comment is one line of at most 100 characters that starts with exactly one headline: `cost:` with a number
+  and a unit, `platform:` naming an entry of the config's `comments.platforms`, `order:` as "… before …", or
+  `workaround:` with an issue URL. Any other comment, a block, a JSDoc, a run of line comments on adjacent lines,
+  a CSS comment or one without a headline, is a finding whose fix names the four headlines and says that
+  behaviour belongs in the spec and reasons in tests or commit messages. · {#comments-have-a-headline}
+  - Implementation: {{comment-shape}}, {{comment-debt}}, {{comment}}, {{kit-configuration}}, {{finding}}
+  - Proof: {{fixture-snapshot}}
+
+- A tool directive, `biome-ignore`, `@ts-expect-error` or `eslint-disable`, is a comment when it gives a
+  nonempty reason; `@ts-ignore` is refused whatever its reason. In a JavaScript file, a JSDoc holding only type
+  tags and their types, which the compiler reads as the file's types, is one too; a word of prose in it is
+  not. · {#directives-give-a-reason}
+  - Implementation: {{comment-shape}}, {{comment-debt}}, {{comment}}, {{finding}}, {{placement-of}}
+  - Proof: {{fixture-snapshot}}
+
+- Every source, style and test file under a code root, the proof root or a legacy location is held, placed or
+  legacy. Comments are the language scanner's, so text in a string, a template or a regular expression is never
+  one, and a shebang is not one. A file's comments that break the shape are one finding keyed by its path,
+  measuring their lines as `comment-lines`: existing debt that only drains, and a file that has none starts
+  exact. · {#comment-debt-only-drains}
+  - Implementation: {{comment-debt}}, {{comment-shape}}, {{read-snapshot}}, {{compiler}}, {{comment}}, {{gate}}, {{ratchet}}, {{measures}}
+  - Proof: {{source-fixture}}, {{fixture-files}}, {{temporary-project}}
 
 - A debt marker in a comment, as a whole word in capitals, is a finding whose fix moves it to a debt list. · {#comments-carry-no-debt}
   - Implementation: {{comment-check}}, {{finding}}, {{placement-of}}

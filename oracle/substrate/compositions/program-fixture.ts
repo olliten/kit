@@ -6,8 +6,6 @@ import type { ProgramScope } from "../../../src/substrate/primitives/program-sco
 import { fixtureFiles } from "../../core/readings/fixture-files.js";
 import { temporaryProjects } from "../adapters/temporary-project.js";
 
-// What a recorder needs from a compiled fixture, without reading a whole snapshot: the program scope, the
-// globals only a window host has, the importer's resolution of a specifier and the ambient module homes.
 export interface ProgramFixture {
   readonly scope: ProgramScope;
   readonly workerGlobals: ReadonlySet<string>;
@@ -18,10 +16,6 @@ export interface ProgramFixture {
 
 let last: { readonly key: string; readonly fixture: ProgramFixture } | undefined;
 
-// A fixture's sources compiled in an owned temporary project, which is removed before this returns: every import
-// is resolved while the project exists, so the program is held in memory only. Recorders of the same fixture
-// share one compilation. A fixture that doesn't compile is an error, so a proof never reads facts from a broken
-// program. Its checked sources are the code files and the test files the config declares as entrypoints.
 export function openProgram(
   files: Readonly<Record<string, string>>,
   config: Partial<KitConfig> = {},

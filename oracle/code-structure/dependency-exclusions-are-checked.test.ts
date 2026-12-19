@@ -18,7 +18,6 @@ const files = {
   [relay]: "export function relay(n: number): number { return n + 1; }\n",
 };
 
-// The compiled fixture's imports in a snapshot of them alone; a fixture that doesn't compile throws.
 function importSnapshot(
   files: Readonly<Record<string, string>>,
   config: Partial<KitConfig>,

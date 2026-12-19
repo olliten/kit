@@ -13,7 +13,6 @@ afterEach(() => {
 });
 
 const PREFIX = "refs/kit-passes";
-// One more test than a chunk holds, so the last runs in a chunk of its own.
 const CHUNK = 64;
 
 function git(cwd: string, ...args: string[]): string {
@@ -38,9 +37,6 @@ test("a run stopped after a chunk has already shared that chunk's passes", async
   git(root, "init", "--quiet");
   git(root, "remote", "add", "origin", origin);
   const [today] = sharedRefs(PREFIX, toolchain.runtime(root), calendar.now());
-  // With one command at a time, the last test starts once the first chunk has ended. It runs in the second chunk:
-  // it fails unless today's ref on origin already holds the first chunk's
-  // passes, as it would show to another clone if the run were stopped here.
   project.write({
     "lane/tests/z.test.mjs":
       'import { execFileSync } from "node:child_process";\n' +

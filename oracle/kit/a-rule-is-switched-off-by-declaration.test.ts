@@ -19,7 +19,6 @@ afterEach(() => {
 const roots = { src: "src/", spec: "spec/", oracle: "oracle/" };
 const reason = "The shell's browser tests run page code Node coverage does not record.";
 
-// A module two claims each run a part of, neither naming it: debt to both rules that read what tests ran.
 const module = "src/core/readings/text.ts";
 const source =
   "export function parse(text: string): string[] { return text.split(','); }\n" +
@@ -72,7 +71,6 @@ test("a missing or empty reason, another rule's name or another key is a configu
   expect(read(["excerpt-cohesion"])).toThrow(/^rules: /);
 });
 
-// A real placed module with missing execution: its functions remain debt and old cohesion is uncertain.
 function app(rules: string) {
   const project = temporaryProjects.open("kit-rule-switch-");
   projects.push(project);
@@ -106,7 +104,6 @@ function app(rules: string) {
 const governed = "R4:ungoverned-function:src/core/readings/text.ts:sum";
 const cohesive = "R4:excerpt-cohesion:src/core/readings/text.ts:spec%2Ftext.md%3Asums:sum";
 
-// The baseline an app keeps: what the check reports owed now, and a key of each rule that reads what tests ran.
 async function recorded(check: ReturnType<typeof app>["check"], project: TemporaryProject): Promise<string[]> {
   project.write({ "kit/debt.json": "{}\n" });
   const report: { findings: { debtKey: string; category: string; statements?: number; calls?: number }[] } = JSON.parse(

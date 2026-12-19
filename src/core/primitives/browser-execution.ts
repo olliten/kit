@@ -34,7 +34,6 @@ export interface BrowserSource {
 
 export interface MappedPosition {
   readonly offset: number;
-  // An original source, known external source, or an unmapped generated region.
   readonly source: string | null | undefined;
   readonly line: number;
   readonly col: number;
@@ -47,8 +46,6 @@ export interface BrowserProofEvidence {
   readonly lcov: string;
 }
 
-// One served script an app's map artifact names: the SHA-256 of its exact bytes, the app-relative base its
-// map's sources resolve against, and the app-relative path of the map.
 export interface BrowserMapScript {
   readonly scriptHash: string;
   readonly base: string;
@@ -61,7 +58,6 @@ export interface BrowserMapArtifact {
   readonly external: readonly string[];
 }
 
-// A script a page ran, as its coverage gives it: the bytes, so the script matches its map by digest.
 export interface BrowserCapturedScript {
   readonly url: string;
   readonly source: string;
@@ -73,7 +69,6 @@ export interface BrowserCapture {
   readonly scripts: readonly BrowserCapturedScript[];
 }
 
-// What a browser proof writes as `browser-context.json`; `browser` is diagnostic and grants nothing.
 export interface BrowserContextRecord {
   readonly complete: boolean;
   readonly loaded: readonly string[];

@@ -8,8 +8,6 @@ import { zoneAuthorityCheck } from "../../src/core/readings/zone-authority-check
 import { projectSnapshot } from "../core/readings/project-snapshot.js";
 import { recordedAuthority } from "../substrate/compositions/recorded-authority.js";
 
-// The globals a source records, and what deriving its authority and checking its zone find. A fixture that
-// doesn't compile throws.
 function inspect(source: string) {
   const facts = recordedAuthority({ "src/core/compositions/sample.ts": source });
   const snapshot = projectSnapshot(facts);

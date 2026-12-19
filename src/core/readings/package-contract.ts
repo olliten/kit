@@ -2,7 +2,6 @@ import type { KitConfig } from "../primitives/default-config.js";
 
 type PackageContract = NonNullable<KitConfig["packages"]>[number];
 
-// A literal public entry keeps its own contract; other imports retain the package root's contract.
 export function packageContract(
   specifier: string,
   packages: readonly PackageContract[] | undefined,

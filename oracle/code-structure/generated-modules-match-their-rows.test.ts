@@ -55,7 +55,6 @@ test("an anchor that names no constant renders nothing", () => {
 
 const digest = (text: string): string => createHash("sha256").update(text).digest("hex");
 
-// One generated row checked against a snapshot whose module holds `text`, or is missing when `text` is undefined.
 const checked = (prose: string, text: string | undefined, at = module) => {
   const base = snapshotOf({});
   return generatedCheck({
@@ -133,7 +132,6 @@ const request = (project: TemporaryProject, ...args: string[]) => ({
 });
 const read = (project: TemporaryProject, path: string): string => readFileSync(join(project.root, path), "utf8");
 const generate = (project: TemporaryProject) => runGenerate(request(project));
-// Only this claim's findings: the fixture proves nothing else, so its other findings are not this claim's.
 const generatedFindings = async (project: TemporaryProject) =>
   (await runCheck(request(project, "--baseline", join(project.root, "kit/debt.json")))).stderr
     .split("\n")
@@ -147,7 +145,6 @@ test("kit generate writes each module from its rows, and kit check holds it to t
   expect(await generate(project)).toEqual({ stdout: `${module}\n`, stderr: "", exitCode: 0 });
   expect(read(project, module)).toBe(rendered);
   expect(await generatedFindings(project)).toEqual([]);
-  // A module already matching its rows is not written again.
   expect(await generate(project)).toEqual({ stdout: "", stderr: "", exitCode: 0 });
   project.write({ [module]: rendered.replace('"o"', '"p"') });
   expect(await generatedFindings(project)).toHaveLength(1);

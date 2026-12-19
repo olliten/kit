@@ -11,7 +11,6 @@ import { openProgram } from "./program-fixture.js";
 
 type Project = CompilerFacts["projects"][number];
 
-// The parameters, accesses and globals a compiled fixture records, and nothing else of its snapshot.
 export function recordedAuthority(
   files: Readonly<Record<string, string>>,
   config: Partial<KitConfig> = {},

@@ -12,8 +12,6 @@ import { recordedAuthority } from "../substrate/compositions/recorded-authority.
 import { recordedContracts } from "../substrate/compositions/recorded-contracts.js";
 import { recordedImports } from "../substrate/compositions/recorded-imports.js";
 
-// What each file of the fixture requires and what the authority, edge and zone checks find, once the layer
-// names can place anything; a fixture that doesn't compile throws.
 function inspect(layerNames?: KitConfig["layerNames"]) {
   const { primitives, readings, compositions } = layerNames ?? {
     primitives: "primitives",

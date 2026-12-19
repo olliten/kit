@@ -6,32 +6,19 @@ import { filesystem } from "../adapters/filesystem.js";
 import { textFiles } from "../adapters/text-files.js";
 import { toolchain } from "../adapters/toolchain.js";
 
-// What kept keys' paths in the app hold now, for one run: a path's content, its kind, a manifest without its
-// scripts, its code as the functions a run ran see it, or an installed package's lockfile entry, and a script's
-// outermost functions.
 export interface HeldStates {
   state(key: string): string;
-  // A script's outermost functions, or none when it is absent.
   functions(path: string): readonly FunctionSpan[] | undefined;
-  // The file system's own time at a moment before every read that follows.
   since(time: number): void;
-  // How many states were read, and how many were known from an earlier read of the same version.
   readonly receipt: { readonly read: number; readonly reused: number };
 }
 
-// Each key's state, and each script's functions, are read once per version of its path. A version is trusted only
-// when it changed before the last time `since` gave: a later edit then lands in a later tick and so changes the
-// version, while one in the tick it changed in could leave it the same, so a path changed since is read each time.
-// A pass that loaded the code of a Kit outside the app holds that Kit's source, given as `kit`, under its own key.
-// An installed package is held by its lockfile entry and where its name is installed, read once per run; with no
-// lockfile that holds each package, the runtime holds the lockfile whole and a package is `unlocked`.
 export function heldStates(root: string, kit = ""): HeldStates {
   let packages: ((path: string) => string) | undefined | null = null;
   let mark = -Infinity;
   const receipt = { read: 0, reused: 0 };
   const states = new Map<string, { readonly id: string; readonly state: string }>();
   const spans = new Map<string, { readonly id: string; readonly spans: readonly FunctionSpan[] }>();
-  // The last script read, for its other keys and its functions: keys of one path sort together.
   let last: { readonly path: string; readonly id: string; readonly text: string } | undefined;
   const at = (path: string): string => appPath(root, path);
   const trusted = (path: string): string | undefined => {

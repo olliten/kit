@@ -18,7 +18,6 @@ const kept = "src/legacy/kept.ts";
 const paid = "src/legacy/paid.ts";
 const sizeKey = `R1:legacy-size:${kept}`;
 
-// An app whose only code is unplaced, so each module is legacy debt with a recorded size.
 function app() {
   const project = temporaryProjects.open("kit-paid-debt-");
   projects.push(project);
@@ -42,7 +41,6 @@ function app() {
   return { project, check };
 }
 
-// What an adopting app's first baseline records: every debt key, and each legacy module's size.
 async function owed(check: ReturnType<typeof app>["check"]): Promise<Record<string, unknown>> {
   const report: { findings: { debtKey: string; category: string; statements?: number; calls?: number }[] } = JSON.parse(
     (await check("kit/none.json", "--report")).stdout,

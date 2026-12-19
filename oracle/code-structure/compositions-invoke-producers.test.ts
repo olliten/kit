@@ -120,7 +120,6 @@ const config: Partial<KitConfig> = {
   ],
 };
 
-// A fixture that doesn't compile throws here, so every check below reads a program the compiler accepts.
 const snapshot = projectSnapshot(
   { ...recordedImports(files, config), ...recordedAuthority(files, config), ...recordedContracts(files, config) },
   config,

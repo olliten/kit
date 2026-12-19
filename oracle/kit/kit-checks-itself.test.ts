@@ -14,7 +14,6 @@ import { DEFAULT_CONFIG } from "../../src/core/primitives/default-config.js";
 import { configuredKit, kitConfig } from "../../src/core/compositions/kit-configuration.js";
 import { bindingFindings } from "../core/readings/binding-findings.js";
 
-// The kit follows its own layout: its claims name its modules, and its tests name its claims.
 const KIT = fileURLToPath(new URL("../..", import.meta.url));
 const config = configuredKit(
   DEFAULT_CONFIG,

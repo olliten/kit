@@ -5,8 +5,6 @@ export interface ConfigIssue {
   readonly message: string;
 }
 
-// A key's value is checked by the section that reads it (null), or is a mapping with its own keys, or a list whose
-// rows each hold those keys, or either of the two.
 type Keys = { readonly [key: string]: Section };
 type Section = null | { readonly keys: Keys } | { readonly rows: Keys } | { readonly keys: Keys; readonly rows: Keys };
 
@@ -18,6 +16,7 @@ const CONFIG_KEYS: Keys = {
   terms: null,
   "claim-separator": null,
   "legacy-areas": null,
+  comments: { keys: { platforms: null } },
   "legacy-zones": { rows: { zone: null, root: null, files: null } },
   "legacy-test-roots": null,
   layout: { keys: { legacy: null } },
@@ -62,8 +61,6 @@ const CONFIG_KEYS: Keys = {
   packages: { rows: { name: null, capabilities: null, entrypointExports: null } },
 };
 
-// Every key a declaration holds that Kit doesn't read, named by its full path. An ignored key is a promise the
-// app believes Kit keeps, so it is never dropped silently. Value shapes stay with the sections that read them.
 export function configIssues(declaration: Declaration): ConfigIssue[] {
   const issues: ConfigIssue[] = [];
   const visit = (value: Declaration, keys: Keys, path: string): void => {

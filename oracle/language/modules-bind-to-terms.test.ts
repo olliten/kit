@@ -174,7 +174,6 @@ test("declaring a legacy path grants no clock capability to a core reading", () 
   ).toBe(true);
 });
 
-// The compiler project the fixtures are read as; a fixture may add compiler options and included roots.
 function project(extra: { compilerOptions?: Record<string, unknown>; include?: string[] } = {}): string {
   return JSON.stringify({
     compilerOptions: {
@@ -190,8 +189,6 @@ function project(extra: { compilerOptions?: Record<string, unknown>; include?: s
   });
 }
 
-// The snapshot termModel reads: the fixture's sources with the imports and term facts the compiler records
-// for them, and the terms file's declarations.
 function evidence(terms: string, facts: Partial<NonNullable<Snapshot["compiler"]>["projects"][number]>): Snapshot {
   const inventory = termInventory(terms);
   const base = projectSnapshot(facts);
@@ -209,7 +206,6 @@ function inspect(files: Readonly<Record<string, string>>, terms: string, extra: 
   return { snapshot, result: termModel(snapshot) };
 }
 
-// The same snapshot with the authority facts the compiler records, for the capability rules.
 function authority(files: Readonly<Record<string, string>>, terms: string): Snapshot {
   const sources = { ...files, "tsconfig.json": project() };
   return evidence(terms, { ...recordedImports(sources), ...recordedTerms(sources), ...recordedAuthority(sources) });
@@ -576,6 +572,5 @@ test("selected union slots bind without field modules while a legacy owner remai
   expect(result.limits.filter((finding) => finding.debtKey.includes(":term-type-limit:"))).toEqual(
     [],
   );
-  // The undeclared legacy owner's import is assessed separately from the selected slot types.
   expect(checks(result)).toContain("term-source");
 });

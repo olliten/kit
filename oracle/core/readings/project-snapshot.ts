@@ -4,7 +4,6 @@ import type { Snapshot } from "../../../src/core/primitives/snapshot.js";
 
 type Project = CompilerFacts["projects"][number];
 
-// A snapshot holding one strict compiler project of only the given facts, for a check proved on what it reads.
 export function projectSnapshot(facts: Partial<Project>, config: Partial<KitConfig> = {}): Snapshot {
   const project: Project = {
     file: "tsconfig.json",

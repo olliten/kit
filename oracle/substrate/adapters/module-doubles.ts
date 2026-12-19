@@ -25,7 +25,6 @@ const original = {
 };
 const replaced = new Set<string>();
 
-// SDK replacements and process fixtures are native test-runner effects; their controls expose no Vitest handle.
 export const moduleDoubles: ModuleDoubles = {
   replace(name, exports) {
     vi.doMock(name, () => exports);

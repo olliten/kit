@@ -11,8 +11,6 @@ import { projectSnapshot } from "../core/readings/project-snapshot.js";
 import { recordedAuthority } from "../substrate/compositions/recorded-authority.js";
 import { recordedImports } from "../substrate/compositions/recorded-imports.js";
 
-// The same value types are declared by the DOM library and, as globals, by Node's types; each host is
-// checked on its own and together.
 const hosts = {
   dom: { lib: ["ES2022", "DOM"], types: [] },
   node: { lib: ["ES2022"], types: ["node"] },
@@ -42,8 +40,6 @@ function findings(
     "package.json": JSON.stringify({ type: "module" }),
     ...files,
   };
-  // A fixture that doesn't compile throws. What each reading holds, the zone rules over it and the behaviour
-  // it may not take; no fixture has legacy code, so no edge crosses placement.
   const snapshot = projectSnapshot({ ...recordedAuthority(inputs), ...recordedImports(inputs) });
   const context = capabilityContext(snapshot, []);
   const parts = [accessAuthority(snapshot, context), globalAuthority(snapshot, context), importAuthority(snapshot, context)];

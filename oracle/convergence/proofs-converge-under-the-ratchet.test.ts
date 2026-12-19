@@ -10,7 +10,6 @@ const wire = "src/legacy/wire.ts";
 const shared = "src/legacy/shared.ts";
 const placed = "src/core/compositions/count.ts";
 
-// A proof reaching a legacy file of its own and one placed code also reaches, beside a declared startup.
 function app() {
   const snapshot = sourceFixture(
     {

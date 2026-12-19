@@ -34,8 +34,9 @@ export function snapshotOf(parts: {
     return { file, name };
   });
   const comments: SnapshotComment[] = (parts.comments ?? []).map((comment) => {
-    const [file = "", ...text] = comment.split("#");
-    return { file, line: 1, text: text.join("#") };
+    const [at = "", ...text] = comment.split("#");
+    const [, file = at, line = "1"] = /^(.*?):(\d+)$/.exec(at) ?? [];
+    return { file, line: Number(line), text: text.join("#"), alone: true };
   });
   return {
     files,

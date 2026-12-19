@@ -10,13 +10,6 @@ export interface ProofScopeFinding extends Finding {
   readonly limit: "";
 }
 
-// A claim's names should be exactly what its proof uses, so a placed module its tests reach without the claim
-// naming it is debt. Only modules of only types need no name: a placed oracle module is named like any other.
-// A named composition covers what it imports, and so does any named module under the proof root, since a Proof
-// name is about the harness, not the design. The debt is ratcheted rather than a violation: a too-wide proof
-// is imprecise evidence, not broken architecture, and it may only shrink. Unplaced code the check counts as debt,
-// by its location or its size, carries its own reach: a test's imports stop at it, so what the test reaches only
-// through it is not the test's, while what it reaches directly, or through placed code, still is.
 export function proofScope(snapshot: Snapshot): ProofScopeFinding[] {
   const { srcRoot, layerNames, oracleRoot, specRoot, layout, exceptions = [] } = snapshot.config;
   const held = new Set(snapshot.files.map((file) => file.path));
@@ -48,8 +41,6 @@ export function proofScope(snapshot: Snapshot): ProofScopeFinding[] {
     closures.set(module, [...seen]);
     return [...seen];
   };
-  // Per claim, what its tests reach only through unplaced debt: the closure of each such module they come to,
-  // less what they reach by imports that never enter one.
   const used = recordedUses(snapshot);
   const clear = new Map<string, Set<string>>();
   const importable = (from: string): Set<string> => {
@@ -64,13 +55,8 @@ export function proofScope(snapshot: Snapshot): ProofScopeFinding[] {
     const key = `${specRoot}/${proof.topic}.md:${proof.anchor}`;
     const known = throughDebt.get(key) ?? { covered: new Set<string>(), own: new Set<string>() };
     const entered = new Set<string>();
-    // Each test's own reach is its own: what one test owns joins the claim's, and never replaces another's.
     const own = new Set<string>();
     for (const path of closureOf(file.path, (from) => edges.get(from) ?? [], isDebt, entered)) own.add(path);
-    // A test owns what its code uses without passing through debt, at its reach's precision: the uses the
-    // compiler followed, and what a file it charges whole imports. Without recorded uses, its imports. A use
-    // follows a name to where it is declared, past the modules that re-export it, so it is the test's only
-    // when its file imports it without entering debt.
     const uses = used.get(file.path);
     if (uses !== undefined) {
       own.clear();
@@ -118,8 +104,6 @@ export function proofScope(snapshot: Snapshot): ProofScopeFinding[] {
   return [...findings.values()].sort(byDebtKey);
 }
 
-/** What `start` reaches along `next` without entering a module `stops` holds; each stop it meets is added to
- *  `met`. */
 function closureOf(
   start: string,
   next: (from: string) => readonly string[],
@@ -139,8 +123,6 @@ function closureOf(
   return seen;
 }
 
-/** Each test's recorded uses, as the compiler followed them: which files its code leads to from each file, and
- *  the files it charges whole. Tests without recorded uses are absent. */
 function recordedUses(
   snapshot: Snapshot,
 ): Map<string, { readonly next: Map<string, string[]>; readonly whole: Set<string> }> {

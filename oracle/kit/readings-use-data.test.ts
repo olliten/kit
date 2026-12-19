@@ -5,7 +5,6 @@ import { CAPABILITY_APP } from "../core/primitives/capability-app.js";
 import { cases } from "../core/primitives/case-inventory.js";
 import { temporaryProjects } from "../substrate/adapters/temporary-project.js";
 
-// The shapes of the case app's readings this proof runs, as the app declares them.
 interface ScoredValue {
   readonly id: string;
   readonly limit: number | null;
@@ -26,7 +25,6 @@ project.write(CAPABILITY_APP);
 afterAll(() => project.dispose());
 const fixtureRoot = project.root;
 
-// The fixture app's own code runs as loaded source, never as an import of the oracle's.
 const fixture = await sourceLoader.load(fixtureRoot, [
   "src/core/readings/value-order.ts",
   "src/core/readings/data-input.ts",

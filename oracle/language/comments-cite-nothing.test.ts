@@ -34,7 +34,16 @@ test("the citation's fix says what to delete, and a pattern with placeholders is
   ).toEqual([]);
 });
 
-test("a test's comments are held under the test's path; legacy files are not held", () => {
+test("a topic link and a term link are citations", () => {
+  expect(
+    keys("src/core/readings/total.ts#// order: read [[tally]] before {{limit}}"),
+  ).toEqual([
+    "R3:comment-citation:core/readings/total:[[tally]]",
+    "R3:comment-citation:core/readings/total:{{limit}}",
+  ]);
+});
+
+test("a test's comments are held under the test's path; a legacy file's are its comment debt instead", () => {
   expect(
     keys(
       "oracle/topic/total-sums.test.ts#// Pins {#total-sums}.",

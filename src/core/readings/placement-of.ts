@@ -5,11 +5,8 @@ export interface Placed {
   readonly placed: true;
   readonly zone: Zone;
   readonly layer: Layer;
-  // The file name up to its first dot: `total.ts` and `total.sums.test.ts` both name `total`.
   readonly name: string;
-  // What follows the name, without the leading dot: `ts`, `law.test.ts`.
   readonly rest: string;
-  // Single-root callers keep their debt keys; explicit root sets distinguish module homes.
   readonly artifact: string;
 }
 
@@ -21,7 +18,6 @@ const LEGACY: Legacy = { placed: false };
 
 const isZone = (s: string): s is Zone => ZONES.some((zone) => zone === s);
 
-// A claim proof: a test at `<oracle>/<topic>/<anchor>.test.ts`, optionally with variants before `.test.ts`.
 export function proofOf(
   path: string,
   root: string,
@@ -33,7 +29,6 @@ export function proofOf(
     : { topic: match[1], anchor: match[2] };
 }
 
-// An executable entrypoint: every claim proof, and each file the app declares as one.
 export function entrypointOf(path: string, declared: readonly string[], oracleRoot: string): boolean {
   return declared.includes(path) || proofOf(path, oracleRoot) !== null;
 }
@@ -59,7 +54,6 @@ export function moduleFileOf(
   )
     throw new Error("Declare a canonical module identity under one of the code roots.");
   const physical = Object.entries(layerNames ?? {}).find(([logical]) => logical === layer)?.[1] ?? layer;
-  // A JavaScript module names its extension; TypeScript is the default.
   const file = /\.[cm]?js$/.test(name ?? "") ? (name ?? "") : `${name ?? ""}.ts`;
   return `${root}/${zone ?? ""}/${physical}/${file}`;
 }

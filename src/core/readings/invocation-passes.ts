@@ -7,8 +7,6 @@ const record = (value: unknown): value is Readonly<Record<string, unknown>> =>
   typeof value === "object" && value !== null && !Array.isArray(value);
 const invalidEnvelope = "Invocation evidence does not describe this governed root, runtime and scripts.";
 
-// Traverse the envelope and test map as objects, letting JSON.parse validate each complete value.
-// Only the current value can span input chunks; no complete envelope is assembled.
 function invocationJson(source: Iterator<string>) {
   let chunk = "";
   let offset = 0;
@@ -79,8 +77,6 @@ function invocationJson(source: Iterator<string>) {
   return { value, fields, end };
 }
 
-// A supplied invocation is authoritative for this check: foreign or malformed evidence is an error, never a
-// reason to fall back to an older stored pass. Every supplied identity must name an assigned test.
 export function invocationPasses(
   text: string | Iterable<string>,
   root: string,
@@ -129,18 +125,13 @@ export function invocationPasses(
   }
 }
 
-// What a post-test check's pass is kept under: every offered byte but the root's location, which names where
-// the tree is, not what it holds; a check given the evidence still validates the root it names.
 export const invocationIdentity = (evidence: InvocationEvidence): string => digest(invocationChunks({ ...evidence, root: "." }));
 
 export const invocationText = (evidence: InvocationEvidence): string => [...invocationChunks(evidence)].join("");
 
-// A record with its keys in order, each value as `each` gives it.
 const sortedRecord = <T, U>(record: Readonly<Record<string, T>>, each: (value: T) => U): Record<string, U> =>
   Object.fromEntries(Object.entries(record).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0).map(([key, value]) => [key, each(value)]));
 
-// Every offered byte is an input of post-test checks. Keep diagnostics outside this public artifact rather
-// than hashing a projection of fields a consumer can still read from the actual file.
 export function* invocationChunks({ version, root, runtime, scripts, tests }: InvocationEvidence): Iterable<string> {
   yield `${JSON.stringify({ version, root, runtime, scripts }).slice(0, -1)},"tests":{`;
   let separator = "";
@@ -156,7 +147,6 @@ export function* invocationChunks({ version, root, runtime, scripts, tests }: In
         ...(verdict.execution === undefined ? {} : { execution: {
           complete: verdict.execution.complete, runtime: verdict.execution.runtime, loaded: [...new Set(verdict.execution.loaded)].sort(),
         } }),
-        // A test's measures are what a check after the tests reads of it, so they are part of its input.
         ...(verdict.measures === undefined ? {} : { measures: sortedRecord(verdict.measures, (measures) => sortedRecord(measures, (value) => value)) }),
       },
     })}`;

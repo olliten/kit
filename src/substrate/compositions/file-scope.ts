@@ -1,8 +1,5 @@
 import ts from "typescript";
 
-// One checked source file as its recorders see it: its path, and the site key of a node there. A site key is
-// the node's enclosing named declarations and its own tokens, with an occurrence count among identical ones,
-// so it survives edits elsewhere in the file.
 export interface FileScope {
   readonly sf: ts.SourceFile;
   readonly path: string;

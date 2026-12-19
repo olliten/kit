@@ -28,8 +28,6 @@ const lockfile = (packages: Readonly<Record<string, Entry>>): string =>
   JSON.stringify({ name: "app", lockfileVersion: 3, requires: true, packages: { "": { name: "app" }, ...packages } }, null, 2);
 const manifest = (scripts: Readonly<Record<string, string>>): string => JSON.stringify({ name: "app", type: "module", scripts });
 
-// An app with installed packages: one its test uses, which uses a nested and a scoped one, one nothing uses, and
-// the Kit that runs the gate, whose code one check loads. Its checks: one through an npm script, one loading Kit.
 function app() {
   const project = temporaryProjects.open("kit-packages-");
   projects.push(project);
@@ -54,7 +52,6 @@ function app() {
     "node_modules/@scope/pkg/index.js": "export const pkg = 2;\n",
     "node_modules/unused/package.json": JSON.stringify({ name: "unused", type: "module", main: "index.js" }),
     "node_modules/unused/index.js": "export const unused = 0;\n",
-    // The Kit installed among the app's packages: a file the check loads, and one nothing loads.
     "node_modules/kit/package.json": JSON.stringify({ name: "kit", type: "module" }),
     "node_modules/kit/src/tool.mjs": "export const tool = 1;\n",
     "node_modules/kit/src/other.mjs": "export const other = 1;\n",
@@ -63,7 +60,6 @@ function app() {
   const engineRoot = join(root, "node_modules/kit");
   const verify = (...flags: string[]) => runVerify({ engineRoot, args: ["--root", root, "--config", join(root, "kit/config.md"), ...flags], cwd: root });
   const plan = async () => (await verify("--plan")).stdout.split("\n").filter(Boolean);
-  // The keys a check's kept pass holds, under the kind it is kept under now.
   const held = (id: string, line: string): Record<string, string> => {
     const kind = verdictKind(id, line, runtimeOf(line, toolchain.runtime(root), toolchain.scripts(root)));
     const [pass] = evidenceStore.entries(evidenceStore.directory(root), kind).flatMap((text) => verdictOf(text) ?? []);
@@ -90,7 +86,6 @@ test("a script edit reruns only the checks that run scripts, and the rest of the
   project.write({ "package.json": manifest({ lint: "node lint.mjs", other: "node other.mjs" }) });
   expect(await plan()).toEqual(running("lint"));
   expect(summary((await verify()).stdout)).toMatchObject({ ran: 1, reused: 3 });
-  // A field a loader reads, outside the scripts, is the runtime of every check.
   project.write({ "package.json": JSON.stringify({ name: "app", type: "module", imports: { "#x": "./a.txt" }, scripts: { lint: "node lint.mjs", other: "node other.mjs" } }) });
   expect(await plan()).toEqual(running("lint", "kit-check", "test:tests/plain.test.mjs", "test:tests/used.test.mjs"));
 }, 120_000);
@@ -107,15 +102,12 @@ test("a pass holds the lockfile entries of the packages its run used, nested and
   expect(Object.keys(states).some((key) => key.includes("node_modules/used/index.js"))).toBe(false);
   expect(Object.keys(held("test:tests/plain.test.mjs", "node tests/plain.test.mjs")).filter((key) => key.includes("node_modules"))).toEqual([]);
 
-  // A package nothing used changes: every pass holds.
   project.write({ "package-lock.json": lockfile({ ...PACKAGES, "node_modules/unused": entry("unused", "2.0.0") }) });
   expect(await plan()).toEqual(ALL);
-  // The nested one, the scoped one, the one the test imports: the test that used it runs again, alone.
   for (const path of ["node_modules/used/node_modules/inner", "node_modules/@scope/pkg", "node_modules/used"]) {
     project.write({ "package-lock.json": lockfile({ ...PACKAGES, [path]: entry(path, "2.0.0") }) });
     expect(await plan(), path).toEqual(running("test:tests/used.test.mjs"));
   }
-  // A package newly installed where the test's import looked for it is seen too, by its entry no longer absent.
   project.write({ "package-lock.json": lockfile({ ...PACKAGES, "tests/node_modules/used": entry("used", "3.0.0") }) });
   expect(await plan()).toEqual(running("test:tests/used.test.mjs"));
 }, 120_000);
@@ -127,7 +119,6 @@ test("with no lockfile, or one without a packages map, the runtime holds the loc
   expect((await verify()).exitCode).toBe(0);
   expect(held("test:tests/used.test.mjs", "node tests/used.test.mjs")["#package:node_modules/used"]).toBe("unlocked");
   expect(await plan()).toEqual(ALL);
-  // An older lockfile, with its dependencies but no packages map: any change to it reruns every check.
   const old = (version: string) => JSON.stringify({ name: "app", lockfileVersion: 1, dependencies: { unused: { version } } });
   project.write({ "package-lock.json": old("1.0.0") });
   expect(toolchain.packages(root)).toBeUndefined();

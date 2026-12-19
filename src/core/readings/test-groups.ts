@@ -4,8 +4,6 @@ import { moduleFileOf } from "./placement-of.js";
 
 const EXTENSION = /\.[cm]?[jt]sx?$/;
 
-// The file of every module the config's adapters register with a capability a test group names, by that
-// capability. Only those are resolved, so a gate naming none never depends on how the adapters are placed.
 export function capabilityModules(config: KitConfig): ReadonlyMap<string, readonly string[]> {
   const named = new Set((config.verify?.tests ?? []).flatMap((group) => group.capabilities ?? []));
   const modules = new Map<string, string[]>();
@@ -19,11 +17,6 @@ export function capabilityModules(config: KitConfig): ReadonlyMap<string, readon
   return modules;
 }
 
-// The group each test runs in, by its index among `groups`: the first whose directories hold the test and whose
-// modules the test's imports reach, directly or through the files they import, and otherwise the first whose
-// directories hold it and that names no modules. A group's modules are those its `reaching` names and those
-// `capabilities` holds for each capability it names. A module is named by its path, with or without its
-// extension. A test no group takes has no entry.
 export function testGroups(
   tests: readonly string[],
   groups: readonly TestGroup[],
@@ -36,8 +29,6 @@ export function testGroups(
     if (known === undefined) importers.set(to, [from]);
     else known.push(from);
   }
-  // Every file that reaches one of the modules, found backwards from them, so each group walks the graph once
-  // however many tests there are.
   const reaching = groups.map((group) => {
     if (group.reaching === undefined && group.capabilities === undefined) return undefined;
     const named = new Set([

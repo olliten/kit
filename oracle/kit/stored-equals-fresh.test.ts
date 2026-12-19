@@ -33,8 +33,6 @@ test("an entry the store can't read is computed again", () => {
 });
 
 test("a file walked alone records what it records walked with the whole program", () => {
-  // The compiler orders a union's parts by when it made them, so the reading's own union is created first only
-  // when the reading is walked alone; its stored facts must still read as a fresh walk's.
   const app = open();
   app.put("src/core/readings/kinds.ts", 'export type Kind = "b" | "a";\nexport const kinds = (kind: Kind | number): Kind[] => [];\n');
   app.stored();

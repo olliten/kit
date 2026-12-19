@@ -12,9 +12,6 @@ export interface ExcerptFinding extends Finding {
   readonly limit: "";
 }
 
-// Claims that share a module share its code. A named function only one claim's tests run, held by no named
-// function other claims run, is that claim's excerpt; a module holding the excerpts of two or more claims is
-// several modules. An adapter is defined by its operations, so it is exempt.
 export function excerptCohesion(snapshot: Snapshot, runs: Runs): ExcerptFinding[] {
   const { srcRoot, layerNames } = snapshot.config;
   const findings: ExcerptFinding[] = [];

@@ -8,8 +8,6 @@ import { bindingFindings } from "../core/readings/binding-findings.js";
 import { temporaryProjects } from "../substrate/adapters/temporary-project.js";
 import { authoredExample } from "../substrate/compositions/authored-example.js";
 
-// The violations an example never holds, planted over a copy of it: an edge outward, a cycle, a retired word, a
-// citation, a debt marker and a module no claim names.
 const SEEDED: Readonly<Record<string, string>> = {
   "spec/tally.md": `# Tally
 
@@ -111,14 +109,12 @@ test("the fixture reads as its files, imports, claims and terms", () => {
     "oracle/tally/screen-shows-the-total.test.ts",
     "oracle/tally/total-holds.test.ts",
   ]);
-  // Each claim records the modules it names.
   expect(s.claims?.map((claim) => [claim.anchor, claim.terms])).toEqual([
     ["total-holds", ["tally", "total"]],
     ["one-step-is-capped", ["add", "limits"]],
     ["average-of-amounts", ["average"]],
     ["screen-shows-the-total", ["screen", "label"]],
   ]);
-  // The terms file's section headings are not module headings, and its prose omits its term lines.
   expect(s.terms).toHaveLength(12);
   expect(s.terms).toContainEqual({
     term: "total",
@@ -132,18 +128,15 @@ test("the fixture reads as its files, imports, claims and terms", () => {
     from: "src/shell/readings/screen.ts",
     to: "src/substrate/compositions/save.ts",
   });
-  // Each spec file's marked references reach the snapshot, so the reference rules check them.
   expect(s.semanticReferences).toContainEqual({ namespace: "term", name: "total", line: 7, file: "spec/tally.md" });
-  // Comments, not strings: a `//` inside a URL is not one.
   expect(s.comments).toContainEqual({
     file: "src/core/primitives/limits.ts",
     line: 1,
     text: "// Seeded: a citation of {#one-step-is-capped}.",
+    alone: true,
   });
 });
 
-// The fixture retains direction, cycle, retirement, citation, debt and unnamed-module findings.
-// Its summary export remains valid under the ratified supporting-symbol rule.
 test("the fixture yields exactly its seeded findings", () => {
   const s = readSnapshot(FIXTURE);
   const all = [...bindingFindings(s), ...dependencyCheck(s), ...nameCheck(s), ...commentCheck(s)];

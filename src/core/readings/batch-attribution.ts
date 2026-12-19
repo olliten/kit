@@ -1,9 +1,5 @@
 import { pathUses } from "./verdict-reuse.js";
 
-// What one runner invocation over several test files left: its exit status, each process's recording, the
-// coverage provider's summary of the run, if it wrote one, and for each test it wrote one for, the test's
-// `run.json`: its result and the scripts it executed, absolutely, or null when its coverage couldn't be told
-// apart.
 export interface BatchOutput {
   readonly tests: readonly string[];
   readonly status: number | null;
@@ -23,7 +19,6 @@ const parsed = (text: string | undefined): unknown => {
   }
 };
 
-// A test's result and executed scripts from its `run.json`, or nothing when the text isn't one.
 const runOf = (text: string | undefined): { readonly state: string | undefined; readonly scripts: readonly string[] | undefined } => {
   const value = parsed(text);
   const state = isRecord(value) ? value["state"] : undefined;
@@ -34,8 +29,6 @@ const runOf = (text: string | undefined): { readonly state: string | undefined; 
   };
 };
 
-// A test of a batch: it passed, with every path it used and how; it failed; or which of the batch's reads are its
-// own is unclear, so it runs again alone.
 export type BatchOutcome =
   | { readonly test: string; readonly outcome: "passed"; readonly uses: ReadonlyMap<string, ReadonlySet<string>> }
   | { readonly test: string; readonly outcome: "failed" | "alone" };
@@ -44,15 +37,6 @@ const RUNS = "test ";
 const UNDER = "under ";
 const PASSED = new Set(["pass", "skip", "todo"]);
 
-// Each test's outcome and uses. A recording that names one test of the batch is that test's: its process, or one
-// that process started, ran it alone, and what a process it started loaded is kept whole. A recording naming none is the runner's own, whose reads, listings and
-// probes serve every test, so each test keeps them, except a use of another test of the batch, which the runner
-// made because it was given that test; its loads are each test's whose coverage shows it executed the file, and
-// every test's when no test's does. A test keeps every file its coverage shows it executed as
-// loaded. A test passes when its result does and its coverage, and a recording, name it alone; a failed test
-// fails alone; a test a recording shares with another, or that the provider couldn't tell apart, runs alone, as
-// every test does when the runner failed without a test failing or counted errors no test holds. A batch of one
-// is that test's run, as a run of one test file is.
 export function batchAttribution({ tests, status, recordings, summary, runs: written }: BatchOutput, root: string): BatchOutcome[] {
   const inside = (file: string): string | undefined => {
     const path = file.startsWith(`${root}/`) ? file.slice(root.length + 1) : undefined;
@@ -68,8 +52,6 @@ export function batchAttribution({ tests, status, recordings, summary, runs: wri
     const lines = recording.split("\n");
     const runs = lines.filter((line) => line.startsWith(RUNS)).map((line) => line.slice(RUNS.length));
     const under = lines.filter((line) => line.startsWith(UNDER)).map((line) => line.slice(UNDER.length));
-    // A process the test's process started ran code its coverage doesn't describe, so what it loaded is kept whole,
-    // as a read is.
     const text = lines
       .filter((line) => !line.startsWith(RUNS) && !line.startsWith(UNDER))
       .map((line) => (under.length > 0 && line.startsWith("load ") ? `read ${line.slice(5)}` : line))

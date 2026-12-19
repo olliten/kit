@@ -1,10 +1,5 @@
 import ts from "typescript";
 
-// A file forwards when it defines nothing of its own: every statement re-exports, through `export … from`,
-// `export * from` or an imported binding exported again, or is an import whose every binding the file exports
-// again. An import that keeps a binding for itself, a bare `import "./x.js"` that runs a module, a declaration
-// of any kind, types included, or a call is the file's own, and an empty file forwards nothing. The answer is
-// each re-exported module's specifier, which the caller resolves.
 export function forwardedSpecifiers(source: ts.SourceFile): ts.Expression[] | undefined {
   const bound = new Map<string, ts.Expression>();
   const bindings = new Map<ts.ImportDeclaration, string[]>();

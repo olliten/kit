@@ -8,8 +8,6 @@ import {
   nativeKey,
 } from "./capability-context.js";
 
-// What a module's own member accesses acquire: the native roots it reaches, and a clock or randomness sample,
-// which only the adapter declaring that primitive may take. Dynamic code has no authority identity.
 export function accessAuthority(snapshot: Snapshot, context: CapabilityContext): AuthorityPart {
   const checked = new Set(context.files);
   const grants: { file: string; capability: string }[] = [];

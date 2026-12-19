@@ -9,8 +9,6 @@ import type { SyntaxReading } from "./syntax-reading.js";
 
 type Project = CompilerFacts["projects"][number];
 
-// Where a file's imports lead, static and dynamic, as the compiler resolves them, and what each of its exports
-// is: its type, whether it is declared explicitly, the contract it returns, and whether it takes behaviour.
 export function importRecorder(
   { config, checker, local, source }: ProgramScope,
   importTarget: (specifier: string, containingFile: string) => string | null,

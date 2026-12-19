@@ -12,7 +12,6 @@ export interface KeptClaim {
   readonly proof?: readonly string[];
 }
 
-// The text of the list item whose anchor sits on `line`.
 function claimText(lines: readonly string[], line: number): string {
   let start = line - 1;
   while (start > 0 && !/^\s*- /.test(lines[start] ?? "")) start--;
@@ -24,9 +23,6 @@ function claimText(lines: readonly string[], line: number): string {
     .replace(/\s*·?\s*\{#[\w-]+\}\s*$/, "");
 }
 
-// The claims that name a module, from the topics' text and each topic's test files. A module's claims are
-// derived from the claims that name it rather than written into the module, where they would go stale and make
-// parallel edits collide. A path outside the placed layout keeps no claims.
 export function moduleRefs(
   config: KitConfig,
   target: string,

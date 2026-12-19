@@ -1,4 +1,3 @@
-// How long a step took: for receipts, never a verdict. And a pause of `ms` milliseconds between a retry's tries.
 export interface Stopwatch {
   now(): number;
   pause(ms: number): void;

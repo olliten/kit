@@ -1,7 +1,5 @@
 import type { KitConfig } from "../primitives/default-config.js";
 
-// The values a Kit configuration declares, checked as they are read: mappings, text, lists of text, zones and
-// relative locations.
 export type Declaration = { readonly [key: string]: unknown };
 type Zone = NonNullable<KitConfig["legacyZones"]>[number]["zone"];
 
@@ -16,7 +14,6 @@ export const texts = (value: unknown, what: string): readonly string[] => {
   return value;
 };
 
-// The posix form of a relative or absolute path, with `.` and `..` resolved as far as the path allows.
 export function normalizedPath(path: string): string {
   const absolute = path.startsWith("/");
   const parts: string[] = [];
@@ -29,7 +26,6 @@ export function normalizedPath(path: string): string {
   return absolute ? `/${joined}` : joined || ".";
 }
 
-// A declared location is relative, inside the app, and names no pattern, so the walk can match it by prefix.
 export const relativeLocation = (path: string): boolean =>
   !path.includes("\\") && !/^[a-z]:/i.test(path) && !/[*?{}[\]!]/.test(path) && !path.startsWith("/");
 

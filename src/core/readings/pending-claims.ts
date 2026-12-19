@@ -5,8 +5,6 @@ import type { GateFinding } from "./ratchet.js";
 
 const shape = "declare a claim as <topic file>:<anchor>, or a test path, and the reason it is pending";
 
-// The rows an app declares pending. Each names one claim or one test and the reason, so an exception to the
-// check is deliberate; which keys a row may hold, the schema of the config already holds.
 export function configuredPending(declared: unknown): Pending[] {
   if (!Array.isArray(declared)) throw new Error(`pending: list the pending rows; each row should ${shape}.`);
   const seen = new Map<string, number>();
@@ -28,11 +26,8 @@ export function configuredPending(declared: unknown): Pending[] {
   });
 }
 
-// The debt key of the finding a row holds pending: a claim's missing proof, or a test's unknown claim.
 const pendingKey = (row: Pending): string => ("claim" in row ? `R3:missing-proof:${row.claim}` : `R3:unknown-claim:${row.test}`);
 
-// The findings with each one a row declares reported as pending, which never fails, and a placed violation for
-// each row whose finding is gone: its debt is paid, so the row fails until it is removed, as paid debt does.
 export function withPending(findings: readonly GateFinding[], config: KitConfig): GateFinding[] {
   const rows = new Map((config.pending ?? []).map((row) => [pendingKey(row), row]));
   const held = new Set<string>();

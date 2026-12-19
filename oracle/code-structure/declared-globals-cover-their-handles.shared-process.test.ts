@@ -66,8 +66,6 @@ function inspect(
     [diagnostic]: diagnosticSource,
     ...files,
   };
-  // A fixture that doesn't compile throws. What each module directly and transitively holds, the zone rules
-  // over it and the behaviour the core may not take; no fixture has legacy code, so no edge crosses placement.
   const config = { adapters };
   const snapshot = projectSnapshot(
     { ...recordedAuthority(inputs, config), ...recordedImports(inputs, config), ...recordedContracts(inputs, config) },

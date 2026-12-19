@@ -16,8 +16,6 @@ import { ratchetFindings, startupCheckRoots } from "../../src/core/readings/ratc
 const startup = "src/start.ts";
 const vendor = "declare module 'unregistered' { export function wire(): void; }\n";
 
-// The findings an entrypoint can raise: which exceptions are entrypoints, what code acquires through its
-// accesses, globals and imports, its import edges, and the authority each file holds where it is.
 function entrypointFindings(snapshot: Snapshot) {
   const { startups, findings } = startupCheck(snapshot);
   const context = capabilityContext(snapshot, startups);

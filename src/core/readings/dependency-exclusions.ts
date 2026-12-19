@@ -3,8 +3,6 @@ import { packageContract } from "./package-contract.js";
 import { type Finding, byDebtKey, finding } from "./finding.js";
 import { entrypointOf, rootOf } from "./placement-of.js";
 
-// Explicit separations an app declares between selected code: which imports may not cross, directly or
-// through helpers, and where the compiler gives too little evidence to tell.
 export function dependencyExclusions(snapshot: Snapshot): {
   readonly findings: readonly Finding[];
   readonly limits: readonly Finding[];

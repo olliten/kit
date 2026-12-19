@@ -23,8 +23,6 @@ test("required contexts use distinct names and participate in canonical test com
     expect(() => read(contexts)).toThrow();
 });
 
-// A producer-protocol fixture: it proves that required external capture cannot silently disappear. The
-// synthetic sidecar does not claim to establish that a real browser's source mapping is correct.
 test("requiring browser capture invalidates Node-only passes and missing capture denies independent credit", async () => {
   const project = temporaryProjects.open("kit-required-context-");
   const proof = "oracle/sums/sums.test.ts";

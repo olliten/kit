@@ -2,8 +2,6 @@ import type { Runs } from "../primitives/runs.js";
 import type { Snapshot } from "../primitives/snapshot.js";
 import { legacyCodeOf, proofOf, rootOf } from "./placement-of.js";
 
-// Execution credit belongs to an individual proof, before variants of its claim are combined. Runtime
-// imports are followed whole because an unused declaration can still load application startup.
 export function independentRuns(snapshot: Snapshot, runs: Runs): Runs {
   const original = new Set(snapshot.files.filter((file) =>
     file.type === "test" || (file.type === "source" && (

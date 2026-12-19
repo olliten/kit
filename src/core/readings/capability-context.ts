@@ -17,8 +17,6 @@ export type Adapter = NonNullable<KitConfig["adapters"]>[number];
 export type NativeAuthority = NonNullable<Project["globals"][number]["nativeAuthority"]>[number];
 type Zone = "core" | "shell" | "substrate";
 
-// What every capability check reads: the checked files, the declared entrypoints, each registered adapter's
-// file and contract facts, the contract and port types that carry a capability, and the native roots seen.
 export interface CapabilityContext {
   readonly files: readonly string[];
   readonly startups: readonly string[];
@@ -35,8 +33,6 @@ export interface CapabilityContext {
   readonly natives: ReadonlyMap<string, NativeAuthority>;
 }
 
-// What one kind of input grants: capabilities per file, native roots reached, Window objects reached through a
-// global, the raw uses already reported as findings, and those findings.
 export interface AuthorityPart {
   readonly grants: readonly { readonly file: string; readonly capability: string }[];
   readonly natives: readonly { readonly file: string; readonly key: string }[];
@@ -59,7 +55,6 @@ export function placed(snapshot: Snapshot, path: string): Placed | null {
 export const adapterPath = (snapshot: Snapshot, module: string): string =>
   moduleFileOf(module, snapshot.config.srcRoot, snapshot.config.layerNames);
 
-// A placed file's zone, or the zone a legacy zone row declares for a legacy one.
 export function zoneOf(snapshot: Snapshot, path: string): Zone | undefined {
   const roots = snapshot.config.srcRoot;
   const root = rootOf(path, roots);
@@ -73,8 +68,6 @@ export function zoneOf(snapshot: Snapshot, path: string): Zone | undefined {
   )?.zone;
 }
 
-// A violation in placed code or a declared entrypoint can't be waived; one in legacy code or a claim proof is
-// debt. What the checker can't establish is a limit.
 export function capabilityFinding(
   snapshot: Snapshot,
   startups: readonly string[],
@@ -93,8 +86,6 @@ export function capabilityFinding(
   };
 }
 
-// The debt a violation in a file is, if any: a claim proof's is the proof's, and outside placed code and the
-// declared entrypoints it is legacy code's.
 export function debtOf(
   snapshot: Snapshot,
   startups: readonly string[],
@@ -120,7 +111,6 @@ export function capabilityLimit(check: string, path: string, limit: string, deta
   };
 }
 
-// Placement needs one distinct directory per layer; otherwise nothing can be placed and the check stops here.
 export function layerConfigLimit(snapshot: Snapshot): CapabilityFinding | undefined {
   const roots = snapshot.config.srcRoot;
   const directories = LAYERS.map(
@@ -142,7 +132,6 @@ export function layerConfigLimit(snapshot: Snapshot): CapabilityFinding | undefi
   };
 }
 
-// The checked files: sources, and the test files that are entrypoints, in a code root or a legacy location.
 export function checkedFiles(snapshot: Snapshot): string[] {
   const roots = snapshot.config.srcRoot;
   return snapshot.files
@@ -180,7 +169,6 @@ export function capabilityContext(snapshot: Snapshot, startups: readonly string[
         ? []
         : [
             { capability: adapter.capability, type: fact.type, kind: adapter.kind },
-            // A port the contract returns carries the same capability, and no other.
             ...(adapter.kind === "external" ? (fact.ports ?? []) : []).map((port) => ({
               capability: adapter.capability,
               type: port,

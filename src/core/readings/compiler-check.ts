@@ -2,8 +2,6 @@ import type { Snapshot } from "../primitives/snapshot.js";
 import { type CapabilityContext, type CapabilityFinding, capabilityFinding, capabilityLimit } from "./capability-context.js";
 import { refinementCheck } from "./refinement-check.js";
 
-// Authority is read from the compiler, so a checked file must be in a project, compiled strictly and without
-// errors, and its values expressed through their checked types rather than escape hatches.
 export function compilerCheck(snapshot: Snapshot, context: CapabilityContext): CapabilityFinding[] {
   const projects = snapshot.compiler?.projects ?? [];
   const checked = new Set(context.files);

@@ -12,10 +12,6 @@ import {
 } from "./capability-context.js";
 import { permits } from "./zone-permission.js";
 
-// What each placed module, entrypoint and legacy edge holds must be permitted where it is: Window-only authority
-// in Shell, native roots behind a matching adapter, no capability in a reading, and every other capability in a
-// zone an adapter permits. Inside an adapter, a native root must come through its contract or a host global it
-// declares; a declared host global covers every handle reached through it.
 export function zoneAuthorityCheck(
   snapshot: Snapshot,
   context: CapabilityContext,
@@ -41,7 +37,6 @@ export function zoneAuthorityCheck(
         const declared = runtimeGlobals(path, adapter.globals ?? []);
         if (HOST_LIBRARY.test(native.root.file) && declared.some((global) => HOST_LIBRARY.test(global.declarationFile ?? "")))
           return true;
-        // The window object itself needs a declared global, whatever the contract's types mention.
         return [
           ...(graph.globalWindow.has(`${path}:${capability}`) ? [] : contracts.flatMap((contract) => contract.nativeAuthority ?? [])),
           ...declared.flatMap((global) => global.nativeAuthority ?? []),
@@ -94,7 +89,6 @@ export function zoneAuthorityCheck(
         add("zone-authority", path, "Connect this capability in a zone permitted to use it.", capability);
     }
   }
-  // An import between legacy and placed code carries the placed side's capabilities into the legacy zone.
   for (const edge of graph.edges) {
     if (graph.crossZoneFailures.has(`${edge.file}:${edge.target}`)) continue;
     if (placed(snapshot, edge.file) !== null || placed(snapshot, edge.target) === null) continue;

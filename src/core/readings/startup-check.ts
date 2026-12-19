@@ -3,9 +3,6 @@ import { type CapabilityFinding, capabilityLimit, checkedFiles, placed, zoneOf }
 import { finding } from "./finding.js";
 import { legacyCodeOf, proofOf, rootOf } from "./placement-of.js";
 
-// Which files are executable entrypoints: every checked claim proof, and each declared exception that is an exact
-// existing file outside every zone. A package
-// that permits selected exports only at entrypoints must declare them as one distinct, named contract.
 export function startupCheck(snapshot: Snapshot): {
   readonly startups: readonly string[];
   readonly findings: readonly CapabilityFinding[];

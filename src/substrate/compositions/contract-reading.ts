@@ -1,8 +1,6 @@
 import ts from "typescript";
 import type { ProgramScope } from "../primitives/program-scope.js";
 
-// The identities a type names in the checked sources: the contract it declares, the ports its operations
-// return, its operation names and the named types it is made of.
 export function contractReading({ checker, local, source }: ProgramScope) {
   const operationsOf = (type: ts.Type): string[] =>
     type
@@ -27,7 +25,6 @@ export function contractReading({ checker, local, source }: ProgramScope) {
         const symbol = port.aliasSymbol ?? port.symbol;
         const home = symbol?.declarations?.[0];
         if (home === undefined || !source.has(local(home.getSourceFile().fileName))) continue;
-        // Plain data returned by an operation is a result, not a port: only a type with operations is held.
         if (!(ts.isInterfaceDeclaration(home) || ts.isTypeAliasDeclaration(home)) || operationsOf(port).length === 0) continue;
         const identity = { file: local(home.getSourceFile().fileName), name: symbol?.name ?? "" };
         ports.set(`${identity.file}:${identity.name}`, identity);

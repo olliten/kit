@@ -2,7 +2,6 @@ import type { KitConfig } from "../../../src/core/primitives/default-config.js";
 import { type TestReach, testReach } from "../../../src/substrate/compositions/test-reach.js";
 import { openProgram } from "./program-fixture.js";
 
-// Which file's code led into which, for one test of a compiled fixture, as a snapshot reads a test's proof.
 export function recordedUses(
   files: Readonly<Record<string, string>>,
   test: string,

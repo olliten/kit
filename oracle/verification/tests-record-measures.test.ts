@@ -22,7 +22,6 @@ const COMMAND = "node node_modules/vitest/vitest.mjs run --pool=forks --poolOpti
 const config = (ceilings = "") =>
   "```yaml\nroots: {src: src/, spec: spec/, oracle: tests/}\nterms: spec/terms.md\n" + ceilings +
   `verify:\n  checks: []\n  tests:\n    command: ${COMMAND}\n    under: tests/\n\`\`\`\n`;
-// A test recording through its own task, and one through its file's, as a headless proof records per action.
 const own = (ops: number) =>
   'import { expect, test } from "vitest";\n' +
   `test("a", ({ task }) => { Object.assign(task.meta, { kitMeasures: { "cart.add": { opsH: ${ops}, copies: 0 } } }); expect(1).toBe(1); });\n`;
@@ -52,8 +51,6 @@ function app() {
 }
 const summary = (stdout: string) => JSON.parse(stdout.slice(stdout.indexOf("Kit verify ") + 11));
 const measured = (stderr: string) => stderr.split("\n").filter((line) => line.startsWith("M:"));
-// The bare app's test names break a placed rule no baseline waives, the same on every check, so the measures alone
-// are judged and every other line must stay what it was.
 const others = (stderr: string) => stderr.split("\n").filter((line) => line !== "" && !line.startsWith("M:"));
 
 test("a test's measures become findings keyed by its proof and subject, replayed alike from a reused pass", async () => {
@@ -66,7 +63,6 @@ test("a test's measures become findings keyed by its proof and subject, replayed
     { debtKey: "M:measure:tests/a.test.ts:cart.add", category: "proof-debt", measures: { opsH: 5, copies: 0 } },
     { debtKey: "M:measure:tests/b.test.ts:cart.remove", category: "proof-debt", measures: { opsH: 3, "growth‰": 1000 } },
   ]);
-  // Everything the rules find in this bare app is approved debt, so only the measures are judged.
   const approved = Object.fromEntries(report.findings.filter((item) => item.rule !== "M").map((item) => [item.debtKey, null]));
   project.write({ "kit/debt/legacy/approved.json": JSON.stringify(approved) });
   const unrecorded = await check();
@@ -77,7 +73,6 @@ test("a test's measures become findings keyed by its proof and subject, replayed
     "M:measure:tests/b.test.ts:cart.remove: cart.remove measures opsH 3, growth‰ 1000. The baseline records no opsH, growth‰ for it, so it is new debt.",
   ]);
 
-  // The ceilings admit them, and tightening records each in its proof's own baseline file.
   const tightened = await check("ceilings", "--tighten");
   expect(measured(tightened.stderr)).toEqual([]);
   expect(others(tightened.stderr)).toEqual(placed);
@@ -89,13 +84,11 @@ test("a test's measures become findings keyed by its proof and subject, replayed
   expect(measured(held.stderr)).toEqual([]);
   expect(others(held.stderr)).toEqual(placed);
 
-  // A reused pass replays its measures exactly: the check reads the same whether the tests ran or not.
   const again = await verify();
   expect(summary(again.stdout)).toMatchObject({ ran: 0, reused: 2 });
   expect(JSON.parse((await check("config", "--report")).stdout).findings.filter((item: GateFinding) => item.rule === "M"))
     .toEqual(report.findings.filter((item) => item.rule === "M"));
 
-  // A measure that grows fails against its entry, one that shrinks is paid until tightened.
   project.write({ "tests/a.test.ts": own(7) });
   expect(summary((await verify()).stdout)).toMatchObject({ ran: 1, reused: 1 });
   const grown = await check();
@@ -141,24 +134,20 @@ test("measures are merged by subject, kept beside a pass's states and offered to
     version: 1 as const, root: "/app", runtime: "r", scripts: "{}",
     tests: { "tests/a.test.ts": { command: "c", verdict: { ...timeless, measures } } },
   });
-  // A measure is part of what a check after the tests is kept under, and the evidence carries it back exactly.
   expect(invocationIdentity(evidence({ s: { a: 1, b: 2 } }))).toBe(invocationIdentity(evidence({ s: { b: 2, a: 1 } })));
   expect(invocationIdentity(evidence({ s: { a: 1, b: 3 } }))).not.toBe(invocationIdentity(evidence({ s: { a: 1, b: 2 } })));
   const supplied = invocationPasses(invocationText(evidence({ s: { a: 1, b: 2 } })), "/app", "r", "{}", new Map([["tests/a.test.ts", "c"]]));
   expect(supplied.get("tests/a.test.ts")?.measures).toEqual({ s: { a: 1, b: 2 } });
 
-  // A finding's measures are read and recorded under `measures`, beside the sizes baselines have always held.
   const [finding] = measureFindings(new Map([["tests/a.test.ts", verdictOf(JSON.stringify(pass)) ?? undefined]]));
   expect(finding).toMatchObject({ debtKey: "M:measure:tests/a.test.ts:s", path: "tests/a.test.ts", measures: { a: 1, b: 2 } });
   expect(measuresOf(recordedEntry({ reason: "Waits for the index." }, { a: 1, lines: 3 })))
     .toEqual({ a: 1, lines: 3 });
   if (finding === undefined) return;
   const entry = { [finding.debtKey]: { measures: { a: 1, b: 2, c: 5 } } };
-  // A measure the test no longer records keeps its entry's value, so tightening never widens the budget.
   expect(tightenedBaseline(entry, [finding])).toEqual(entry);
   expect(paidDebt(entry, [finding])).toEqual([]);
   expect(ratchetFindings([finding], entry, [], [])).toEqual([]);
-  // A test with no pass leaves its entries resting rather than paid.
   expect(measureKeyPrefix("tests/a.test.ts")).toBe("M:measure:tests/a.test.ts:");
   expect(paidDebt(entry, [], [measureKeyPrefix("tests/a.test.ts")])).toEqual([]);
 });

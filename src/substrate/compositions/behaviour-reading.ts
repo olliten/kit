@@ -5,10 +5,6 @@ import type { ProgramScope } from "../primitives/program-scope.js";
 import type { ContractReading } from "./contract-reading.js";
 import { type NativeAuthority, type NativeReading, referenceType } from "./native-reading.js";
 
-/**
- * The built-in collections whose own methods are data access, not behaviour a caller supplies. Binary data is
- * one of them: a typed array, its buffer and a view over it only read and write their own memory.
- */
 const DATA_COLLECTIONS: readonly string[] = [
   "Array",
   "ReadonlyArray",
@@ -32,7 +28,6 @@ const DATA_COLLECTIONS: readonly string[] = [
   "BigUint64Array",
 ];
 
-// A const assertion makes every property of the literal it covers readonly, however deeply nested.
 function constAsserted(declaration: ts.Node): boolean {
   let node = declaration.parent;
   while (
@@ -52,8 +47,6 @@ function constAsserted(declaration: ts.Node): boolean {
   );
 }
 
-// Whether a type is or accepts behaviour: callable, an accessor, or an object with operations a caller can hand
-// it, apart from a registered adapter's contract and the handles of the packages that adapter declares.
 export function behaviourReading(
   { appRoot, config, program, checker, local }: ProgramScope,
   { hostValue, valueMember, nativeAuthorityOf }: NativeReading,
@@ -78,9 +71,6 @@ export function behaviourReading(
     seen = new Set<ts.Type>(),
     supplied: boolean | "adapter" = false,
   ): TypeFacts => {
-    // A nested registered port carries established authority just as a directly supplied one does.
-    // Keep its complete type identities for capability checks, without treating its operations as
-    // behaviour the caller supplies through the surrounding data.
     if (supplied === "adapter" && contractType(type))
       return { ...typeFacts(type), callable: false, accessor: false };
     const cache =
@@ -194,8 +184,6 @@ export function behaviourReading(
       nativeAuthority: nativeAuthorityOf(type),
     };
   };
-  // A registered adapter's contract, and each port its operations return, name the adapter whose behaviour
-  // they carry, so a module taking one shows that adapter in its types.
   let registered: Set<string> | undefined;
   const contractType = (type: ts.Type): boolean => {
     if (registered === undefined) {
@@ -222,14 +210,10 @@ export function behaviourReading(
     const identity = contractIdentity(type);
     return identity !== null && registered.has(`${identity.file}:${identity.name}`);
   };
-  // A handle of a package an adapter declares is that adapter's to take.
   const handleOf = (type: ts.Type, packages: readonly string[]): boolean => {
     const home = (type.aliasSymbol ?? type.symbol)?.declarations?.[0]?.getSourceFile().fileName ?? "";
     return packages.some((name) => home.includes(`/node_modules/${name}/`));
   };
-  // What a caller can hand a value: behaviour, when a parameter, a writable property or a mutable collection
-  // it exposes takes a callable, an accessor or an object with operations that is not a registered contract,
-  // nor a handle of a package the value's own adapter declares.
   const acceptsBehaviour = (type: ts.Type, packages: readonly string[] = [], seen = new Set<ts.Type>()): boolean => {
     if (seen.has(type) || contractType(type) || handleOf(type, packages)) return false;
     seen.add(type);
