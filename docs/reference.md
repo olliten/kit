@@ -278,11 +278,25 @@ reference model separate from the implementation it judges. Erased type contract
 checks retain uncertainty at opaque boundaries. Direct checks also use an ambient module's single declaration
 home, such as Node built-in declarations; several homes retain uncertainty.
 
+## Module names
+
+A placed module passes `R3:export-name` when at least one name it declares and exports holds the words of its
+file's name, in order and whole, case aside, or a declared plural of them. For example, `place-picker.ts` passes
+with `createPlacePicker` or `PlacePickerOptions`, and `due-codec.ts` with `dueCodec = {encode, decode}`.
+`check-run.ts` misses with `runCheck`. Re-exports never count. Misses are debt keyed by the path, so a new or
+renamed module must pass.
+
+`kit check` also prints how many placed modules hold two or more substantial groups of exports, where exports
+imported by the same module join one group. `kit check --report` lists each such module's groups under
+`exportGroups` as suggested splits. A group is substantial with three or more exports or two or more importers.
+The report never fails.
+
 ## Adopting a new scope
 
 When Kit begins to enforce a scope, an app adopts its existing findings once. The adoptable scopes are
 `comment-shape` (`R3:comment-shape`), `escapes-in-tests` (`R1:type-escape` on a test that is no entrypoint, under
-`escapes: {scope: all}`) and `proof-scope-per-test` (`R4:proof-scope`, as each test owns what its own code uses).
+`escapes: {scope: all}`) and `proof-scope-per-test` (`R4:proof-scope`, as each test owns what its own code uses) and `export-name`
+(`R3:export-name`).
 
 ```sh
 kit check --tighten --baseline kit/debt/legacy --baseline-reference <approved baseline>

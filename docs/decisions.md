@@ -1030,3 +1030,21 @@ without naming the app.
   every key of an adopted scope is admitted, so that run should change nothing else.
 - **Transition:** a baseline without a scopes file records none, so an app's first tightening under this Kit
   adopts all three scopes.
+
+## 2026-12-19 · A module is named for an export, and exports group by their importers (SP14)
+
+- **Decision:**
+  - A placed module passes when at least one name it declares and exports holds its file's words, in order
+    and whole, or a declared plural of them. Re-exports never count.
+  - A miss is debt keyed by its path, `R3:export-name`. Existing misses drain, and new or renamed modules must
+    comply. `export-name` is an adoptable scope.
+  - Separately, `kit check` counts the placed modules whose exports fall into two or more substantial groups by
+    co-import; `--report` lists the groups. A group is substantial with three or more exports or two or more
+    importers. This is a report only.
+- **Why:** Olli's ruling SP14 (2026-12-19). He chose containment over "words every export shares". About 62% of
+  Leeloo's 557 placed src modules pass, against 23% under the shared-words rule. There is no case-by-kind rule,
+  since none was ruled.
+- **Limits:** a module can pass by one export alone. Whether its other exports belong there is check 3's report,
+  not a finding.
+- **Transition:** Kit misses 34 modules itself, more than the 20 Olli set for renaming in place. So
+  `self-debt/legacy` now holds those keys, Kit's only debt, and follow-up renames drain them.
