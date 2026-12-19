@@ -91,6 +91,30 @@ describe("a list claim's text is its promise paragraph", () => {
   );
 });
 
+describe("a list claim holding rows adds the cells of its table, in order", () => {
+  const tables = [
+    "  | Command | Key |\n  | --- | --- |\n  | Open {{open}} | `o` |\n  | Close | c |\n",
+    "  | Field |\n  | --- |\n  | Only one |\n",
+  ];
+  test.each(tables)("without delimiters or module rows: %s", (table) => {
+    const markdown = prose(
+      "# Commands\n\n## Keys\n\n- Each command has one key. · {#claim}\n\n" +
+        `${table}\n  - Implementation: {{keys}}\n- A second claim stays apart. · {#second}\n`,
+    );
+    const inventory = read(markdown, { separator: "·" });
+    const cells = table
+      .split("\n")
+      .filter((line) => line.trim() && !line.includes("---"))
+      .flatMap((line) => line.split("|").map((cell) => cell.trim()).filter(Boolean));
+    expect(textWords(markdown, declared(inventory, "claim"))).toEqual(
+      words(`Each command has one key. ${cells.join(" ")}`),
+    );
+    expect(textWords(markdown, declared(inventory, "second"))).toEqual(words("A second claim stays apart."));
+    for (const slice of slices(markdown, declared(inventory, "claim")))
+      expect(slice).not.toMatch(/\||\{#claim\}|Implementation:/);
+  });
+});
+
 describe("a table claim's text is its cells, in order", () => {
   const rows = [
     ["Complete {{complete}}", "Saves the result; see [[outcomes]].", "In Focus."],
