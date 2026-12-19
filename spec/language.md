@@ -20,8 +20,10 @@ describes behaviour; it carries one checked headline.
   - Proof: {{fixture-snapshot}}
 
 - A retired word in a name, an exported symbol, spec prose or a placed file's comment is a finding whose fix
-  names the term that replaced it. · {#retired-words-are-findings}
-  - Implementation: {{name-check}}, {{finding}}, {{placement-of}}
+  names the term that replaced it. It is debt keyed by its path and the word, so a word retired from a term is
+  adopted once with the uses it has, as its own scope, `retired-word:<word>`, and then only drains: a new use is
+  refused. · {#retired-words-are-findings}
+  - Implementation: {{name-check}}, {{gate}}, {{scope-adoption}}, {{finding}}, {{placement-of}}
   - Proof: {{fixture-snapshot}}
 
 ## Modules
