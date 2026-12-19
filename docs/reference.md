@@ -17,6 +17,7 @@ A config's YAML fence declares only these keys. Any other key, at any level, is 
 | `ignore` | Relative paths the walk never lists or reads; an import into one is an error. |
 | `exceptions` | Exact executable entrypoints outside every zone. |
 | `escapes.scope` | `all` holds the type escapes of every test file under a code root or legacy location, as debt keyed by the file (a claim proof's as proof debt); without it, only an entrypoint test's are held. Only `R1:type-escape` widens. |
+| `stripped` | Relative `.mts`, `.cts` or `.ts` modules, each with a committed `.mjs`, `.cjs` or `.js` twin that is the module with its types stripped as Node strips them; `kit generate` writes the twins, and a twin that differs fails as `R3:stripped-module`. The check reads the module in its twin's place. |
 | `comments.platforms` | The platform names a `platform:` comment may name, such as `[iOS, Safari, Node]`. |
 | `limits.functionLines` | The most lines a named function's body may span; without it no function is measured. |
 | `measures` | A ceiling for each named measure, as `<name>: {ceiling: <whole number from zero>}`; a measured finding the baseline records nothing for is admitted while each of its measures is within its ceiling. |

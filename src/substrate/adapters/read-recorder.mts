@@ -29,11 +29,9 @@ if (directory && root) {
       .filter(Boolean)
       .map((test) => [`${prefix}${test}`, test]),
   );
-  /** @type {Set<string>} */
-  const seen = new Set();
+  const seen = new Set<string>();
   const engine = process.env["KIT_ENGINE"];
-  /** @type {string[]} */
-  const given = [];
+  const given: string[] = [];
   if (engine) {
     given.push(`${resolve(engine)}/`);
     try {
@@ -50,8 +48,7 @@ if (directory && root) {
   );
   const MACHINERY = new Set(["src/substrate/adapters/read-recorder.mjs", "src/substrate/adapters/coverage-provider.mjs"]);
   let loadedKit = false;
-  /** @param {string} text */
-  const noteKit = (text) => {
+  const noteKit = (text: string): void => {
     if (loadedKit) return;
     for (const at of engines) {
       if (!text.startsWith(at)) continue;
@@ -66,8 +63,7 @@ if (directory && root) {
     const { stackTraceLimit, prepareStackTrace } = Error;
     Error.stackTraceLimit = 64;
     Error.prepareStackTrace = (_, sites) => sites;
-    /** @type {{ stack?: unknown }} */
-    const holder = {};
+    const holder: { stack?: unknown } = {};
     Error.captureStackTrace(holder);
     const sites = holder.stack;
     Error.stackTraceLimit = stackTraceLimit;
@@ -86,8 +82,7 @@ if (directory && root) {
   const COPIES = new Set(["copyFileSync", "copyFile", "cpSync", "cp"]);
   const GLOBS = new Set(["globSync", "glob"]);
   const NPM = /\/node_modules\/npm\//;
-  /** @param {string} operation @param {string | undefined} path @returns {string | undefined} */
-  const useOf = (operation, path = undefined) => {
+  const useOf = (operation: string, path: string | undefined = undefined): string | undefined => {
     if (PROBES.has(operation)) return "probe";
     const frame = caller();
     const manifest = path !== undefined && /(?:^|\/)package\.json$/.test(path);
@@ -102,8 +97,7 @@ if (directory && root) {
     if (LISTINGS.has(operation) || GLOBS.has(operation)) return "list";
     return frame === undefined && !manifest ? "load" : "read";
   };
-  /** @param {unknown} path @returns {string | undefined} */
-  const resolved = (path) => {
+  const resolved = (path: unknown): string | undefined => {
     const given =
       typeof path === "string"
         ? path
@@ -115,31 +109,26 @@ if (directory && root) {
     if (given === undefined) return undefined;
     return isAbsolute(given) ? resolve(given) : resolve(process.cwd(), given);
   };
-  /** @param {unknown} path @returns {string | undefined} */
-  const absolute = (path) => {
+  const absolute = (path: unknown): string | undefined => {
     const text = resolved(path);
     return text !== undefined && (text === root || text.startsWith(prefix)) ? text : undefined;
   };
-  /** @param {string[]} parts @returns {string | undefined} */
-  const packageOf = (parts) => {
+  const packageOf = (parts: string[]): string | undefined => {
     const last = parts.lastIndexOf("node_modules");
     const name = parts[last + 1];
     if (name === undefined || name.startsWith(".")) return undefined;
     const end = name.startsWith("@") ? last + 3 : last + 2;
     return parts.length < end ? undefined : parts.slice(0, end).join("/");
   };
-  /** @param {string} line */
-  const once = (line) => {
+  const once = (line: string): void => {
     if (seen.has(line)) return;
     seen.add(line);
     append(out, `${line}\n`);
   };
-  /** @param {string} use @param {string} text */
-  const record = (use, text) => {
+  const record = (use: string, text: string): void => {
     const given = text === root ? "." : text.slice(prefix.length);
     if (given.split("/")[0] === ".git") return;
-    /** @type {string[]} */
-    const parts = [];
+    const parts: string[] = [];
     const spelled = given.split("/");
     for (let at = 0; at < spelled.length; ) {
       if (own.length > 0 && own.every((segment, index) => spelled[at + index] === segment)) {
@@ -156,8 +145,7 @@ if (directory && root) {
     }
     once(`${use} ${local}`);
   };
-  /** @param {string} url @param {unknown} result */
-  const mappedSources = (url, result) => {
+  const mappedSources = (url: string, result: unknown): void => {
     if (!url.startsWith("file:") || typeof result !== "object" || result === null) return;
     const generated = absolute(new URL(url));
     if (generated === undefined) return;
@@ -168,8 +156,7 @@ if (directory && root) {
     const encoded = maps.length === 1 ? maps[0]?.[1] : undefined;
     if (encoded === undefined) return;
     try {
-      /** @type {unknown} */
-      const map = JSON.parse(Buffer.from(encoded, "base64").toString("utf8"));
+      const map: unknown = JSON.parse(Buffer.from(encoded, "base64").toString("utf8"));
       if (typeof map !== "object" || map === null) return;
       const version = Reflect.get(map, "version");
       const sources = Reflect.get(map, "sources");
@@ -179,8 +166,7 @@ if (directory && root) {
       if (version !== 3 || !Array.isArray(sources) || sources.length === 0 || !Array.isArray(contents) ||
         sources.length !== contents.length || typeof mappings !== "string" || !mappings ||
         (sourceRoot !== undefined && typeof sourceRoot !== "string")) return;
-      /** @type {string[]} */
-      const originals = [];
+      const originals: string[] = [];
       for (let index = 0; index < sources.length; index++) {
         if (typeof sources[index] !== "string" || typeof contents[index] !== "string") return;
         const original = absolute(new URL(sources[index], sourceRoot ? new URL(`${sourceRoot.replace(/\/$/, "")}/`, url) : url));
@@ -194,8 +180,7 @@ if (directory && root) {
   };
   const registerHooks = Reflect.get(nodeModule, "registerHooks");
   if (typeof registerHooks === "function") registerHooks({
-    /** @param {string} url @param {unknown} context @param {(url: string, context: unknown) => unknown} nextLoad */
-    load(url, context, nextLoad) {
+    load(url: string, context: unknown, nextLoad: (url: string, context: unknown) => unknown): unknown {
       if (url.startsWith("file:") && new URL(url).pathname.endsWith("/package.json")) {
         const path = absolute(new URL(url));
         if (path !== undefined) record("read", path);
@@ -205,8 +190,7 @@ if (directory && root) {
       return result;
     },
   });
-  /** @param {string} at @param {string | undefined} files */
-  const walk = (at, files) => {
+  const walk = (at: string, files: string | undefined): void => {
     let entries;
     try {
       entries = listing(at, { withFileTypes: true });
@@ -222,16 +206,14 @@ if (directory && root) {
       } else if (files !== undefined) record(files, child);
     }
   };
-  /** @param {string} at */
-  const isDirectory = (at) => {
+  const isDirectory = (at: string): boolean => {
     try {
       return statOf(at).isDirectory();
     } catch {
       return false;
     }
   };
-  /** @param {unknown} patterns @param {unknown} options */
-  const noteGlob = (patterns, options) => {
+  const noteGlob = (patterns: unknown, options: unknown): void => {
     const cwd = typeof options === "object" && options !== null ? Reflect.get(options, "cwd") : undefined;
     const base = typeof cwd === "string" ? resolve(process.cwd(), cwd) : process.cwd();
     for (const pattern of Array.isArray(patterns) ? patterns : [patterns]) {
@@ -247,8 +229,7 @@ if (directory && root) {
       }
     }
   };
-  /** @param {unknown} path @param {string} operation @param {unknown[]} rest */
-  const note = (path, operation, rest) => {
+  const note = (path: unknown, operation: string, rest: unknown[]): void => {
     if (GLOBS.has(operation)) {
       if (useOf(operation) !== undefined) noteGlob(path, rest[0]);
       return;
@@ -270,16 +251,11 @@ if (directory && root) {
     const options = rest[0];
     if (LISTINGS.has(operation) && typeof options === "object" && options !== null && Reflect.get(options, "recursive") === true) walk(text, undefined);
   };
-  /**
-   * @param {object} target
-   * @param {readonly string[]} names
-   */
-  const wrap = (target, names) => {
+  const wrap = (target: object, names: readonly string[]): void => {
     for (const name of names) {
       const original = Reflect.get(target, name);
       if (typeof original !== "function") continue;
-      /** @this {unknown} @param {unknown} path @param {unknown[]} rest */
-      const wrapped = function (path, ...rest) {
+      const wrapped = function (this: unknown, path: unknown, ...rest: unknown[]): unknown {
         note(path, name, rest);
         return Reflect.apply(original, this, [path, ...rest]);
       };
@@ -297,8 +273,7 @@ if (directory && root) {
   wrap(fs.promises, ["readFile", "readdir", "stat", "lstat", "access", "open", "opendir", "realpath", "readlink", "copyFile", "cp", "statfs", "glob"]);
   nodeModule.syncBuiltinESMExports();
 
-  /** @param {string} test */
-  const belongs = (test) => {
+  const belongs = (test: string): void => {
     append(out, `test ${test}\n`);
     process.env["KIT_TEST"] = test;
     const coverage = process.env["NODE_V8_COVERAGE"];
@@ -306,14 +281,10 @@ if (directory && root) {
   };
   if (inherited) append(out, `under ${inherited}\n`);
   else if (tests.size > 0 && process.channel) {
-    /** @param {unknown} message */
-    const heard = (message) => {
-      /** @type {Set<string>} */
-      const named = new Set();
-      /** @type {Set<unknown>} */
-      const visited = new Set();
-      /** @type {unknown[]} */
-      const pending = [message];
+    const heard = (message: unknown): void => {
+      const named = new Set<string>();
+      const visited = new Set<unknown>();
+      const pending: unknown[] = [message];
       while (pending.length > 0) {
         const value = pending.pop();
         if (typeof value !== "object" || value === null || visited.has(value)) continue;

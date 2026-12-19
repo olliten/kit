@@ -4,17 +4,13 @@ import { fileURLToPath } from "node:url";
 
 const installed = async () => (await import("@vitest/coverage-v8")).default;
 
-/** @param {"startCoverage" | "takeCoverage" | "stopCoverage"} name */
-const forwarded = (name) => async () => (await installed())[name]?.();
+const forwarded = (name: "startCoverage" | "takeCoverage" | "stopCoverage") => async () => (await installed())[name]?.();
 
-/** @param {unknown} value @returns {value is Record<string, unknown>} */
-const isRecord = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
-/** @param {unknown} coverage */
-const scriptsOf = (coverage) => {
+const scriptsOf = (coverage: unknown): string[] => {
   const results = isRecord(coverage) && Array.isArray(coverage["result"]) ? coverage["result"] : [];
-  /** @type {string[]} */
-  const files = [];
+  const files: string[] = [];
   for (const result of results) {
     const url = isRecord(result) ? result["url"] : undefined;
     if (typeof url === "string" && url.startsWith("file://")) files.push(fileURLToPath(url.replace(/[?#].*$/, "")));
@@ -23,8 +19,7 @@ const scriptsOf = (coverage) => {
 };
 
 // platform: Vitest sends each task's meta back from the test's process, as data
-/** @param {unknown} task @returns {unknown[]} */
-const recordedMeasures = (task) => {
+const recordedMeasures = (task: unknown): unknown[] => {
   if (!isRecord(task)) return [];
   const meta = task["meta"];
   const own = isRecord(meta) && meta["kitMeasures"] !== undefined ? [meta["kitMeasures"]] : [];
@@ -32,36 +27,30 @@ const recordedMeasures = (task) => {
   return [...own, ...(Array.isArray(tasks) ? tasks.flatMap(recordedMeasures) : [])];
 };
 
-/**
- * @typedef {{
- *   readonly location: string,
- *   getProvider(): Promise<{
- *     initialize(context: unknown): void,
- *     onAfterSuiteRun(meta: unknown): void,
- *     reportCoverage(options?: unknown): Promise<void>,
- *   }>,
- * }} CoverageProvider
- */
-/** @type {CoverageProvider} */
-export const coverageProvider = {
+export interface CoverageProvider {
+  readonly location: string;
+  getProvider(): Promise<{
+    initialize(context: unknown): void;
+    onAfterSuiteRun(meta: unknown): void;
+    reportCoverage(options?: unknown): Promise<void>;
+  }>;
+}
+export const coverageProvider: CoverageProvider = {
   location: fileURLToPath(import.meta.url),
   async getProvider() {
     const provider = await (await installed()).getProvider();
     const keep = provider.onAfterSuiteRun.bind(provider);
     const report = provider.reportCoverage.bind(provider);
-    /** @typedef {Parameters<typeof keep>[0]} Meta */
+    type Meta = Parameters<typeof keep>[0];
     const files = () => provider.ctx.state.getFiles().map((task) => ({ file: task.filepath, state: task.result?.state, measures: recordedMeasures(task) }));
-    /** @type {Map<string, Meta[]>} */
-    const runs = new Map();
-    /** @param {Meta} meta */
-    provider.onAfterSuiteRun = (meta) => {
+    const runs = new Map<string, Meta[]>();
+    provider.onAfterSuiteRun = (meta: Meta) => {
       const tests = new Set(files().map(({ file }) => file));
       const own = scriptsOf(meta.coverage).filter((file) => tests.has(file));
       const test = own.length === 1 ? own[0] : undefined;
       if (test !== undefined) runs.set(test, [...(runs.get(test) ?? []), meta]);
     };
-    /** @param {Parameters<typeof report>[0]} options */
-    provider.reportCoverage = async (options) => {
+    provider.reportCoverage = async (options: Parameters<typeof report>[0]) => {
       const root = provider.ctx.config.root;
       const all = provider.options;
       const reports = all.reportsDirectory;

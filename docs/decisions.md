@@ -999,3 +999,20 @@ without naming the app.
   records nothing, as a source file does.
 - **Transition:** an app declaring it records its new `R1:type-escape` keys in its baseline once, as with comment
   debt. Kit declares it for itself and owes none.
+
+## 2026-12-19 · Kit's JavaScript is generated from TypeScript
+
+- **Decision:** Kit has no hand-written JavaScript. Each module a runtime loads without a build is a `.mts` source
+  listed under `stripped`, beside a committed `.mjs` twin. The twin is the source with its types stripped by
+  Node's `stripTypeScriptTypes`, byte for byte. This covers the six launchers, the source loader, the read
+  recorder, the coverage provider and the configuration runner. `kit generate` writes the twins, and the check
+  fails a twin that differs. The check reads the module in its twin's place: its runs and loads count as the
+  module's. Kit's tsconfig enforces `erasableSyntaxOnly`, so stripping is always exact. The SP9 exception for
+  type-only JSDoc in JavaScript files is removed, since nothing needs it.
+- **Why:** Olli's ruling (2026-12-19), option C. Node strips types only outside `node_modules`, and apps run
+  Kit's entries from there through their `github:` pin. A compiled `dist/` would need a build at install. A
+  hand-written `.mjs` would need JSDoc types.
+- **Limits:** Node ≥22.18 is the floor (`engines`). Kit's TypeScript range moves to `^5.8` for
+  `erasableSyntaxOnly`; an app resolving TypeScript 5.8 or later shares it. A twin's whitespace marks where
+  the types were.
+- **Transition:** nothing changes for apps: every `.mjs` path they run or import is where it was.
