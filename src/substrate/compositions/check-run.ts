@@ -127,6 +127,7 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
   const kept = baselineTexts(baselinePath, report || !single);
   const recorded = mergedBaseline(kept);
   const ceilings = config.measures ?? {};
+  const retired = snapshot.terms.flatMap((term) => term.retired);
   const scopesOf = (path: string): string[] => {
     const file = scopesFileOf(path);
     return recordedScopes(textFiles.exists(file) ? textFiles.read(file) : undefined, file);
@@ -134,7 +135,7 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
   let tightened: Record<string, unknown> = recorded;
   let compared: ReturnType<typeof debtPolicyFindings> = [];
   try {
-    tightened = tightenedBaseline(recorded, findings, resting, ceilings, scopeAdoption(findings.map((item) => item.debtKey), config, scopesOf(baselinePath)));
+    tightened = tightenedBaseline(recorded, findings, resting, ceilings, scopeAdoption(findings.map((item) => item.debtKey), config, scopesOf(baselinePath), retired));
   } catch (error) {
     return { stdout, stderr: `Kit debt: ${error instanceof Error ? error.message : String(error)}\n`, exitCode: 2 };
   }
@@ -143,7 +144,7 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
     if (referencePath !== undefined)
       compared = debtPolicyFindings(
         findings, left, mergedBaseline(baselineTexts(referencePath, false)), policy, resting, ceilings,
-        scopeAdoption(Object.keys(left), config, scopesOf(referencePath)),
+        scopeAdoption(Object.keys(left), config, scopesOf(referencePath), retired),
       );
   } catch (error) {
     return { stdout, stderr: `Kit debt: ${error instanceof Error ? error.message : String(error)}\n`, exitCode: 2 };
@@ -167,7 +168,7 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
       for (const { path } of kept) if (!files.has(path)) textFiles.remove(path);
       for (const [path, text] of files) if (kept.find((file) => file.path === path)?.text !== text) textFiles.write(path, text);
     }
-    const scopes = `${JSON.stringify(enforcedScopes(config))}\n`;
+    const scopes = `${JSON.stringify(enforcedScopes(config, retired))}\n`;
     const marker = scopesFileOf(baselinePath);
     if (textFiles.exists(baselinePath) && (!textFiles.exists(marker) || textFiles.read(marker) !== scopes))
       textFiles.write(marker, scopes);

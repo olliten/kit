@@ -70,7 +70,7 @@ export function gate(snapshot: Snapshot, config: KitConfig): GateResult {
       ...proofReach(topicSnapshot),
       ...claimCohesion(topicSnapshot),
     ].sort(byDebtKey),
-    ...nameCheck(snapshot),
+    ...nameCheck(snapshot).filter((item) => !item.debtKey.startsWith("R3:retired-word:")),
     ...commentCheck(snapshot),
     ...referenceCheck(snapshot),
     ...topicShape(snapshot),
@@ -100,7 +100,11 @@ export function gate(snapshot: Snapshot, config: KitConfig): GateResult {
     .filter((file) => file.type === "test" && proofOf(file.path, config.oracleRoot) !== null)
     .map((file) => file.path);
   const tests = new Set(snapshot.files.filter((file) => file.type === "test").map((file) => file.path));
+  const retired = nameCheck(snapshot)
+    .filter((item) => item.debtKey.startsWith("R3:retired-word:"))
+    .map((item): GateFinding => ({ ...item, category: "legacy-debt", status: "violation", blocking: true, limit: "" }));
   const findings: GateFinding[] = [
+      ...retired,
       ...scopedFindings(capabilityCheck(snapshot).findings, config, tests),
       ...legacySize(snapshot),
       ...commentDebt(snapshot),

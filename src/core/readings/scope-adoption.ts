@@ -10,13 +10,19 @@ export function scopeOf(key: string, config: KitConfig): string | undefined {
   if (rule === "R3" && check === "comment-shape") return "comment-shape";
   if (rule === "R4" && check === "proof-scope") return "proof-scope-per-test";
   if (rule === "R3" && check === "export-name") return "export-name";
+  if (rule === "R3" && check === "retired-word") return `retired-word:${key.slice(key.lastIndexOf(":") + 1)}`;
   if (rule === "R1" && check === "type-escape" && TEST.test(path) && !entrypointOf(path, config.exceptions ?? [], config.oracleRoot))
     return "escapes-in-tests";
   return undefined;
 }
 
-export function enforcedScopes(config: KitConfig): string[] {
-  return ADOPTABLE_SCOPES.filter((scope) => scope !== "escapes-in-tests" || config.escapes?.scope === "all");
+const RETIRED = /^retired-word:[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+export function enforcedScopes(config: KitConfig, retired: readonly string[] = []): string[] {
+  return [
+    ...ADOPTABLE_SCOPES.filter((scope) => scope !== "escapes-in-tests" || config.escapes?.scope === "all"),
+    ...[...new Set(retired.map((word) => `retired-word:${word.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join("-")}`))].sort(),
+  ];
 }
 
 export function recordedScopes(text: string | undefined, path: string): string[] {
@@ -27,7 +33,8 @@ export function recordedScopes(text: string | undefined, path: string): string[]
   } catch {
     parsed = undefined;
   }
-  if (!Array.isArray(parsed) || parsed.some((scope) => !ADOPTABLE_SCOPES.some((known) => known === scope)))
+  if (!Array.isArray(parsed) ||
+    parsed.some((scope) => !ADOPTABLE_SCOPES.some((known) => known === scope) && !(typeof scope === "string" && RETIRED.test(scope))))
     throw new Error(`${path}: list the scopes the baseline was tightened under, from ${ADOPTABLE_SCOPES.join(", ")}.`);
   return parsed.map(String);
 }
@@ -36,8 +43,13 @@ export function scopesFileOf(baseline: string): string {
   return baseline.endsWith(".json") ? `${baseline.slice(0, -".json".length)}.scopes` : `${baseline}/.scopes`;
 }
 
-export function scopeAdoption(keys: Iterable<string>, config: KitConfig, recorded: readonly string[]): Set<string> {
-  const enforced = enforcedScopes(config);
+export function scopeAdoption(
+  keys: Iterable<string>,
+  config: KitConfig,
+  recorded: readonly string[],
+  retired: readonly string[] = [],
+): Set<string> {
+  const enforced = enforcedScopes(config, retired);
   return new Set([...keys].filter((key) => {
     const scope = scopeOf(key, config);
     return scope !== undefined && enforced.includes(scope) && !recorded.includes(scope);
