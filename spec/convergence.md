@@ -93,6 +93,8 @@ and its size are debt that may only shrink, and placed code is held to every rul
   of a scope the head enforces and the baseline does not, and records the head's scopes. Against
   `--baseline-reference`, a new key is not growth when its scope is enforced by the head and absent from the
   reference's scopes; a key under a scope the reference records, or a grown measure, stays growth. In the run that
-  adopts a scope, every key of it is admitted, so that run should change nothing else. · {#new-scopes-are-adopted-once}
+  adopts a scope, every key of it is admitted. Kit reads no history, so it cannot see what else that change
+  touches: the change that adopts carries only the Kit pin, the Kit config and the baseline files, and keeping it
+  so is the caller's. · {#new-scopes-are-adopted-once}
   - Implementation: {{scope-adoption}}, {{debt-comparison}}, {{ratchet}}, {{check-run}}, {{baseline-files}}, {{placement-of}}, {{text-files}}
   - Proof: {{temporary-project}}
