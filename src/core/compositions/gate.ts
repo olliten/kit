@@ -8,6 +8,7 @@ import { dependencyExclusions } from "../readings/dependency-exclusions.js";
 import { type Finding, byDebtKey } from "../readings/finding.js";
 import { forwarderCheck } from "../readings/forwarder-check.js";
 import { functionSize } from "../readings/function-size.js";
+import { generatedCheck } from "../readings/generated-check.js";
 import { handoverCheck } from "../readings/handover-check.js";
 import { layoutCheck } from "../readings/layout-check.js";
 import { legacySize } from "../readings/legacy-size.js";
@@ -74,6 +75,7 @@ export function gate(snapshot: Snapshot, config: KitConfig): GateResult {
     ...commentCheck(snapshot),
     ...referenceCheck(snapshot),
     ...topicShape(snapshot),
+    ...generatedCheck(snapshot),
     ...termOrder(snapshot),
     ...concepts.findings,
   ].map(violation);
