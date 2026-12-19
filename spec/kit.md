@@ -130,3 +130,18 @@ its config, and its debt in its own baseline.
   it shows. A deliberate violation lives in the proof that needs it, never in an example. · {#examples-pass-their-check}
   - Implementation: {{check-run}}
   - Proof: {{temporary-project}}, {{authored-example}}, {{processes}}, {{text-files}}, {{verify-run}}
+
+## Measuring
+
+- While the config declares `engines`, Kit measures how the code files under its `root` fall into engines. This is
+  a temporary aid for deciding a layout by engine. A claim's topic belongs to the engine `engines.topics` gives it,
+  and a topic not listed there is shared. A file a claim names counts that claim for the claim's engine, and a file
+  no claim names counts its import neighbours' claims, both ways. A file is in one engine when only one engine's
+  claims count for it, and that engine dominates when it holds at least two thirds of them. `kit generate`
+  writes `engines.map`, a page listing each engine's files, the files of several engines, and the shared files.
+  `kit check` prints three numbers: the share of files in one engine, the share with a dominant engine, and how
+  many imports join files whose leading engines differ. The measure never fails a check. It is removed when the
+  code moves to engine folders, at about 80% in one engine, or when the maintainer drops it.
+  · {#engines-are-measured-until-the-layout-decides}
+  - Implementation: {{engine-map}}, {{generate-run}}, {{check-run}}, {{kit-configuration}}, {{config-schema}}, {{proof-reach}}, {{placement-of}}
+  - Proof: {{temporary-project}}, {{source-fixture}}, {{fixture-files}}

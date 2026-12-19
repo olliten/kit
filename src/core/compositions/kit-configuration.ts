@@ -67,6 +67,7 @@ export function configuredKit(defaults: KitConfig, declaration: Declaration): Ki
     ...(declaration["bootstraps"] === undefined ? {} : { bootstraps: applicationBootstraps(declaration["bootstraps"]) }),
     ...(declaration["limits"] === undefined ? {} : { limits: configuredLimits(declaration["limits"]) }),
     ...(declaration["comments"] === undefined ? {} : { comments: configuredComments(declaration["comments"]) }),
+    ...(declaration["engines"] === undefined ? {} : { engines: configuredEngines(declaration["engines"]) }),
     ...(declaration["escapes"] === undefined ? {} : { escapes: configuredEscapes(declaration["escapes"]) }),
     ...(declaration["stripped"] === undefined ? {} : { stripped: configuredStripped(declaration["stripped"]) }),
     ...(declaration["measures"] === undefined ? {} : { measures: configuredCeilings(declaration["measures"]) }),
@@ -94,6 +95,19 @@ function configuredStripped(declared: unknown): readonly string[] {
       return path;
     throw new Error(`stripped[${index}]: name a relative .mts, .cts or .ts module whose twin is generated from it.`);
   });
+}
+
+function configuredEngines(declared: unknown): NonNullable<KitConfig["engines"]> {
+  const root = isRecord(declared) ? declared["root"] : undefined;
+  const map = isRecord(declared) ? declared["map"] : undefined;
+  const topics = isRecord(declared) ? declared["topics"] : undefined;
+  if (!(isText(root) && relativeLocation(root)))
+    throw new Error("engines.root: name the relative directory whose code files are measured, such as src/core.");
+  if (!(isText(map) && /\.md$/.test(map) && relativeLocation(map)))
+    throw new Error("engines.map: name the relative Markdown page kit generate writes, such as docs/engine-map.md.");
+  if (!isRecord(topics) || Object.values(topics).some((engine) => !(isText(engine) && engine.trim())))
+    throw new Error("engines.topics: map each topic, by its file name without .md, to its engine's name.");
+  return { root, map, topics: Object.fromEntries(Object.entries(topics).map(([topic, engine]) => [topic, String(engine)])) };
 }
 
 function configuredComments(declared: unknown): NonNullable<KitConfig["comments"]> {

@@ -233,6 +233,10 @@
   - Role: derived
   - Zone: core
   - From: {{capability-context}}, {{dependency-check}}, {{snapshot}}
+- **engine-map** — the temporary measure of how code files fall into engines through the claims that name them: each file's engines, the page listing them, and the share in one engine.
+  - Role: derived
+  - Zone: core
+  - From: {{default-config}}, {{placement-of}}, {{proof-reach}}, {{snapshot}}
 - **excerpt-cohesion** — debt from a module holding the excerpts of two or more claims: code only one claim runs, held by no code others run.
   - Role: derived
   - Zone: core
@@ -587,7 +591,7 @@
 - **check-run** — the `kit check` workflow: read the governed root, run the gate and fail on what the baseline doesn't hold and on what it holds that is paid.
   - Role: composition
   - Zone: substrate
-  - Of: {{baseline-files}}, {{check-paths}}, {{claim-runs}}, {{command}}, {{debt-comparison}}, {{debt-policy}}, {{export-groups}}, {{evidence-store}}, {{gate}}, {{held-state}}, {{independent-runs}}, {{invocation-passes}}, {{placement-of}}, {{proof-reach}}, {{ratchet}}, {{read-config}}, {{read-snapshot}}, {{rule-switch}}, {{scope-adoption}}, {{stopwatch}}, {{test-groups}}, {{test-measures}}, {{text-files}}, {{toolchain}}, {{verdict-reuse}}, {{verdict}}, {{verification-configuration}}
+  - Of: {{baseline-files}}, {{check-paths}}, {{claim-runs}}, {{command}}, {{debt-comparison}}, {{debt-policy}}, {{engine-map}}, {{export-groups}}, {{evidence-store}}, {{gate}}, {{held-state}}, {{independent-runs}}, {{invocation-passes}}, {{placement-of}}, {{proof-reach}}, {{ratchet}}, {{read-config}}, {{read-snapshot}}, {{rule-switch}}, {{scope-adoption}}, {{stopwatch}}, {{test-groups}}, {{test-measures}}, {{text-files}}, {{toolchain}}, {{verdict-reuse}}, {{verdict}}, {{verification-configuration}}
 - **configuration-runner** — the workflow that loads the configuration readers once for an app's scripts that run under plain Node.
   - Role: composition
   - Zone: substrate
@@ -635,7 +639,7 @@
 - **generate-run** — the `kit generate` workflow: write each generated module from its claim's rows, rewriting only what differs, and name each module it cannot render.
   - Role: composition
   - Zone: substrate
-  - Of: {{claim-inventory}}, {{command}}, {{compiler}}, {{config-values}}, {{generated-module}}, {{read-config}}, {{stripped-check}}, {{text-files}}
+  - Of: {{claim-inventory}}, {{command}}, {{compiler}}, {{config-values}}, {{engine-map}}, {{generated-module}}, {{read-config}}, {{read-snapshot}}, {{stripped-check}}, {{text-files}}
 - **held-state** — what a kept key's path in the app holds now: its content, its kind, or its code as the functions a run ran see it, read once per version of the path within one run, a package manifest without its scripts, an installed package's lockfile entry, and the Kit outside the app a pass that loaded its code holds.
   - Role: composition
   - Zone: substrate

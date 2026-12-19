@@ -1069,3 +1069,15 @@ without naming the app.
   test fail, which hid it. This fails closed.
 - **Limits:** such checks never reuse a pass. Recording loads inside the hooks thread would let them reuse
   passes again, at the cost of a recorder running in that thread too.
+## 2026-12-19 · Engines are measured until the layout decides (temporary)
+
+- **Decision:** with `engines` declared, `kit generate` writes a map of which engine each code file under
+  `engines.root` belongs to. The engine is derived from the claims that name the file, through their topics, or
+  from its import neighbours when no claim names it. `kit check` prints three numbers: the share of files in one
+  engine, the share with a dominant engine, and the imports across engines. It reports only.
+- **Why:** Olli (2026-12-19) is deciding whether Leeloo's core should be laid out by engine. The measurement found
+  33% of src/core in one engine (42% dominant), and he asked for the map as a temporary tool to watch that number.
+- **Limits:** claims name broad module sets, so a file's engines are only as sharp as its claims. A topic the
+  config doesn't list counts as shared.
+- **Removal:** this is one self-contained reading, `engine-map`. It is deleted in one PR when src/core moves to
+  engine folders, at about 80% of files in one engine, or when Olli drops it.

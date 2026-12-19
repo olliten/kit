@@ -17,6 +17,7 @@ const CONFIG_KEYS: Keys = {
   "claim-separator": null,
   "legacy-areas": null,
   comments: { keys: { platforms: null } },
+  engines: { keys: { root: null, map: null, topics: null } },
   escapes: { keys: { scope: null } },
   stripped: null,
   "legacy-zones": { rows: { zone: null, root: null, files: null } },

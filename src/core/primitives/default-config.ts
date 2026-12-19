@@ -33,6 +33,7 @@ export interface KitConfig {
   readonly ignore?: readonly string[];
   readonly debtMarkers: readonly string[];
   readonly comments?: { readonly platforms: readonly string[] };
+  readonly engines?: { readonly root: string; readonly map: string; readonly topics: Readonly<Record<string, string>> };
   readonly escapes?: { readonly scope: "all" };
   readonly stripped?: readonly string[];
   readonly verify?: {
