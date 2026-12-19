@@ -121,7 +121,8 @@ its config, and its debt in its own baseline.
 - Kit's production source is placed and its imports obey the dependency rules; its claims, modules and
   tests bind with no finding, claims that share no code share no module, its placed modules bind to terms without supporting-word terms, its terms
   are defined once, its names and prose use no retired word, and its comments cite nothing, carry no
-  debt and each carry a headline, with no comment debt recorded. These checks use one snapshot of the actual configured repository. · {#kit-checks-itself}
+  debt and each carry a headline, with no comment debt recorded. Its only debt is modules not yet named for an
+  export, recorded in `self-debt/legacy` and drained by renames. These checks use one snapshot of the actual configured repository. · {#kit-checks-itself}
   - Implementation: {{claim-cohesion}}, {{comment-check}}, {{dependency-check}}, {{gate}}, {{kit-configuration}}, {{name-check}}, {{placement-of}}, {{proof-reach}}, {{read-snapshot}}, {{term-model}}
   - Proof: {{binding-findings}}
 - Each app under `examples/` is an example Kit governs like any other app: it declares its own `kit/config.md`

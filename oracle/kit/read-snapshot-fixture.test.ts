@@ -45,16 +45,16 @@ The tally's language. Sections only group the lines.
 - **screen** — what the user sees
 - **save** — write the tally out
 `,
-  "src/core/compositions/add.ts": `import { MAX_STEP } from "../primitives/limits.js";
+  "src/core/compositions/add.ts": `import { STEP_LIMIT } from "../primitives/limits.js";
 import type { Tally } from "../primitives/tally.js";
 
 // Seeded: TODO clamp negative amounts.
 export function add(tally: Tally, amount: number): Tally {
-  return { amounts: [...tally.amounts, Math.min(amount, MAX_STEP)] };
+  return { amounts: [...tally.amounts, Math.min(amount, STEP_LIMIT)] };
 }
 `,
   "src/core/primitives/limits.ts": `// Seeded: a citation of {#one-step-is-capped}.
-export const MAX_STEP = 10;
+export const STEP_LIMIT = 10;
 `,
   "src/core/readings/total.ts": `import type { Tally } from "../primitives/tally.js";
 import { average } from "./average.js";
@@ -123,7 +123,7 @@ test("the fixture reads as its files, imports, claims and terms", () => {
     line: 14,
   });
   expect(s.prose.find((p) => p.file === "spec/terms.md")?.text).not.toContain("**");
-  expect(s.symbols).toContainEqual({ file: "src/core/primitives/limits.ts", name: "MAX_STEP" });
+  expect(s.symbols).toContainEqual({ file: "src/core/primitives/limits.ts", name: "STEP_LIMIT" });
   expect(s.imports).toContainEqual({
     from: "src/shell/readings/screen.ts",
     to: "src/substrate/compositions/save.ts",

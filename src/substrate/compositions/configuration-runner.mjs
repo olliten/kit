@@ -7,3 +7,5 @@ export function configuration()                                   {
     "src/core/readings/test-roots.ts",
   ]));
 }
+
+export const configurationRunner = { configuration };

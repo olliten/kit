@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { afterEach, expect, test } from "vitest";
 import { DEFAULT_CONFIG } from "../../src/core/primitives/default-config.js";
 import { debtPolicyFindings } from "../../src/core/readings/debt-comparison.js";
-import { adoptedKeys, recordedScopes, scopeOf } from "../../src/core/readings/scope-adoption.js";
+import { scopeAdoption, recordedScopes, scopeOf } from "../../src/core/readings/scope-adoption.js";
 import { textFiles } from "../../src/substrate/adapters/text-files.js";
 import { runCheck } from "../../src/substrate/compositions/check-run.js";
 import { type TemporaryProject, temporaryProjects } from "../substrate/adapters/temporary-project.js";
@@ -22,21 +22,21 @@ test("a key's scope is read from the key and the config", () => {
 });
 
 test("a new key is not growth when the head enforces its scope and the reference records none of it", () => {
-  const adopted = adoptedKeys([COMMENT, SIZE], DEFAULT_CONFIG, []);
+  const adopted = scopeAdoption([COMMENT, SIZE], DEFAULT_CONFIG, []);
   expect(debtPolicyFindings([], { [COMMENT]: { measures: { "comment-lines": 3 } } }, {}, policy, [], {}, adopted)).toEqual([]);
   expect(debtPolicyFindings([], { [SIZE]: { statements: 3, calls: 0 } }, {}, policy, [], {}, adopted)).toHaveLength(1);
 });
 
 test("a scope the reference records stays growth, and so does a scope the head does not enforce", () => {
-  const recorded = adoptedKeys([COMMENT], DEFAULT_CONFIG, ["comment-shape"]);
+  const recorded = scopeAdoption([COMMENT], DEFAULT_CONFIG, ["comment-shape"]);
   expect(debtPolicyFindings([], { [COMMENT]: null }, {}, policy, [], {}, recorded)).toHaveLength(1);
-  expect(debtPolicyFindings([], { [ESCAPE]: null }, {}, policy, [], {}, adoptedKeys([ESCAPE], DEFAULT_CONFIG, []))).toHaveLength(1);
-  expect(debtPolicyFindings([], { [ESCAPE]: null }, {}, policy, [], {}, adoptedKeys([ESCAPE], { ...DEFAULT_CONFIG, escapes: { scope: "all" } }, []))).toEqual([]);
+  expect(debtPolicyFindings([], { [ESCAPE]: null }, {}, policy, [], {}, scopeAdoption([ESCAPE], DEFAULT_CONFIG, []))).toHaveLength(1);
+  expect(debtPolicyFindings([], { [ESCAPE]: null }, {}, policy, [], {}, scopeAdoption([ESCAPE], { ...DEFAULT_CONFIG, escapes: { scope: "all" } }, []))).toEqual([]);
 });
 
 test("an adopted key's grown measure stays growth", () => {
   const reference = { [COMMENT]: { measures: { "comment-lines": 3 } } };
-  expect(debtPolicyFindings([], { [COMMENT]: { measures: { "comment-lines": 4 } } }, reference, policy, [], {}, adoptedKeys([COMMENT], DEFAULT_CONFIG, []))).toHaveLength(1);
+  expect(debtPolicyFindings([], { [COMMENT]: { measures: { "comment-lines": 4 } } }, reference, policy, [], {}, scopeAdoption([COMMENT], DEFAULT_CONFIG, []))).toHaveLength(1);
 });
 
 test("a scopes file holds only known scopes", () => {

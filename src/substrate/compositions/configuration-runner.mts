@@ -7,3 +7,5 @@ export function configuration(): Promise<Record<string, unknown>> {
     "src/core/readings/test-roots.ts",
   ]));
 }
+
+export const configurationRunner = { configuration };

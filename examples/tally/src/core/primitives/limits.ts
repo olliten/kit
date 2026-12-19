@@ -1,1 +1,1 @@
-export const MAX_STEP = 10;
+export const STEP_LIMIT = 10;
