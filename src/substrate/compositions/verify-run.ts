@@ -11,7 +11,7 @@ import { invocationChunks, invocationIdentity } from "../../core/readings/invoca
 import { batchAttribution } from "../../core/readings/batch-attribution.js";
 import { normalizedPath } from "../../core/readings/config-values.js";
 import { digest } from "../../core/readings/fact-keys.js";
-import { chunkWeight, schedule } from "../../core/readings/command-schedule.js";
+import { chunkWeight, chunksOf, heaviestFirst, schedule } from "../../core/readings/command-schedule.js";
 import { capabilityModules, testGroups } from "../../core/readings/test-groups.js";
 import { testMeasures } from "../../core/readings/test-measures.js";
 import { testRuns } from "../../core/readings/test-runs.js";
@@ -36,7 +36,6 @@ import { readConfig } from "./read-config.js";
 import { testDiscovery } from "./test-discovery.js";
 import { readStoredSnapshot } from "./read-snapshot.js";
 
-const CHUNK = 64;
 
 export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Promise<CommandResponse> {
   const option = (name: string): string | undefined => {
@@ -312,11 +311,19 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
       readonly chunk?: Chunk;
     };
     const wholeTree = due.filter((check) => check.test === undefined);
-    const chunks = groups.map((_, index) => {
-      const tests = due.filter((check) => check.test !== undefined && check.group === index);
+    const lastSeconds = new Map(due.flatMap((check): [string, number][] => {
+      if (check.test === undefined) return [];
+      const [newest] = evidenceStore.newest(store, kindOf(check));
+      const text = newest?.text();
+      const verdict = text === undefined ? null : verdictOf(text);
+      return verdict === null ? [] : [[check.id, verdict.seconds]];
+    }));
+    const chunks = groups.map((group, index) => {
+      const inGroup = due.filter((check) => check.test !== undefined && check.group === index);
+      const byId = new Map(inGroup.map((check) => [check.id, check]));
+      const tests = heaviestFirst(inGroup.map((check) => check.id), lastSeconds).flatMap((id) => byId.get(id) ?? []);
       const lists: Job[][] = [];
-      for (let from = 0; from < tests.length; from += CHUNK) {
-        const slice = tests.slice(from, from + CHUNK);
+      for (const slice of chunksOf(tests, group.chunk)) {
         const batch = slice.some((check) => check.batch === true);
         const chunk = { open: batch ? 1 : slice.length };
         lists.push(

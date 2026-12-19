@@ -91,6 +91,7 @@ export interface TestGroup {
   readonly reaching?: readonly string[];
   readonly capabilities?: readonly string[];
   readonly capacity?: number;
+  readonly chunk?: number;
 }
 
 export type RunRule = "ungoverned-function" | "excerpt-cohesion";

@@ -35,6 +35,7 @@ A config's YAML fence declares only these keys. Any other key, at any level, is 
 | `legacy-test-roots` | Test directories discovery still includes beside the proof root. |
 | `verify.checks`, `verify.tests` | The gate `kit verify` runs: whole-tree checks, each an `id` and a `command`, and the tests: one group, or a list of groups each taking the tests whose imports reach a module it lists in `reaching` or a module an adapter registers with a capability it lists in `capabilities`, or with neither the tests no earlier group took; a group is the `command` that runs one test file `{test}`, optionally writing its coverage into `{dir}`, for every test `under` a directory or a list of them. |
 | `verify.capacity`, `verify.tests[].capacity`, `verify.checks[].needs` | How much `kit verify` runs at once (a positive whole number, the machine's parallelism by default; a check or a test run alone takes one, a `{tests}` chunk half), how many of one group's commands run at once, and the checks a check waits to see pass first. |
+| `verify.tests[].chunk` | How many of a `{tests}` group's due tests one invocation runs, 64 by default. Due tests start heaviest first by their last pass's seconds. |
 | `verify.share` | A ref prefix on `origin`, such as `refs/kit-passes`, under which `kit verify` shares kept passes with every other clone. |
 | `verify.env` | Names of the environment variables that shape what a run proves, such as property-test run counts. Every pass is kept under their values, so a pass kept under other values is never reused. |
 

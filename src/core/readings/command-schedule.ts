@@ -13,6 +13,19 @@ export interface Room {
   readonly failed: ReadonlySet<string>;
 }
 
+export const CHUNK = 64;
+
+export function heaviestFirst(tests: readonly string[], seconds: ReadonlyMap<string, number>): string[] {
+  const weight = (test: string): number => seconds.get(test) ?? Infinity;
+  return tests.map((test, at) => ({ test, at })).sort((a, b) => weight(b.test) - weight(a.test) || a.at - b.at).map(({ test }) => test);
+}
+
+export function chunksOf<T>(items: readonly T[], size: number = CHUNK): T[][] {
+  const chunks: T[][] = [];
+  for (let from = 0; from < items.length; from += size) chunks.push(items.slice(from, from + size));
+  return chunks;
+}
+
 export const chunkWeight = (capacity: number): number => (capacity <= 1 ? capacity : capacity / 2);
 
 export function schedule<T extends Waiting>(waiting: readonly T[], room: Room): { readonly start: readonly T[]; readonly blocked: readonly T[] } {

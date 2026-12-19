@@ -246,17 +246,20 @@ so a later gate runs only what an edit can have changed.
   - Implementation: {{test-measures}}, {{coverage-provider}}, {{verify-run}}, {{check-run}}, {{verdict-reuse}}, {{invocation-passes}}, {{measures}}, {{ratchet}}, {{finding}}
   - Proof: {{temporary-project}}
 - `kit verify` runs its commands within a capacity, the machine's parallelism unless `verify` declares one: a
-  whole-tree check or a test its group runs alone takes one of it, and a chunk, up to 64 of a group's due tests
-  that its `{tests}` command runs in one invocation over several processes, takes half of it, or all of a capacity
+  whole-tree check or a test its group runs alone takes one of it, and a chunk, up to the group's `chunk` of its due
+  tests, 64 unless declared, that its `{tests}` command runs in one invocation over several processes, takes half
+  of it, or all of a capacity
   of one, so a chunk starts while another finishes and no more than two run at once. A group's `capacity` bounds
   how many of its commands run at once, such as one for tests that share a browser. A command starts as soon as it
-  fits, in order: a chunk, the checks, then the other chunks, the groups' in turn; a test run again alone starts
+  fits, in order: a chunk, the checks, then the other chunks, the groups' in turn, each group's due tests taken
+  heaviest first by the seconds of their newest kept pass, holding or not, a test with none first and ties in
+  discovery order, so the slowest start early and none trails the run; a test run again alone starts
   before them, and a check that `needs` others once each has passed or was reused, and, unless its own pass is
   reused, fails without running when one failed. Each command records into a directory of its own, so its reads
   are attributed as if nothing else ran; a chunk's passes are kept, and shared, once it and the tests it runs
   again alone have ended, whatever else runs, and a failing command loses no other's pass. The output, the summary
   and `--plan` are the same however the commands overlapped. · {#commands-run-within-a-capacity}
-  - Implementation: {{verify-run}}, {{command-schedule}}, {{verification-configuration}}, {{processes}}
+  - Implementation: {{verify-run}}, {{command-schedule}}, {{verification-configuration}}, {{config-schema}}, {{default-config}}, {{evidence-store}}, {{verdict-reuse}}, {{processes}}
   - Proof: {{temporary-project}}
 - With `share` declared, a pass is shared through `origin`: one ref per runtime and UTC day,
   `<share>/<day>-<runtime>` with the runtime's digest cut to 16 characters, whose tree holds each kept pass at

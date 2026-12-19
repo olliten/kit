@@ -1,7 +1,8 @@
 import { join } from "node:path";
 import { afterEach, expect, test } from "vitest";
+import { chunksOf, heaviestFirst } from "../../src/core/readings/command-schedule.js";
 import { verdictKind, verdictOf } from "../../src/core/readings/verdict-reuse.js";
-import { testLine } from "../../src/core/readings/verification-configuration.js";
+import { testLine, verification } from "../../src/core/readings/verification-configuration.js";
 import { evidenceStore } from "../../src/substrate/adapters/evidence-store.js";
 import { textFiles } from "../../src/substrate/adapters/text-files.js";
 import { toolchain } from "../../src/substrate/adapters/toolchain.js";
@@ -40,7 +41,10 @@ const RUNNER = [
 ].join("\n");
 const WORKER = [
   'import { readFileSync } from "node:fs";',
-  'process.on("message", (message) => process.exit(readFileSync(message.task.files[0], "utf8").includes("fail") ? 1 : 0));',
+  'process.on("message", (message) => {',
+  '  const text = readFileSync(message.task.files[0], "utf8");',
+  '  setTimeout(() => process.exit(text.includes("fail") ? 1 : 0), Number(/wait (\\d+)/.exec(text)?.[1] ?? 0));',
+  '});',
   "",
 ].join("\n");
 const STAMP = [
@@ -160,4 +164,32 @@ test("a check starts once the checks it needs have passed, others run beside the
   expect(failed.stderr).toContain("after failed:\nnot run: it needs build, which failed.\n");
   expect(stamped().map((stamp) => stamp.label).sort()).toEqual(["check:beside", "check:build"]);
   expect(summary(failed.stdout)).toMatchObject({ failed: 2 });
+}, 240_000);
+
+test("due tests go heaviest first by their last pass's seconds, a test with none first, ties in discovery order", () => {
+  expect(heaviestFirst(["a", "b", "c", "d", "e"], new Map([["a", 1], ["b", 5], ["d", 5], ["e", 0]]))).toEqual(["c", "b", "d", "a", "e"]);
+  expect(heaviestFirst(["a", "b"], new Map())).toEqual(["a", "b"]);
+  expect(chunksOf([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]]);
+  expect(chunksOf(Array.from({ length: 130 }, (_, at) => at)).map((chunk) => chunk.length)).toEqual([64, 64, 2]);
+});
+
+test("a group's chunk is a positive whole number of due tests per invocation, or fails configuration", () => {
+  const group = (chunk: unknown) => ({ checks: [], tests: { command: "node r.mjs {dir} {provider} {tests}", under: ["tests/"], chunk } });
+  expect(verification(group(128), []).tests?.[0]?.chunk).toBe(128);
+  for (const chunk of [0, 1.5, "8", -1]) expect(() => verification(group(chunk), [])).toThrow("chunk");
+});
+
+test("a group's chunk sets how many due tests one invocation runs, and a rerun starts its heaviest tests first", async () => {
+  const { project, configure, group, verify, stamped } = app(3);
+  project.write({ "tests/t001.test.mjs": "// wait 400\n", "tests/t002.test.mjs": "// wait 900\n" });
+  configure(`  capacity: 1\n  checks: []\n${group}    chunk: 2\n`);
+  expect((await verify()).exitCode).toBe(0);
+  expect(stamped().map((stamp) => stamp.label)).toEqual(["chunk:tests/t000.test.mjs", "alone:tests/t002.test.mjs"]);
+  configure(`  capacity: 1\n  checks: []\n${group}    chunk: 1\n`);
+  project.write({ "worker.mjs": `${WORKER}// once\n` });
+  expect((await verify()).exitCode).toBe(0);
+  expect(stamped()).toHaveLength(3);
+  project.write({ "worker.mjs": `${WORKER}// twice\n`, "tests/t003.test.mjs": "export {};\n" });
+  expect((await verify()).exitCode).toBe(0);
+  expect(stamped().map((stamp) => stamp.label)).toEqual(["alone:tests/t003.test.mjs", "alone:tests/t002.test.mjs", "alone:tests/t001.test.mjs", "alone:tests/t000.test.mjs"]);
 }, 240_000);
