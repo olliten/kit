@@ -265,6 +265,14 @@
   - Role: derived
   - Zone: core
   - From: {{compiler-facts}}, {{finding}}, {{placement-of}}, {{snapshot}}
+- **generated-check** — the generated modules an app declares, each with its claim, and findings for each module that differs from its claim's rows rendered again.
+  - Role: derived
+  - Zone: core
+  - From: {{config-values}}, {{default-config}}, {{finding}}, {{generated-module}}, {{placement-of}}, {{snapshot}}
+- **generated-module** — the module a claim's rows generate, one constant of one object per row, or why they generate none.
+  - Role: derived
+  - Zone: core
+  - From: {{claim}}
 - **global-authority** — what a module acquires through ambient globals, and which uses need a declared adapter.
   - Role: derived
   - Zone: core
@@ -599,7 +607,11 @@
 - **gate** — the workflow that runs every rule on one snapshot and gathers what the ratchet judges.
   - Role: composition
   - Zone: core
-  - Of: {{capability-check}}, {{claim-cohesion}}, {{claim-proof-binder}}, {{comment-check}}, {{default-config}}, {{dependency-exclusions}}, {{finding}}, {{forwarder-check}}, {{function-size}}, {{handover-check}}, {{layout-check}}, {{legacy-size}}, {{module-references}}, {{name-check}}, {{pending-claims}}, {{placement-of}}, {{proof-reach}}, {{proof-scope}}, {{excerpt-cohesion}}, {{function-governance}}, {{ratchet}}, {{rule-switch}}, {{semantic-references}}, {{snapshot}}, {{term-model}}, {{term-order}}, {{topic-shape}}
+  - Of: {{capability-check}}, {{claim-cohesion}}, {{claim-proof-binder}}, {{comment-check}}, {{default-config}}, {{dependency-exclusions}}, {{finding}}, {{forwarder-check}}, {{function-size}}, {{generated-check}}, {{handover-check}}, {{layout-check}}, {{legacy-size}}, {{module-references}}, {{name-check}}, {{pending-claims}}, {{placement-of}}, {{proof-reach}}, {{proof-scope}}, {{excerpt-cohesion}}, {{function-governance}}, {{ratchet}}, {{rule-switch}}, {{semantic-references}}, {{snapshot}}, {{term-model}}, {{term-order}}, {{topic-shape}}
+- **generate-run** — the `kit generate` workflow: write each generated module from its claim's rows, rewriting only what differs, and name each module it cannot render.
+  - Role: composition
+  - Zone: substrate
+  - Of: {{claim-inventory}}, {{command}}, {{config-values}}, {{generated-module}}, {{read-config}}, {{text-files}}
 - **held-state** — what a kept key's path in the app holds now: its content, its kind, or its code as the functions a run ran see it, read once per version of the path within one run, a package manifest without its scripts, an installed package's lockfile entry, and the Kit outside the app a pass that loaded its code holds.
   - Role: composition
   - Zone: substrate
@@ -611,7 +623,7 @@
 - **kit-configuration** — the config an app declares, read from its YAML fence and validated section by section, and the paths a check is given.
   - Role: composition
   - Zone: core
-  - Of: {{config-schema}}, {{config-values}}, {{default-config}}, {{layout-configuration}}, {{legacy-zone-configuration}}, {{limit-configuration}}, {{measure-ceilings}}, {{pending-claims}}, {{refinement-configuration}}, {{rule-switch}}, {{verification-configuration}}
+  - Of: {{config-schema}}, {{config-values}}, {{default-config}}, {{generated-check}}, {{layout-configuration}}, {{legacy-zone-configuration}}, {{limit-configuration}}, {{measure-ceilings}}, {{pending-claims}}, {{refinement-configuration}}, {{rule-switch}}, {{verification-configuration}}
 - **native-reading** — the reading of the host authority a type or member reaches: its native root, its bases, and whether only a window host has it.
   - Role: composition
   - Zone: substrate
