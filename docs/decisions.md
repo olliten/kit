@@ -987,3 +987,15 @@ without naming the app.
   `R3:comment-shape` finding and its `comment-lines` in its baseline once, as with any new rule's existing debt;
   `kit check --report` lists them. Tightening alone never records new debt. Kit carries no baseline, so it
   deleted its own comments.
+
+## 2026-12-19 · Type escapes may be held in every test (R1)
+
+- **Decision:** with `escapes: {scope: all}`, every test file under a code root or legacy location is read for
+  type escapes, and each is debt keyed by the file, a claim proof's as proof debt. Only `R1:type-escape` widens: a
+  test that is no entrypoint still owes no compiler or authority finding.
+- **Why:** Olli's ruling SP13 (2026-12-19): no new escape enters anywhere. On Leeloo staging, 439 test files were
+  outside the check, 257 of them holding about 1,211 escapes.
+- **Limits:** opt-in, so an app that declares nothing sees no change. A test outside every compiler project
+  records nothing, as a source file does.
+- **Transition:** an app declaring it records its new `R1:type-escape` keys in its baseline once, as with comment
+  debt. Kit declares it for itself and owes none.
