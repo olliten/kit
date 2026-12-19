@@ -39,7 +39,9 @@ A config's YAML fence declares only these keys. Any other key, at any level, is 
 
 An app's plain-Node scripts read the config the way the commands do through
 `src/substrate/compositions/configuration-runner.mjs`: `await configuration()` answers `kitConfig`,
-`configuredKit` and `testRoots`.
+`configuredKit` and `testRoots`, and the tests `kit verify` finds and their groups: `testDiscovery(root, under)` lists
+the test files below those directories, and `testGroups(tests, groups, imports, capabilityModules(config))` gives
+each its group's index.
 
 ## Claims as table rows
 

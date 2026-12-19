@@ -20,9 +20,11 @@ its config, and its debt in its own baseline.
   - Proof: {{temporary-project}}
 
 - An app's plain-Node script loads the Kit configuration and its test roots through the configuration runner,
-  without a build, and reads the values the commands read. Loading Kit's modules discovers no application,
-  environment or PostCSS configuration. · {#apps-load-the-config-from-plain-node}
-  - Implementation: {{configuration-runner}}, {{kit-configuration}}, {{test-roots}}, {{source-loader}}
+  without a build, and reads the values the commands read. The runner also gives the tests `kit verify` would
+  find under a set of directories, and the group each test runs in, so a script selecting tests never copies those
+  rules. Loading Kit's modules discovers no application, environment or PostCSS configuration.
+  · {#apps-load-the-config-from-plain-node}
+  - Implementation: {{configuration-runner}}, {{kit-configuration}}, {{test-roots}}, {{test-discovery}}, {{test-groups}}, {{source-loader}}, {{filesystem}}
   - Proof: {{temporary-project}}
 
 - An app switches a rule off only by declaring it, with its reason: under `rules`, the rule's name maps to
