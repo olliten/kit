@@ -155,6 +155,14 @@ so a later gate runs only what an edit can have changed.
   · {#a-selection-names-what-it-defers}
   - Implementation: {{selection}}, {{verification-selection}}, {{verify-run}}, {{test-groups}}, {{fact-keys}}
   - Proof: {{deferred-group-fixture}}, {{temporary-project}}, {{processes}}, {{text-files}}
+- `verify.env` names the environment variables that shape what a run proves, such as property-test run counts.
+  Every pass, of a check or a test, is kept under their values beside the runtime, an unset one apart from an
+  empty one, so a pass kept under other values is never reused, and `kit check` looks for each test's pass under
+  the values it runs with. A name that is no environment variable's fails configuration. Without `env`, passes
+  are kept under the runtime alone, as before. A variable the list leaves out is not seen.
+  · {#passes-are-kept-under-the-run-environment}
+  - Implementation: {{verification-configuration}}, {{config-schema}}, {{default-config}}, {{verdict-reuse}}, {{verify-run}}, {{check-run}}, {{processes}}
+  - Proof: {{temporary-project}}
 - `kit verify --shard <i>/<n> --record <file>` runs one part of a gate split across machines. The split sorts every
   discovered test and, given `--weights <file>`, a JSON map of tests to seconds, places each test, heaviest first
   and then by name, on the shard whose tests weigh least so far, the lowest such shard on a tie. A test the map lacks

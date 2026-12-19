@@ -18,7 +18,7 @@ import { testRuns } from "../../core/readings/test-runs.js";
 import { ranLines } from "../../core/readings/coverage-report.js";
 import { functionsRun } from "../../core/readings/ran-code.js";
 import { sharedPath, sharedRefs } from "../../core/readings/shared-passes.js";
-import { appPath, heldKey, heldKeys, heldPath, holding, loadedBeside, pathUses, runtimeOf, verdictKind, verdictOf } from "../../core/readings/verdict-reuse.js";
+import { appPath, heldKey, runtimeUnder, heldKeys, heldPath, holding, loadedBeside, pathUses, runtimeOf, verdictKind, verdictOf } from "../../core/readings/verdict-reuse.js";
 import { testLine } from "../../core/readings/verification-configuration.js";
 import { calendar } from "../adapters/calendar.js";
 import { coverageProvider } from "../adapters/coverage-provider.mjs";
@@ -139,7 +139,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   const last: Check[] = policy.checks.filter((check) => check.after === "tests" && shard === undefined).map((check) => ({ id: check.id, line: check.command, afterTests: true }));
   if (!first.some((check) => check.records === true)) read = undefined;
 
-  const runtime = toolchain.runtime(root);
+  const runtime = runtimeUnder(toolchain.runtime(root), Object.fromEntries((policy.env ?? []).map((name) => [name, processes.environment(name)])));
   const kit = toolchain.kit(engineRoot, root);
   const scripts = toolchain.scripts(root);
   const invocation: Record<string, InvocationEvidence["tests"][string]> = {};

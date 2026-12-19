@@ -31,7 +31,14 @@ export function verification(declared: unknown, registered: readonly string[]): 
   )
     throw new Error("verify.share: declare the ref prefix on origin passes are shared under, such as refs/kit-passes, outside refs/heads/ so it is no branch.");
   const capacity = declared["capacity"];
-  const shared = { ...(shareRef === undefined ? {} : { share: shareRef }), ...(capacity === undefined ? {} : { capacity: counted(capacity, "verify.capacity") }) };
+  const env = declared["env"];
+  if (env !== undefined && (!Array.isArray(env) || env.some((name) => !isText(name) || !/^[A-Za-z_][A-Za-z0-9_]*$/.test(name))))
+    throw new Error("verify.env: list the names of the environment variables that shape a run, such as property-test run counts.");
+  const shared = {
+    ...(shareRef === undefined ? {} : { share: shareRef }),
+    ...(capacity === undefined ? {} : { capacity: counted(capacity, "verify.capacity") }),
+    ...(Array.isArray(env) ? { env: [...new Set(env.filter(isText))].sort() } : {}),
+  };
   const tests = declared["tests"];
   if (tests === undefined) return { checks: rows, ...shared };
   if (Array.isArray(tests)) {
