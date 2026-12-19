@@ -59,6 +59,7 @@ export interface KitConfig {
   readonly ignore?: readonly string[];
   // The words that mark debt in a comment, where debt never lives (R3, comments).
   readonly debtMarkers: readonly string[];
+  readonly comments?: { readonly platforms: readonly string[] };
   // What `kit verify` requires: whole-tree checks, each one command, run with the tests or after them, once the
   // checks it needs have passed, and the groups of tests, in declared order. A test command that writes the test's
   // LCOV report into the directory `{dir}` keeps what each test ran, and when every group's does, turns on the

@@ -26,7 +26,7 @@
   - Role: fact
   - Zone: core
   - Of: []
-- **comment** — supplied implementation text and its source location; it explains choices that other artifacts do not express.
+- **comment** — one comment of a source, style or test file as the language's scanner reads it: its text, the line it starts on, and whether it stands alone on that line.
   - Role: fact
   - Zone: core
   - Of: []
@@ -181,6 +181,14 @@
   - Role: derived
   - Zone: core
   - From: {{zone}}, {{claim-proof-binder}}, {{finding}}, {{placement-of}}, {{layer}}, {{snapshot}}
+- **comment-debt** — each held file's comments that break the shape, as one measured debt finding keyed by the file's path.
+  - Role: derived
+  - Zone: core
+  - From: {{comment}}, {{comment-shape}}, {{finding}}, {{placement-of}}, {{snapshot}}
+- **comment-shape** — whether one comment, or one run of line comments, has the shape a comment may have: a checked headline or a tool directive with its reason.
+  - Role: derived
+  - Zone: core
+  - From: []
 - **compiler-check** — the check that checked files are compiled strictly, without errors or escape hatches.
   - Role: derived
   - Zone: core
@@ -607,7 +615,7 @@
 - **gate** — the workflow that runs every rule on one snapshot and gathers what the ratchet judges.
   - Role: composition
   - Zone: core
-  - Of: {{capability-check}}, {{claim-cohesion}}, {{claim-proof-binder}}, {{comment-check}}, {{default-config}}, {{dependency-exclusions}}, {{finding}}, {{forwarder-check}}, {{function-size}}, {{generated-check}}, {{handover-check}}, {{layout-check}}, {{legacy-size}}, {{module-references}}, {{name-check}}, {{pending-claims}}, {{placement-of}}, {{proof-reach}}, {{proof-scope}}, {{excerpt-cohesion}}, {{function-governance}}, {{ratchet}}, {{rule-switch}}, {{semantic-references}}, {{snapshot}}, {{term-model}}, {{term-order}}, {{topic-shape}}
+  - Of: {{capability-check}}, {{claim-cohesion}}, {{claim-proof-binder}}, {{comment-check}}, {{comment-debt}}, {{default-config}}, {{dependency-exclusions}}, {{finding}}, {{forwarder-check}}, {{function-size}}, {{generated-check}}, {{handover-check}}, {{layout-check}}, {{legacy-size}}, {{module-references}}, {{name-check}}, {{pending-claims}}, {{placement-of}}, {{proof-reach}}, {{proof-scope}}, {{excerpt-cohesion}}, {{function-governance}}, {{ratchet}}, {{rule-switch}}, {{semantic-references}}, {{snapshot}}, {{term-model}}, {{term-order}}, {{topic-shape}}
 - **generate-run** — the `kit generate` workflow: write each generated module from its claim's rows, rewriting only what differs, and name each module it cannot render.
   - Role: composition
   - Zone: substrate
