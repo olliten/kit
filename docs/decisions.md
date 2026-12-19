@@ -1081,3 +1081,14 @@ without naming the app.
   config doesn't list counts as shared.
 - **Removal:** this is one self-contained reading, `engine-map`. It is deleted in one PR when src/core moves to
   engine folders, at about 80% of files in one engine, or when Olli drops it.
+
+## 2026-12-19 · Parked: ignoring tool temp files in listings
+
+- **Proposal:** an opt-in `verify.transient` list of file-name globs, such as `**/*.timestamp-*.mjs`, which Vite
+  writes beside its config while it loads. Names matching a glob would be left out of a directory listing's held
+  state, so a test that lists that directory keeps its pass reuse while another command writes there. Reads,
+  probes and loads of such files would still be held.
+- **Why parked:** the coordinator's call (2026-12-19). Leeloo's real gate loads Vite with `config: false` and so
+  writes no such file, and a fixture fix removed the one case seen. A new ignore setting is surface Kit must be
+  trusted with, so it waits for evidence.
+- **Trigger:** a real gate run that loses pass reuse because of a tool's temp file in a listed directory.
