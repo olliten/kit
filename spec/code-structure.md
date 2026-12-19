@@ -185,3 +185,18 @@ compositions wire the others into behaviour.
   right to construct them, and a reading can't invoke a producer ({{zone-permission}}). · {#compositions-invoke-producers}
   - Implementation: {{authority-graph}}, {{zone-authority-check}}, {{construction-check}}, {{registration-check}}, {{capability-context}}, {{finding}}, {{import-recorder}}, {{authority-recorder}}, {{contract-recorder}}, {{syntax-reading}}, {{contract-reading}}, {{behaviour-reading}}, {{fact-walk}}, {{compiler}}
   - Proof: {{recorded-imports}}, {{recorded-authority}}, {{recorded-contracts}}, {{project-snapshot}}
+
+## Generated code
+
+- A module may be generated from a claim's rows. Each `generated` row names the `module`, a placed `.ts` path, and
+  the `claim`, as its topic file and anchor such as `spec/commands.md:command-keys`; the claim names the module.
+  `kit generate` writes the module as one exported constant, the anchor in upper snake case, listing one object
+  per row whose keys are the header's fields in camel case and whose values are the cells' text, `as const`.
+  The check renders each module again from the current rows: a module that differs, by a hand edit or by rows
+  changed since, is a finding whose fix is to edit the rows and run `kit generate`. An unplaced module, a missing
+  claim, a claim holding no rows, fields that are not distinct names and a claim that does not name the module are
+  findings too. A row without both keys, holding another key, naming a path that is not a relative `.ts` file,
+  naming a claim in another form or repeating an earlier row's module is a configuration error naming its key.
+  The module is otherwise placed code like any other. · {#generated-modules-match-their-rows}
+  - Implementation: {{generated-module}}, {{generated-check}}, {{generate-run}}, {{kit-configuration}}, {{check-run}}, {{claim-inventory}}, {{finding}}, {{placement-of}}
+  - Proof: {{fixture-snapshot}}, {{temporary-project}}

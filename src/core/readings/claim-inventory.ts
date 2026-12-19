@@ -2,7 +2,7 @@ import type { Nodes, Table, TableRow, Text } from "mdast";
 import { fromMarkdown } from "mdast-util-from-markdown";
 import { gfmTableFromMarkdown } from "mdast-util-gfm-table";
 import { gfmTable } from "micromark-extension-gfm-table";
-import type { ClaimMarker } from "../primitives/claim.js";
+import type { ClaimMarker, ClaimRows } from "../primitives/claim.js";
 
 export interface ClaimInventory {
   readonly declarations: readonly ClaimMarker[];
@@ -146,11 +146,38 @@ export function tableModules(
   return roles;
 }
 
-// Only these two exact metadata rows may follow a claim's closing paragraph. They describe
-// relationships to modules, independently of where those modules live.
+// The table a list claim holds right after its promise paragraph: its rows, data the one claim holds over. A legacy
+// claim's blocks are its explanation, so it holds none.
+export function heldTable(node: Nodes, legacy = false): Table | undefined {
+  const table = !legacy && node.type === "listItem" ? node.children[1] : undefined;
+  return table?.type === "table" ? table : undefined;
+}
+
+// What a cell reads as: its words and code, without the Markdown around them.
+const cellText = (node: Nodes): string =>
+  node.type === "text" || node.type === "inlineCode"
+    ? node.value
+    : node.type === "break"
+      ? " "
+      : "children" in node
+        ? node.children.map(cellText).join("")
+        : "";
+
+export function claimRows(table: Table): ClaimRows {
+  const [header, ...rows] = table.children;
+  return {
+    fields: (header?.children ?? []).map((cell) => cellText(cell).trim()),
+    cells: rows.map((row) => row.children.map((cell) => cellText(cell).trim())),
+  };
+}
+
+// Only these two exact metadata rows may follow a claim's closing paragraph, or the table of rows it holds. They
+// describe relationships to modules, independently of where those modules live.
 export function claimModules(node: Nodes, text: string, legacy = false): Pick<ClaimMarker, "implementation" | "proof"> | null {
-  if (node.type !== "listItem" || node.children.length !== 2) return null;
-  const [paragraph, list] = node.children;
+  if (node.type !== "listItem") return null;
+  const blocks = heldTable(node, legacy) === undefined ? node.children : node.children.filter((_, index) => index !== 1);
+  if (blocks.length !== 2) return null;
+  const [paragraph, list] = blocks;
   if (paragraph?.type !== "paragraph" || list?.type !== "list" || list.ordered) return null;
   const roles: { implementation?: readonly string[]; proof?: readonly string[] } = {};
   for (const item of list.children) {
@@ -218,6 +245,7 @@ export function claimInventory(
     modules: Pick<ClaimMarker, "implementation" | "proof"> = {},
     promise: Nodes = node,
     words: (anchor: number) => Range[] = (anchor) => lead(node, anchor),
+    rows?: ClaimRows,
   ): void => {
     if (!("children" in node)) return;
     const tail = node.children.at(-1);
@@ -229,7 +257,8 @@ export function claimInventory(
       if (tail.value.slice(match.index + match[0].length).trim() !== "") continue;
       declared.set(tail, match.index);
       const at = { ...marker(tail, match), text: words(anchorOffset(tail, text, pattern) ?? text.length) };
-      const claim = terms.length === 0 ? at : { ...at, terms, ...modules };
+      const held = rows === undefined ? at : { ...at, rows };
+      const claim = terms.length === 0 ? held : { ...held, terms, ...modules };
       if (options.legacy && legacyHeading === claim.anchor && !headingMarkerConsumed) {
         headingMarkerConsumed = true;
         const index = declarations.findIndex(
@@ -254,12 +283,26 @@ export function claimInventory(
     }
     if (node.type === "listItem") {
       const modules = claimModules(node, text, options.legacy);
+      const table = heldTable(node, options.legacy);
       const paragraph =
-        options.legacy || modules !== null ? node.children[0] : node.children.at(-1);
+        options.legacy || modules !== null || table !== undefined ? node.children[0] : node.children.at(-1);
       const more = (): Range[] =>
         options.legacy ? node.children.slice(1).flatMap((child) => explanation(child, text, pattern)) : [];
+      const cells = (): Range[] =>
+        (table?.children ?? []).flatMap((row) =>
+          row.children.flatMap((cell) => {
+            const range = inline(cell);
+            return range === null ? [] : span(text, range[0], range[1]);
+          }),
+        );
       if (paragraph?.type === "paragraph")
-        close(paragraph, modules ?? {}, paragraph, (anchor) => [...lead(paragraph, anchor), ...more()]);
+        close(
+          paragraph,
+          modules ?? {},
+          table === undefined ? paragraph : node,
+          (anchor) => [...lead(paragraph, anchor), ...more(), ...cells()],
+          table === undefined ? undefined : claimRows(table),
+        );
     }
     if (node.type === "heading") {
       legacyHeading = null;

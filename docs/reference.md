@@ -20,6 +20,7 @@ A config's YAML fence declares only these keys. Any other key, at any level, is 
 | `measures` | A ceiling for each named measure, as `<name>: {ceiling: <whole number from zero>}`; a measured finding the baseline records nothing for is admitted while each of its measures is within its ceiling. |
 | `rules` | Rules switched off, each the rule's name mapped to `off` and the reason, such as `excerpt-cohesion: {off: <reason>}`; only `ungoverned-function` and `excerpt-cohesion` may be, and a switched-off rule reports no finding. The authority rules `native-authority` and `ambient-global` may instead be scoped to production code, as `native-authority: {tests: off, reason: <reason>}`: the rule then reports nothing on a test file (`<name>.test.<extension>`) and everything else as before. |
 | `pending` | Rows each naming a `claim` awaiting its proof, as `<topic file>:<anchor>`, or a `test` awaiting its claim's new anchor, as its path, and a nonempty `reason`, such as `- {claim: spec/proof.md:claims-have-one-home, reason: <reason>}`; its missing proof or unknown claim is reported as `Kit pending <key>: <reason>` and never fails, and a row whose finding is gone fails as `R3:paid-pending` until removed. |
+| `generated` | Rows each naming a `module`, a placed relative `.ts` path, and the `claim` whose rows it is generated from, as `<topic file>:<anchor>`, such as `- {module: src/core/primitives/command-keys.ts, claim: spec/commands.md:command-keys}`; `kit generate` writes each module, and a module that differs from its rows rendered again fails as `R3:generated-module`. |
 | `packages` | Package contracts: `name`, `capabilities`, and optionally `entrypointExports`. |
 | `adapters` | Adapter registrations: `module`, `export`, `capability`, `kind`, `zones`, and optionally `contract.type`, `primitives`, `globals`, `packages`. |
 | `dependency-exclusions` | Separations of local code: `from`, `to`, `imports`, `reach`. |
@@ -52,6 +53,54 @@ module references; an empty cell omits that relationship. Headers declare no cla
 `Implementation` names modules providing the claimed behaviour; `Proof` names reusable machinery used to establish
 it, such as shared generators, reference models or drivers. Each row appears at most once and lists distinct
 references. The claim test is the outer proof entrypoint: it registers cases, wires modules and asserts results.
+
+## A claim's rows
+
+A list claim may hold its rows as one table, after its promise paragraph and before its module rows. The table
+is data, not claims: no cell holds an anchor, and it has no `Implementation` or `Proof` column.
+
+```markdown
+- Each command has one key, and no two commands share it. · {#command-keys}
+
+  | Command | Key | Shortcut label |
+  | --- | --- | --- |
+  | Open | `o` | O |
+  | Close all | c | C |
+
+  - Implementation: {{command-keys}}
+```
+
+The cells are part of the claim's text and references. The claim's tests, at
+`oracle/<topic>/command-keys.test.ts` or `oracle/<topic>/command-keys.<variant>.test.ts`, prove the promise over
+every row; a test named after a row names no claim. A table whose rows each close with an anchor is still a
+table of claims, as above.
+
+## Generated modules
+
+A module may be generated from a claim's rows, so code reads each value from the one table that states it.
+Declare it under `generated`, and name it in that claim:
+
+```yaml
+generated:
+  - {module: src/core/primitives/command-keys.ts, claim: spec/commands.md:command-keys}
+```
+
+`kit generate` (`node <kit>/scripts/kit-generate.mjs [--root <path> --config <path>]`) writes it, rewriting only
+a module whose text differs:
+
+```ts
+export const COMMAND_KEYS = [
+  { command: "Open", key: "o", shortcutLabel: "O" },
+  { command: "Close all", key: "c", shortcutLabel: "C" },
+] as const;
+```
+
+The constant is the anchor in upper snake case; each row is one object whose keys are the header's fields in camel
+case and whose values are the cells' text, with code spans and emphasis read as their words. The check renders
+each module again from the current rows and compares it with the file: a hand edit, or rows changed without
+running `kit generate`, is `R3:generated-module`, whose fix is to edit the rows and generate again. The module is
+placed code under every other rule. A formatter that rewrites files should leave generated modules alone, since
+the check compares their bytes.
 
 ## Several code roots
 
