@@ -271,6 +271,14 @@ if (directory && root) {
   wrap(fs.realpathSync, ["native"]);
   wrap(fs.realpath, ["native"]);
   wrap(fs.promises, ["readFile", "readdir", "stat", "lstat", "access", "open", "opendir", "realpath", "readlink", "copyFile", "cp", "statfs", "glob"]);
+  const moduleExports: unknown = Reflect.get(nodeModule, "default");
+  const held = (typeof moduleExports === "object" && moduleExports !== null) || typeof moduleExports === "function";
+  const register: unknown = held ? Reflect.get(moduleExports, "register") : undefined;
+  if (held && typeof register === "function")
+    Reflect.set(moduleExports, "register", function (this: unknown, ...rest: unknown[]): unknown {
+      append(out, "hooks #off-thread\n");
+      return Reflect.apply(register, this, rest);
+    });
   nodeModule.syncBuiltinESMExports();
 
   const belongs = (test: string): void => {

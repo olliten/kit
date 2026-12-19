@@ -78,7 +78,9 @@ so a later gate runs only what an edit can have changed.
   installed package makes, such as a compiler expanding its configuration's globs, is. A path that spells the
   root's own location inside the root, as a resolver asking whether the root holds itself does, is recorded with
   that location as the mark `#root`, which names wherever the app is, so a recording names no folder. Loaded
-  without being asked to record, it changes nothing. · {#reads-are-observed}
+  without being asked to record, it changes nothing. Module hooks registered with `module.register` load code in
+  a thread the recorder does not see, so a check whose process registers them reads what the recorder cannot
+  name: its pass is reported as not kept, and it runs again every time. · {#reads-are-observed}
   - Implementation: {{read-recorder}}, {{verdict-reuse}}, {{verify-run}}, {{processes}}
   - Proof: {{temporary-project}}, {{processes}}
 - `kit verify` keeps a passing check with the state of every path its run used: a file's content or a

@@ -230,7 +230,10 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   let recorded = 0;
   let unrecorded = 0;
   let invalidated = 0;
-  const unrecordedChecks: ({ id: string; reason: "invalidated"; path: string } | { id: string; reason: "prior-results-not-kept" })[] = [];
+  const unrecordedChecks: (
+    | { id: string; reason: "invalidated"; path: string }
+    | { id: string; reason: "prior-results-not-kept" | "unobserved-module-hooks" }
+  )[] = [];
   let alone = 0;
   const passed = new Set<string>();
   const failedIds = new Set<string>();
@@ -340,6 +343,12 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
       ): void => {
         lines.push(`passed ${check.id}`);
         passed.add(check.id);
+        if ([...uses.values()].some((kinds) => kinds.has("hooks"))) {
+          unrecorded++;
+          unrecordedChecks.push({ id: check.id, reason: "unobserved-module-hooks" });
+          recordings.push(`Recording not kept: ${JSON.stringify({ check: check.id, reason: "unobserved-module-hooks" })}\n`);
+          return;
+        }
         const ran = ranIn(lcov);
         for (const path of beside) ran.delete(path);
         const after = new Map(heldKeys(uses, ran).map((key) => [key, stateOf(key)]));
