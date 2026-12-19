@@ -954,3 +954,17 @@ without naming the app.
 - **Transition:** no config change is needed. A config may add `capacity` and `needs`. The recording format is
   unchanged, so every kept pass still holds. A run stopped part way may have shared a later chunk before an
   earlier one.
+
+## 2026-12-19 · A claim may hold its rows, and code may be generated from them
+
+- **Decision:** a list claim may hold one table of rows between its promise and its module rows. The rows are data
+  the one claim holds over: they carry no anchors and no `Implementation` or `Proof` column, and the claim's tests
+  at its anchor prove the promise over every row. A `generated` config row declares a placed `.ts` module rendered
+  from a claim's rows; `kit generate` writes it, and the check renders it again and compares it with the file, so a
+  hand edit or a stale module is a finding.
+- **Why:** Olli's ruling R7 (2026-12-19), from the 2026-12-11 reduction proposal: a table is one claim, and a value
+  a spec table states is not written again in code. In Leeloo the command table was held twice, in the spec and in
+  the code's catalogue, with a test file per row to keep the copies equal.
+- **Limits:** Kit renders one data shape, the rows as a constant array of string-valued objects; code that needs
+  another shape derives it from that constant. A formatter must leave generated modules alone.
+- **Transition:** nothing changes for existing topics. A table of anchored rows remains a table of claims.
