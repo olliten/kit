@@ -11,6 +11,7 @@ import { claimRuns } from "../../core/readings/claim-runs.js";
 import { claimReach } from "../../core/readings/proof-reach.js";
 import { proofOf } from "../../core/readings/placement-of.js";
 import { paidDebt, ratchetFindings, reasonOf, startupCheckRoots, tightenedBaseline } from "../../core/readings/ratchet.js";
+import { adoptedKeys, enforcedScopes, recordedScopes, scopesFileOf } from "../../core/readings/scope-adoption.js";
 import { engagedRules } from "../../core/readings/rule-switch.js";
 import { capabilityModules, testGroups } from "../../core/readings/test-groups.js";
 import { measureFindings, measureKeyPrefix } from "../../core/readings/test-measures.js";
@@ -125,12 +126,24 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
   const kept = baselineTexts(baselinePath, report || !single);
   const recorded = mergedBaseline(kept);
   const ceilings = config.measures ?? {};
-  const tightened = tightenedBaseline(recorded, findings, resting, ceilings);
-  const left = !report && args.includes("--tighten") ? tightened : recorded;
+  const scopesOf = (path: string): string[] => {
+    const file = scopesFileOf(path);
+    return recordedScopes(textFiles.exists(file) ? textFiles.read(file) : undefined, file);
+  };
+  let tightened: Record<string, unknown> = recorded;
   let compared: ReturnType<typeof debtPolicyFindings> = [];
   try {
+    tightened = tightenedBaseline(recorded, findings, resting, ceilings, adoptedKeys(findings.map((item) => item.debtKey), config, scopesOf(baselinePath)));
+  } catch (error) {
+    return { stdout, stderr: `Kit debt: ${error instanceof Error ? error.message : String(error)}\n`, exitCode: 2 };
+  }
+  const left = !report && args.includes("--tighten") ? tightened : recorded;
+  try {
     if (referencePath !== undefined)
-      compared = debtPolicyFindings(findings, left, mergedBaseline(baselineTexts(referencePath, false)), policy, resting, ceilings);
+      compared = debtPolicyFindings(
+        findings, left, mergedBaseline(baselineTexts(referencePath, false)), policy, resting, ceilings,
+        adoptedKeys(Object.keys(left), config, scopesOf(referencePath)),
+      );
   } catch (error) {
     return { stdout, stderr: `Kit debt: ${error instanceof Error ? error.message : String(error)}\n`, exitCode: 2 };
   }
@@ -142,7 +155,7 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
     const stale = paidDebt(recorded, findings, resting);
     return { stdout: stdout + JSON.stringify({ findings: reasoned, stale, ...(referencePath === undefined ? {} : { policyFailures: compared }), receipt: checked.receipt }, null, 2) + "\n", stderr, exitCode: 0 };
   }
-  const ratcheted = ratchetFindings(findings, recorded, placedPaths, imports, startupCheckRoots(config), ceilings);
+  const ratcheted = ratchetFindings(findings, left, placedPaths, imports, startupCheckRoots(config), ceilings);
   const failures = [...new Map([...ratcheted, ...requiredLimits, ...compared].map((item) => [item.debtKey, item])).values()];
   if (args.includes("--tighten")) {
     if (single) {
@@ -153,6 +166,10 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
       for (const { path } of kept) if (!files.has(path)) textFiles.remove(path);
       for (const [path, text] of files) if (kept.find((file) => file.path === path)?.text !== text) textFiles.write(path, text);
     }
+    const scopes = `${JSON.stringify(enforcedScopes(config))}\n`;
+    const marker = scopesFileOf(baselinePath);
+    if (textFiles.exists(baselinePath) && (!textFiles.exists(marker) || textFiles.read(marker) !== scopes))
+      textFiles.write(marker, scopes);
   }
   const failing = new Set(failures.map((item) => item.debtKey));
   const paid = paidDebt(left, findings, resting).filter((item) => !failing.has(item.debtKey));

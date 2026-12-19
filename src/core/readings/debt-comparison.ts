@@ -51,10 +51,12 @@ export function debtPolicyFindings(
   policy: DebtPolicy,
   waiting: readonly string[] = [],
   ceilings: MeasureCeilings = {},
+  adopted: ReadonlySet<string> = new Set(),
 ): GateFinding[] {
   const current = new Map(findings.map((item) => [item.debtKey, item]));
   const failures = Object.entries(candidate).flatMap(([key, entry]) => {
     if (Object.hasOwn(reference, key) && !widens(entry, reference[key])) return [];
+    if (!Object.hasOwn(reference, key) && adopted.has(key)) return [];
     const now = current.get(key);
     if (!Object.hasOwn(reference, key) && admitted(measuresOf(entry), ceilings) &&
       (now === undefined || admitted(measuresOf(now), ceilings))) return [];
