@@ -11,12 +11,29 @@ test.each([
   "  - Proof: {{total-cases}}, {{comparison}}\n",
   "  - Proof: {{total-cases}},\n    {{comparison}}\n",
   "  - Implementation: {{total}}\n",
-])("a claim may declare exact module relationship rows: %s", (rows) => {
+  "  - State: target\n",
+  "  - State: retiring -> {#other}\n",
+  "  - State: retiring -> {#first}, {#second}\n",
+  "  - State: retiring — Replaced by a simpler rule.\n",
+  "  - State: retiring -> {#other}\n  - Implementation: {{total}}\n  - Proof: {{total-cases}}\n",
+  "  - Implementation: {{total}}\n  - State: retiring — Replaced.\n",
+])("a claim may declare exact state and module relationship rows: %s", (rows) => {
   expect(shape("# Tally\n\n- A total is exact. · {#total}\n" + rows)).toEqual([]);
 });
 
 test.each([
   "  - Implementation: {{total}}\n  - Implementation: {{other}}\n",
+  "  - State: target\n  - State: target\n",
+  "  - State: target\n  - State: retiring — Replaced.\n",
+  "  - State:\n",
+  "  - State: live\n",
+  "  - State: draft\n",
+  "  - State: retiring\n",
+  "  - State: retiring ->\n",
+  "  - State: retiring -> #other\n",
+  "  - State: retiring -> {#other},\n",
+  "  - State: retiring — \n",
+  "  - State: `target`\n",
   "  - Proof: {{total-cases}}, {{total-cases}}\n",
   "  - Proof: {{total-cases}}, {{Total-cases}}\n",
   "  - Proof:\n",

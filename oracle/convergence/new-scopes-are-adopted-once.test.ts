@@ -16,6 +16,8 @@ test("a key's scope is read from the key and the config", () => {
   expect(scopeOf(COMMENT, DEFAULT_CONFIG)).toBe("comment-shape");
   expect(scopeOf("R4:proof-scope:spec/a.md:claim:src/b.ts", DEFAULT_CONFIG)).toBe("proof-scope-per-test");
   expect(scopeOf(ESCAPE, DEFAULT_CONFIG)).toBe("escapes-in-tests");
+  expect(scopeOf("R3:retiring-citation:spec/text.md:old-rule:count", DEFAULT_CONFIG)).toBe("retiring-claim:old-rule");
+  expect(scopeOf("R3:retiring-proof:oracle/text/old-rule.test.ts:old-rule", DEFAULT_CONFIG)).toBe("retiring-claim:old-rule");
   expect(scopeOf("R1:type-escape:oracle/topic/claim.test.ts:assertion:x", DEFAULT_CONFIG)).toBeUndefined();
   expect(scopeOf("R1:type-escape:src/legacy/kept.ts:assertion:x", DEFAULT_CONFIG)).toBeUndefined();
   expect(scopeOf(SIZE, DEFAULT_CONFIG)).toBeUndefined();
@@ -42,7 +44,9 @@ test("an adopted key's grown measure stays growth", () => {
 test("a scopes file holds only known scopes", () => {
   expect(recordedScopes(undefined, "x")).toEqual([]);
   expect(recordedScopes('["comment-shape"]', "x")).toEqual(["comment-shape"]);
+  expect(recordedScopes('["retiring-claim:old-rule"]', "x")).toEqual(["retiring-claim:old-rule"]);
   expect(() => recordedScopes('["everything"]', "kit/debt/.scopes")).toThrow(/kit\/debt\/\.scopes/);
+  expect(() => recordedScopes('["retiring-claim:"]', "kit/debt/.scopes")).toThrow(/kit\/debt\/\.scopes/);
 });
 
 const projects: TemporaryProject[] = [];
@@ -85,3 +89,87 @@ test("tightening adopts a new scope once and records it, so a later key in it is
   expect(growing.exitCode).not.toBe(0);
   expect(growing.stderr).toContain("R3:comment-shape:src/legacy/more.ts");
 });
+
+test("tightening adopts a retiring claim's citations and proofs once, then blocks new ones", async () => {
+  const project = temporaryProjects.open("kit-adopt-retiring-");
+  projects.push(project);
+  project.write({
+    ".git/HEAD": "ref: refs/heads/main\n",
+    "package.json": JSON.stringify({ type: "module" }),
+    "tsconfig.json": JSON.stringify({ compilerOptions: {
+      target: "ES2022", module: "NodeNext", moduleResolution: "NodeNext", strict: true, skipLibCheck: true, types: [], noEmit: true, allowImportingTsExtensions: true,
+    }, include: ["src/**/*.ts", "oracle/**/*.ts"] }),
+    "kit/config.md":
+      "```yaml\nroots: {src: [src/, oracle/], spec: spec/, oracle: oracle/}\nterms: spec/terms.md\n" +
+      "rules:\n  ungoverned-function: {off: \"Scope adoption fixture.\"}\n  excerpt-cohesion: {off: \"Scope adoption fixture.\"}\n```\n",
+    "spec/terms.md":
+      "# Terms\n\n" +
+      "- **count** — counts characters.\n  - Role: derived\n  - Zone: core\n  - From: []\n" +
+      "- **extra** — extra counter.\n  - Role: derived\n  - Zone: core\n  - From: []\n",
+    "spec/text.md":
+      "# Text\n\nA text is counted.\n\n## Counting\n\n" +
+      "- A text's characters are counted. · {#sums}\n  - Implementation: {{count}}, {{extra}}\n" +
+      "- A text's words are counted. · {#planned}\n  - State: target\n" +
+      "- Old character count. · {#old}\n  - State: retiring -> {#planned}\n  - Implementation: {{count}}\n",
+    "src/core/readings/count.ts": "export const count = 1;\n",
+    "src/core/readings/extra.ts": "export const extra = 2;\n",
+    "oracle/text/sums.test.ts":
+      'import { count } from "../../src/core/readings/count.ts";\n' +
+      'import { extra } from "../../src/core/readings/extra.ts";\n' +
+      "if (count + extra !== 3) throw new Error('counted');\n",
+    "oracle/text/old.test.ts":
+      'import { count } from "../../src/core/readings/count.ts";\n' +
+      "if (count !== 1) throw new Error('counted');\n",
+  });
+  const debt = join(project.root, "debt");
+  const reference = join(project.root, "approved");
+  textFiles.directory(debt);
+  textFiles.directory(reference);
+  textFiles.write(join(reference, ".scopes"), '["comment-shape","export-name","proof-scope-per-test"]\n');
+  const check = (...flags: string[]) => runCheck({ engineRoot: project.root, cwd: project.root,
+    args: ["--root", project.root, "--config", join(project.root, "kit/config.md"), "--baseline", debt, ...flags] });
+
+  const adopting = await check("--tighten", "--baseline-reference", reference);
+  expect(adopting.stderr).toBe("");
+  expect(adopting.exitCode).toBe(0);
+  expect(JSON.parse(textFiles.read(join(debt, ".scopes")))).toContain("retiring-claim:old");
+  expect(textFiles.read(join(debt, "spec+text.md.json"))).toContain("R3:retiring-citation:spec/text.md:old:count");
+  expect(textFiles.read(join(debt, "oracle+text+old.test.ts.json"))).toContain("R3:retiring-proof:oracle/text/old.test.ts:old");
+
+  for (const name of ["spec+text.md.json", "oracle+text+old.test.ts.json", ".scopes"])
+    textFiles.write(join(reference, name), textFiles.read(join(debt, name)));
+
+  project.write({
+    "spec/text.md":
+      "# Text\n\nA text is counted.\n\n## Counting\n\n" +
+      "- A text's characters are counted. · {#sums}\n  - Implementation: {{count}}, {{extra}}\n" +
+      "- A text's words are counted. · {#planned}\n  - State: target\n" +
+      "- Old character count. · {#old}\n  - State: retiring -> {#planned}\n  - Implementation: {{count}}, {{extra}}\n",
+    "oracle/text/old.test.ts":
+      'import { count } from "../../src/core/readings/count.ts";\n' +
+      'import { extra } from "../../src/core/readings/extra.ts";\n' +
+      "if (count + extra !== 3) throw new Error('counted');\n",
+  });
+  const newCitation = await check("--tighten", "--baseline-reference", reference);
+  expect(newCitation.exitCode).not.toBe(0);
+  expect(newCitation.stderr).toContain("R3:retiring-citation:spec/text.md:old:extra");
+
+  project.write({
+    "spec/text.md":
+      "# Text\n\nA text is counted.\n\n## Counting\n\n" +
+      "- A text's characters are counted. · {#sums}\n  - Implementation: {{count}}, {{extra}}\n" +
+      "- A text's words are counted. · {#planned}\n  - State: target\n" +
+      "- Old character count. · {#old}\n  - State: retiring -> {#planned}\n  - Implementation: {{count}}\n",
+    "oracle/text/old.test.ts":
+      'import { count } from "../../src/core/readings/count.ts";\n' +
+      "if (count !== 1) throw new Error('counted');\n",
+    "oracle/text/old.more.test.ts":
+      'import { count } from "../../src/core/readings/count.ts";\n' +
+      "if (count !== 1) throw new Error('counted');\n",
+  });
+  for (const name of ["spec+text.md.json", "oracle+text+old.test.ts.json", ".scopes"])
+    textFiles.write(join(debt, name), textFiles.read(join(reference, name)));
+  const newProof = await check("--tighten", "--baseline-reference", reference);
+  expect(newProof.exitCode).not.toBe(0);
+  expect(newProof.stderr).toContain("R3:retiring-proof:oracle/text/old.more.test.ts:old");
+}, 60_000);
