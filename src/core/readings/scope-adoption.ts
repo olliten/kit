@@ -6,22 +6,30 @@ export const ADOPTABLE_SCOPES = ["comment-shape", "escapes-in-tests", "proof-sco
 const TEST = /\.test\.[mc]?[jt]sx?$/;
 
 export function scopeOf(key: string, config: KitConfig): string | undefined {
-  const [rule, check, path = ""] = key.split(":");
+  const [rule, check, path = "", detail = ""] = key.split(":");
   if (rule === "R3" && check === "comment-shape") return "comment-shape";
   if (rule === "R4" && check === "proof-scope") return "proof-scope-per-test";
   if (rule === "R3" && check === "export-name") return "export-name";
   if (rule === "R3" && check === "retired-word") return `retired-word:${key.slice(key.lastIndexOf(":") + 1)}`;
+  if (rule === "R3" && (check === "retiring-citation" || check === "retiring-proof") && detail)
+    return `retiring-claim:${detail}`;
   if (rule === "R1" && check === "type-escape" && TEST.test(path) && !entrypointOf(path, config.exceptions ?? [], config.oracleRoot))
     return "escapes-in-tests";
   return undefined;
 }
 
 const RETIRED = /^retired-word:[a-z0-9]+(?:-[a-z0-9]+)*$/;
+const RETIRING = /^retiring-claim:[\w-]+$/;
 
-export function enforcedScopes(config: KitConfig, retired: readonly string[] = []): string[] {
+export function enforcedScopes(
+  config: KitConfig,
+  retired: readonly string[] = [],
+  retiring: readonly string[] = [],
+): string[] {
   return [
     ...ADOPTABLE_SCOPES.filter((scope) => scope !== "escapes-in-tests" || config.escapes?.scope === "all"),
     ...[...new Set(retired.map((word) => `retired-word:${word.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join("-")}`))].sort(),
+    ...[...new Set(retiring.filter(Boolean).map((anchor) => `retiring-claim:${anchor}`))].sort(),
   ];
 }
 
@@ -34,7 +42,9 @@ export function recordedScopes(text: string | undefined, path: string): string[]
     parsed = undefined;
   }
   if (!Array.isArray(parsed) ||
-    parsed.some((scope) => !ADOPTABLE_SCOPES.some((known) => known === scope) && !(typeof scope === "string" && RETIRED.test(scope))))
+    parsed.some((scope) =>
+      !ADOPTABLE_SCOPES.some((known) => known === scope) &&
+      !(typeof scope === "string" && (RETIRED.test(scope) || RETIRING.test(scope)))))
     throw new Error(`${path}: list the scopes the baseline was tightened under, from ${ADOPTABLE_SCOPES.join(", ")}.`);
   return parsed.map(String);
 }
@@ -48,8 +58,9 @@ export function scopeAdoption(
   config: KitConfig,
   recorded: readonly string[],
   retired: readonly string[] = [],
+  retiring: readonly string[] = [],
 ): Set<string> {
-  const enforced = enforcedScopes(config, retired);
+  const enforced = enforcedScopes(config, retired, retiring);
   return new Set([...keys].filter((key) => {
     const scope = scopeOf(key, config);
     return scope !== undefined && enforced.includes(scope) && !recorded.includes(scope);
