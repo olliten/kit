@@ -63,6 +63,7 @@ function retiringFindings(
   claimProofs: readonly string[],
   modules: ReadonlySet<string>,
   byAnchor: ReadonlyMap<string, readonly Claim[]>,
+  specRoot: string,
 ): GateFinding[] {
   const state = claim.state;
   if (state?.kind !== "retiring") return [];
@@ -102,28 +103,35 @@ function retiringFindings(
       ),
     );
   if (!("replacements" in state)) return extra;
+  const root = specRoot.replace(/\/+$/, "");
   let allLive = state.replacements.length > 0;
   for (const replacement of state.replacements) {
-    const resolved = byAnchor.get(replacement) ?? [];
+    const hash = replacement.indexOf("#");
+    const qualified = hash >= 0;
+    const topic = qualified ? replacement.slice(0, hash) : "";
+    const anchor = qualified ? replacement.slice(hash + 1) : replacement;
+    const file = qualified ? (root && !topic.startsWith(`${root}/`) ? `${root}/${topic}` : topic) : undefined;
+    const resolved = (byAnchor.get(anchor) ?? []).filter((other) => file === undefined || other.file === file);
+    const isSelf = file === undefined ? anchor === claim.anchor : file === claim.file && anchor === claim.anchor;
+    const label = qualified ? replacement : `{#${replacement}}`;
     const invalid =
-      replacement === claim.anchor ||
+      isSelf ||
       resolved.length === 0 ||
       resolved.some((other) => other.state?.kind === "retiring");
     if (invalid) {
       allLive = false;
-      const why =
-        replacement === claim.anchor
-          ? "a retiring claim cannot replace itself"
-          : resolved.length === 0
-            ? `{#${replacement}} names no declared claim`
-            : `{#${replacement}} is itself retiring`;
+      const why = isSelf
+        ? "a retiring claim cannot replace itself"
+        : resolved.length === 0
+          ? `${label} names no declared claim`
+          : `${label} is itself retiring`;
       extra.push(
         placed(
           finding(
             "R3",
             "retiring-target",
             claim.file,
-            `Name a live or target replacement claim instead of {#${replacement}}: ${why}.`,
+            `Name a live or target replacement claim instead of ${label}: ${why}.`,
             `${claim.anchor}:${replacement}`,
           ),
         ),
@@ -142,7 +150,7 @@ function retiringFindings(
           "Every replacement claim is live: delete this retiring claim and its proofs.",
           claim.anchor,
         ),
-        `replaced by ${state.replacements.map((anchor) => `{#${anchor}}`).join(", ")} (all live; ready to delete)`,
+        `replaced by ${state.replacements.map((replacement) => (replacement.includes("#") ? replacement : `{#${replacement}}`)).join(", ")} (all live; ready to delete)`,
       ),
     );
   return extra;
@@ -190,7 +198,7 @@ export function claimStates(findings: readonly GateFinding[], snapshot: Snapshot
     const claimProofs = (proofs.get(`${claim.file}:${claim.anchor}`) ?? []).sort();
     return claim.state.kind === "target"
       ? targetFindings(claim, claimProofs)
-      : retiringFindings(claim, claimProofs, modules, byAnchor);
+      : retiringFindings(claim, claimProofs, modules, byAnchor, specRoot);
   });
   return [...adjusted, ...extra.sort(byDebtKey)];
 }
