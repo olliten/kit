@@ -109,6 +109,7 @@ export function readStoredSnapshot(
     if (type === "spec") {
       const inventory = claimInventory(text, {
         anchor: config.anchor,
+        specRoot: config.specRoot,
         legacy: config.legacyAreas?.includes(path) ?? false,
         ...(config.claimSeparator === undefined ? {} : { separator: config.claimSeparator }),
       });

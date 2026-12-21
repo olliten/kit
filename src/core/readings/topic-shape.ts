@@ -18,7 +18,7 @@ const sentences = (text: string): number =>
   (text.replace(/\b(?:e\.g|i\.e|etc|vs)\./g, "").match(/[.!?](?:\s|$)/g) ?? []).length;
 
 export function topicShape(snapshot: Snapshot): Finding[] {
-  const { termsFile, legacyAreas, anchor, claimSeparator } = snapshot.config;
+  const { termsFile, legacyAreas, anchor, claimSeparator, specRoot } = snapshot.config;
   const closes = new RegExp(`${anchor}\\s*$`);
   const findings: Finding[] = [];
   for (const { file, text } of snapshot.prose) {
@@ -75,7 +75,7 @@ export function topicShape(snapshot: Snapshot): Finding[] {
             row.children.length !== header?.children.length ||
             final === undefined || final.children.at(-1)?.type !== "text" ||
             markers !== 1 || !closes.test(textOf(final)) ||
-            tableModules(node, row, text, anchor, claimSeparator) === null
+            tableModules(node, row, text, anchor, claimSeparator, specRoot) === null
           )
             add(row, "State one claim per table row, close its final cell with one anchor, and use valid State, Implementation and Proof columns.");
         }
@@ -88,7 +88,7 @@ export function topicShape(snapshot: Snapshot): Finding[] {
           const after = rows === undefined ? more : more.slice(1);
           if (
             paragraph?.type !== "paragraph" ||
-            (after.length > 0 && claimModules(item, text, false, anchor) === null) ||
+            (after.length > 0 && claimModules(item, text, false, anchor, specRoot) === null) ||
             !closes.test(textOf(paragraph))
           )
             add(

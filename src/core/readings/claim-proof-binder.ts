@@ -11,11 +11,16 @@ export function claimProofBinder(snapshot: Snapshot): Finding[] {
     const proofs = new Set<string>();
     for (const claim of claims)
       homes.set(claim.anchor, [...(homes.get(claim.anchor) ?? []), claim]);
-    for (const [anchor, claims] of homes)
-      if (claims.length > 1)
+    for (const [anchor, grouped] of homes) {
+      const allowedShared =
+        grouped.length === 2 &&
+        grouped[0]?.file !== grouped[1]?.file &&
+        grouped.filter((claim) => claim.state?.kind === "retiring").length === 1;
+      if (grouped.length > 1 && !allowedShared)
         findings.push(
           finding("R3", "duplicate-claim", anchor, "Keep one declaration home for this claim."),
         );
+    }
     for (const file of snapshot.files) {
       if (file.type !== "test" || !file.path.startsWith(`${oracleRoot}/`)) continue;
       const proof = proofOf(file.path, oracleRoot);

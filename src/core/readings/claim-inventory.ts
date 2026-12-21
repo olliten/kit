@@ -20,17 +20,46 @@ const moduleNames = (value: string): readonly string[] | null => {
   return terms;
 };
 
-const parseState = (value: string, anchorPattern = "\\{#[\\w-]+\\}"): ClaimState | null => {
+const parseState = (
+  value: string,
+  anchorPattern = "\\{#[\\w-]+\\}",
+  specRoot = "spec",
+): ClaimState | null => {
   const trimmed = value.trim();
   if (trimmed === "target") return { kind: "target" };
   const replacing = /^retiring\s+->\s+([\s\S]+)$/.exec(trimmed);
   if (replacing?.[1] !== undefined) {
-    const list = replacing[1].trim();
-    if (!new RegExp(`^(?:${anchorPattern})(?:\\s*,\\s*(?:${anchorPattern}))*$`).test(list)) return null;
-    const replacements = [...list.matchAll(new RegExp(anchorPattern, "g"))].map((match) => match[0].slice(2, -1));
-    return replacements.length > 0 && new Set(replacements).size === replacements.length
-      ? { kind: "retiring", replacements }
-      : null;
+    const parts = replacing[1].trim().split(",").map((part) => part.trim());
+    if (parts.length === 0 || parts.some((part) => !part)) return null;
+    const bare = new RegExp(`^(?:${anchorPattern})$`);
+    const root = specRoot.replace(/\/+$/, "");
+    const replacements: string[] = [];
+    const seen = new Set<string>();
+    for (const part of parts) {
+      if (bare.test(part)) {
+        const anchor = part.slice(2, -1);
+        if (seen.has(anchor)) return null;
+        seen.add(anchor);
+        replacements.push(anchor);
+        continue;
+      }
+      const qualified = /^([^\s#{}\\]+)\.md#([^\s#{}\\]+)$/.exec(part);
+      if (qualified?.[1] === undefined || qualified[2] === undefined) return null;
+      const file = `${qualified[1]}.md`;
+      const segments = file.split("/");
+      const last = segments.at(-1) ?? "";
+      if (
+        segments.some((segment) => !segment || segment === "." || segment === "..") ||
+        last === ".md" ||
+        !bare.test(`{#${qualified[2]}}`)
+      )
+        return null;
+      const normalized = `${root && !file.startsWith(`${root}/`) ? `${root}/${file}` : file}#${qualified[2]}`;
+      if (seen.has(normalized)) return null;
+      seen.add(normalized);
+      replacements.push(normalized);
+    }
+    return replacements.length > 0 ? { kind: "retiring", replacements } : null;
   }
   const reasoned = /^retiring\s+—\s+([\s\S]+)$/.exec(trimmed);
   if (reasoned?.[1] !== undefined) {
@@ -132,6 +161,7 @@ export function tableModules(
   text: string,
   anchor: string,
   separator = "·",
+  specRoot = "spec",
 ): Pick<ClaimMarker, "state" | "implementation" | "proof"> | null {
   const roles: { state?: ClaimState; implementation?: readonly string[]; proof?: readonly string[] } = {};
   const seen = new Set<string>();
@@ -154,7 +184,7 @@ export function tableModules(
     }
     if (!value) continue;
     if (label === "State") {
-      const state = parseState(value, anchor);
+      const state = parseState(value, anchor, specRoot);
       if (state === null) return null;
       roles.state = state;
       continue;
@@ -193,6 +223,7 @@ export function claimModules(
   text: string,
   legacy = false,
   anchor = "\\{#[\\w-]+\\}",
+  specRoot = "spec",
 ): Pick<ClaimMarker, "state" | "implementation" | "proof"> | null {
   if (node.type !== "listItem") return null;
   const blocks = heldTable(node, legacy) === undefined ? node.children : node.children.filter((_, index) => index !== 1);
@@ -215,7 +246,7 @@ export function claimModules(
     if (start === undefined || end === undefined) return null;
     if (value.startsWith("State:")) {
       const match = /^State:\s+([\s\S]+)$/.exec(value);
-      const state = match?.[1] === undefined ? null : parseState(match[1], anchor);
+      const state = match?.[1] === undefined ? null : parseState(match[1], anchor, specRoot);
       if (roles.state !== undefined || state === null) return null;
       roles.state = state;
       continue;
@@ -238,6 +269,7 @@ export function claimInventory(
     readonly separator?: string;
     readonly legacy?: boolean;
     readonly anchor?: string;
+    readonly specRoot?: string;
   } = {},
 ): ClaimInventory {
   const root = claimMarkdown(text);
@@ -307,7 +339,7 @@ export function claimInventory(
       for (const row of node.children.slice(1)) {
         const cell = row.children.at(-1);
         if (cell !== undefined)
-          close(cell, tableModules(node, row, text, pattern, options.separator) ?? {}, row, (anchor) =>
+          close(cell, tableModules(node, row, text, pattern, options.separator, options.specRoot) ?? {}, row, (anchor) =>
             rowText(node, row, text, anchor, separator),
           );
       }
@@ -318,7 +350,7 @@ export function claimInventory(
       const isAnnotation =
         leadRange !== null && /^(State|Implementation|Proof):/.test(text.slice(leadRange[0], leadRange[1]).trim());
       if (!isAnnotation) {
-        const modules = claimModules(node, text, options.legacy, pattern);
+        const modules = claimModules(node, text, options.legacy, pattern, options.specRoot);
         const table = heldTable(node, options.legacy);
         const paragraph =
           options.legacy || modules !== null || table !== undefined ? node.children[0] : node.children.at(-1);
