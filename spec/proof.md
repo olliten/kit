@@ -25,9 +25,10 @@ a claim depends on are named in it, so each module's claims are found from its n
   cell closes with its anchor. Either is declared once and proved by one or more tests at
   `oracle/<topic>/<anchor>.test.ts` or `oracle/<topic>/<anchor>.<variant>.test.ts`; a claim without a test,
   a repeated claim and a test that names no claim of its topic are findings ({{claim}},
-  {{claim-inventory}}, {{claim-proof-binder}}). Implementation names modules providing the claimed
-  behavior, and Proof names shared proof machinery; neither relationship assigns a code root, and both
-  contribute to the same reference inventory. · {#claims-have-one-home}
+  {{claim-inventory}}, {{claim-proof-binder}}). One retiring claim may share its anchor with one live or
+  target claim in a different topic; any other repetition of an anchor is a finding. Implementation names
+  modules providing the claimed behavior, and Proof names shared proof machinery; neither relationship assigns
+  a code root, and both contribute to the same reference inventory. · {#claims-have-one-home}
   - Implementation: {{read-snapshot}}, {{module-references}}, {{finding}}
   - Proof: {{binding-findings}}
 - A claim awaiting its proof, or a test awaiting its claim's new anchor, is pending only by declaration, with
@@ -40,14 +41,16 @@ a claim depends on are named in it, so each module's claims are found from its n
   - Implementation: {{pending-claims}}, {{kit-configuration}}, {{config-schema}}, {{gate}}, {{ratchet}}, {{check-run}}
   - Proof: {{temporary-project}}, {{verify-run}}
 - A claim is live by default, or declares its state in one `State:` row (or `State` column): `target`,
-  `retiring -> {#anchor}` (one or more comma-separated replacement anchors), or `retiring — <reason>` with
+  `retiring -> <replacement>` (one or more comma-separated replacement references, each `{#anchor}` or
+  topic-qualified `<topic>.md#anchor` / `<spec-root>/<topic>.md#anchor`), or `retiring — <reason>` with
   nonempty text. A `target` claim's missing proof is reported as pending and never fails; once a test proves it,
   it is paid and fails until `State: target` is removed; it may carry no `Implementation:` or `Proof:` rows and
   does not satisfy `#modules-are-named-by-claims`, while a `pending` config row naming it fails as paid. A
   `retiring` claim stays proved, every named replacement must resolve to a live or target claim (never missing,
-  itself or another retiring claim), each module it names and each test proving it is debt that may only shrink
-  (so no new code or test may cite it), and once every named replacement is live it is reported as a
-  non-blocking ready-to-delete notice. · {#a-claim-has-a-state}
+  itself or another retiring claim; a topic-qualified reference matches that topic's claim, so a retiring claim
+  may point to its same-anchor replacement in another topic), each module it names and each test proving it is
+  debt that may only shrink (so no new code or test may cite it), and once every named replacement is live it is
+  reported as a non-blocking ready-to-delete notice. · {#a-claim-has-a-state}
   - Implementation: {{claim}}, {{claim-inventory}}, {{claim-states}}, {{topic-shape}}, {{gate}}, {{pending-claims}}, {{check-run}}, {{scope-adoption}}, {{ratchet}}
   - Proof: {{temporary-project}}, {{verify-run}}, {{fixture-snapshot}}
 - A claim table has a header naming its fields and one claim per data row, with one cell for each header.
