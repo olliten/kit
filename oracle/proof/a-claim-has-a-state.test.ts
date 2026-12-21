@@ -736,3 +736,269 @@ test("ready-to-delete notice R3:retiring-replaced emits as non-blocking pending 
   );
   expect(readyReport.findings.filter((item) => item.debtKey === "R3:retiring-replaced:spec/text.md:old-reason")).toEqual([]);
 }, 120_000);
+
+test.each([
+  "  - State: retiring -> list.md#same\n",
+  "  - State: retiring -> spec/list.md#same\n",
+  "  - State: retiring -> {#other}, list.md#same\n",
+  "  - State: retiring -> {#other}, spec/list.md#same\n",
+  "  - State: retiring -> list.md#first, spec/other.md#second\n",
+])("valid topic-qualified State rows pass topic shape: %s", (row) => {
+  expect(topicShape(snapshotOf({ prose: ["# Plan\n\n- A plan rule. · {#same}\n" + row] }))).toEqual([]);
+});
+
+test.each([
+  "| Rule | State |\n| --- | --- |\n| Old rule. | retiring -> list.md#same · {#same} |\n",
+  "| Rule | State |\n| --- | --- |\n| Old rule. | retiring -> spec/list.md#same · {#same} |\n",
+  "| Rule | State |\n| --- | --- |\n| Old rule. | retiring -> {#other}, list.md#same · {#same} |\n",
+  "| Rule | State | Implementation |\n| --- | --- | --- |\n| Old rule. | retiring -> list.md#same | {{count}} · {#same} |\n",
+  "| Rule | State | Implementation |\n| --- | --- | --- |\n| Old rule. | retiring -> spec/list.md#same | {{count}} · {#same} |\n",
+  "| Rule | State | Implementation |\n| --- | --- | --- |\n| Old rule. | retiring -> {#other}, spec/list.md#same | {{count}} · {#same} |\n",
+])("valid topic-qualified State table columns pass topic shape: %s", (table) => {
+  expect(topicShape(snapshotOf({ prose: ["# Plan\n\n" + table] }))).toEqual([]);
+});
+
+test.each([
+  "  - State: retiring -> list.md#\n",
+  "  - State: retiring -> #bare\n",
+  "  - State: retiring -> ../list.md#same\n",
+  "  - State: retiring -> /spec/list.md#same\n",
+  "  - State: retiring -> list#same\n",
+  "  - State: retiring -> list.md#same, list.md#same\n",
+  "  - State: retiring -> spec/list.md#same, spec/list.md#same\n",
+  "  - State: retiring -> list.md#same, spec/list.md#same\n",
+  "  - State: retiring -> {#other}, {#other}\n",
+])("malformed or duplicate topic-qualified State rows fail topic shape: %s", (row) => {
+  expect(topicShape(snapshotOf({ prose: ["# Plan\n\n- A plan rule. · {#same}\n" + row] }))).not.toEqual([]);
+});
+
+test.each([
+  "| Rule | State |\n| --- | --- |\n| Old rule. | retiring -> list.md# · {#same} |\n",
+  "| Rule | State |\n| --- | --- |\n| Old rule. | retiring -> #bare · {#same} |\n",
+  "| Rule | State |\n| --- | --- |\n| Old rule. | retiring -> ../list.md#same · {#same} |\n",
+  "| Rule | State |\n| --- | --- |\n| Old rule. | retiring -> list.md#same, list.md#same · {#same} |\n",
+])("malformed or duplicate topic-qualified State table cells fail topic shape: %s", (table) => {
+  expect(topicShape(snapshotOf({ prose: ["# Plan\n\n" + table] }))).not.toEqual([]);
+});
+
+test("a retiring claim may point to a same-anchor replacement in another topic across target, live, and ratcheted states", async () => {
+  const fixture = app({
+    baselineDir: true,
+    files: {
+      "spec/plan.md":
+        "# Plan\n\nPlanning rules.\n\n## Planning\n\n" +
+        "- Old planning rule. · {#same}\n" +
+        "  - State: retiring -> list.md#same\n" +
+        "  - Implementation: {{count}}\n",
+      "spec/list.md":
+        "# List\n\nListing rules.\n\n## Listing\n\n" +
+        "- New listing rule. · {#same}\n" +
+        "  - State: target\n",
+      "oracle/plan/same.test.ts":
+        'import { count } from "../../src/core/readings/count.ts";\nif (count("a") !== 1) throw new Error("counted");\n',
+    },
+  });
+
+  const adopted = await fixture.check("--tighten", "--baseline-reference", fixture.reference);
+  expect(adopted.stderr).toBe("");
+  expect(adopted.exitCode).toBe(0);
+  expect(pendingLines(adopted.stdout).some((line) => line.startsWith("Kit pending R3:missing-proof:spec/list.md:same:"))).toBe(true);
+  expect(pendingLines(adopted.stdout).some((line) => line.includes("R3:retiring-replaced:spec/plan.md:same"))).toBe(false);
+  expect(baselineKeys(fixture.debt)).toEqual([
+    "R3:retiring-citation:spec/plan.md:same:count",
+    "R3:retiring-proof:oracle/plan/same.test.ts:same",
+  ]);
+  const whileTargetReport = reportOf((await fixture.check("--report")).stdout);
+  expect(whileTargetReport.findings.filter((item) => item.debtKey.startsWith("R3:duplicate-claim:"))).toEqual([]);
+  expect(whileTargetReport.findings.filter((item) => item.debtKey.startsWith("R3:retiring-target:"))).toEqual([]);
+  expect(whileTargetReport.findings.filter((item) => item.debtKey === "R3:retiring-replaced:spec/plan.md:same")).toEqual([]);
+  syncDirectory(fixture.debt, fixture.reference);
+
+  fixture.project.write({
+    "spec/list.md":
+      "# List\n\nListing rules.\n\n## Listing\n\n" +
+      "- New listing rule. · {#same}\n" +
+      "  - Implementation: {{count}}\n",
+    "oracle/list/same.test.ts":
+      'import { count } from "../../src/core/readings/count.ts";\nif (count("a") !== 1) throw new Error("counted");\n',
+  });
+  const ready = await fixture.check();
+  expect(ready.stderr).toBe("");
+  expect(ready.exitCode).toBe(0);
+  expect(pendingLines(ready.stdout).some((line) => line.startsWith("Kit pending R3:retiring-replaced:spec/plan.md:same:"))).toBe(true);
+  const readyReport = reportOf((await fixture.check("--report")).stdout);
+  expect(readyReport.findings).toContainEqual(
+    expect.objectContaining({
+      debtKey: "R3:retiring-replaced:spec/plan.md:same",
+      category: "pending",
+      blocking: false,
+    }),
+  );
+  expect(readyReport.findings.filter((item) => item.debtKey.startsWith("R3:duplicate-claim:"))).toEqual([]);
+  expect(readyReport.findings.filter((item) => item.debtKey.startsWith("R3:retiring-target:"))).toEqual([]);
+  expect(readyReport.findings.filter((item) => item.debtKey === "R3:retiring-proof:oracle/list/same.test.ts:same")).toEqual([]);
+
+  fixture.project.write({
+    "oracle/plan/same.extra.test.ts":
+      'import { count } from "../../src/core/readings/count.ts";\nif (count("a") !== 1) throw new Error("counted");\n',
+  });
+  const extraProof = await fixture.check("--tighten", "--baseline-reference", fixture.reference);
+  expect(extraProof.exitCode).toBe(1);
+  expect(keysOf(extraProof.stderr)).toContain("R3:retiring-proof:oracle/plan/same.extra.test.ts:same");
+
+  syncDirectory(fixture.reference, fixture.debt);
+  fixture.project.remove("oracle/plan/same.extra.test.ts");
+  fixture.project.remove("oracle/plan/same.test.ts");
+  const unprovedRetiring = await fixture.check();
+  expect(unprovedRetiring.exitCode).toBe(1);
+  expect(keysOf(unprovedRetiring.stderr)).toContain("R3:missing-proof:spec/plan.md:same");
+}, 120_000);
+
+test("spec-root-qualified, mixed comma-separated, and table-column topic-qualified replacements validate and emit retiring-replaced once live", async () => {
+  const fixture = app({
+    baselineDir: true,
+    files: {
+      "spec/list.md":
+        "# List\n\nListing rules.\n\n## Listing\n\n" +
+        "- Full-path replacement rule. · {#same-full}\n" +
+        "  - State: target\n" +
+        "- Table replacement rule. · {#same-table}\n" +
+        "  - State: target\n",
+      "spec/plan.md":
+        "# Plan\n\nPlanning rules.\n\n## Planning\n\n" +
+        "- Old full-path rule. · {#same-full}\n" +
+        "  - State: retiring -> spec/list.md#same-full\n" +
+        "- Old mixed rule. · {#mixed-old}\n" +
+        "  - State: retiring -> {#sums}, list.md#same-full\n\n" +
+        "| Rule | State |\n| --- | --- |\n" +
+        "| Old table rule. | retiring -> spec/list.md#same-table · {#same-table} |\n",
+      "oracle/plan/same-full.test.ts": "export {};\n",
+      "oracle/plan/mixed-old.test.ts": "export {};\n",
+      "oracle/plan/same-table.test.ts": "export {};\n",
+    },
+  });
+
+  const adopted = await fixture.check("--tighten", "--baseline-reference", fixture.reference);
+  expect(adopted.stderr).toBe("");
+  expect(adopted.exitCode).toBe(0);
+  const whileTarget = reportOf((await fixture.check("--report")).stdout);
+  expect(whileTarget.findings.filter((item) => item.debtKey.startsWith("R3:duplicate-claim:"))).toEqual([]);
+  expect(whileTarget.findings.filter((item) => item.debtKey.startsWith("R3:retiring-target:"))).toEqual([]);
+  expect(whileTarget.findings.filter((item) => item.debtKey.startsWith("R3:retiring-replaced:"))).toEqual([]);
+
+  fixture.project.write({
+    "spec/list.md":
+      "# List\n\nListing rules.\n\n## Listing\n\n" +
+      "- Full-path replacement rule. · {#same-full}\n" +
+      "- Table replacement rule. · {#same-table}\n",
+    "oracle/list/same-full.test.ts": "export {};\n",
+    "oracle/list/same-table.test.ts": "export {};\n",
+  });
+  const ready = await fixture.check();
+  expect(ready.stderr).toBe("");
+  expect(ready.exitCode).toBe(0);
+  const readyReport = reportOf((await fixture.check("--report")).stdout);
+  expect(readyReport.findings).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        debtKey: "R3:retiring-replaced:spec/plan.md:same-full",
+        category: "pending",
+        blocking: false,
+      }),
+      expect.objectContaining({
+        debtKey: "R3:retiring-replaced:spec/plan.md:mixed-old",
+        category: "pending",
+        blocking: false,
+      }),
+      expect.objectContaining({
+        debtKey: "R3:retiring-replaced:spec/plan.md:same-table",
+        category: "pending",
+        blocking: false,
+      }),
+    ]),
+  );
+}, 120_000);
+
+test("invalid topic-qualified replacements fail R3:retiring-target for wrong topic, self-reference, and retiring target", async () => {
+  const wrongTopic = app({
+    files: {
+      "spec/other.md": "# Other\n\nOther rules.\n\n## Other\n\n- Unrelated rule. · {#unrelated}\n",
+      "spec/list.md": "# List\n\nListing rules.\n\n## Listing\n\n- New listing rule. · {#same}\n",
+      "spec/plan.md":
+        "# Plan\n\nPlanning rules.\n\n## Planning\n\n" +
+        "- Old planning rule. · {#same}\n  - State: retiring -> other.md#same\n",
+      "oracle/other/unrelated.test.ts": "export {};\n",
+      "oracle/list/same.test.ts": "export {};\n",
+      "oracle/plan/same.test.ts": "export {};\n",
+    },
+  });
+  const wrongTopicChecked = await wrongTopic.check();
+  expect(wrongTopicChecked.exitCode).toBe(1);
+  expect(keysOf(wrongTopicChecked.stderr).filter((key) => key.startsWith("R4:topic-shape:"))).toEqual([]);
+  expect(keysOf(wrongTopicChecked.stderr).some((key) => key.startsWith("R3:retiring-target:spec/plan.md:same"))).toBe(true);
+
+  const selfRelative = app({
+    files: {
+      "spec/list.md": "# List\n\nListing rules.\n\n## Listing\n\n- New listing rule. · {#same}\n",
+      "spec/plan.md":
+        "# Plan\n\nPlanning rules.\n\n## Planning\n\n" +
+        "- Old planning rule. · {#same}\n  - State: retiring -> plan.md#same\n",
+      "oracle/list/same.test.ts": "export {};\n",
+      "oracle/plan/same.test.ts": "export {};\n",
+    },
+  });
+  const selfRelativeChecked = await selfRelative.check();
+  expect(selfRelativeChecked.exitCode).toBe(1);
+  expect(keysOf(selfRelativeChecked.stderr).filter((key) => key.startsWith("R4:topic-shape:"))).toEqual([]);
+  expect(keysOf(selfRelativeChecked.stderr).some((key) => key.startsWith("R3:retiring-target:spec/plan.md:same"))).toBe(true);
+
+  const selfQualified = app({
+    files: {
+      "spec/list.md": "# List\n\nListing rules.\n\n## Listing\n\n- New listing rule. · {#same}\n",
+      "spec/plan.md":
+        "# Plan\n\nPlanning rules.\n\n## Planning\n\n" +
+        "- Old planning rule. · {#same}\n  - State: retiring -> spec/plan.md#same\n",
+      "oracle/list/same.test.ts": "export {};\n",
+      "oracle/plan/same.test.ts": "export {};\n",
+    },
+  });
+  const selfQualifiedChecked = await selfQualified.check();
+  expect(selfQualifiedChecked.exitCode).toBe(1);
+  expect(keysOf(selfQualifiedChecked.stderr).filter((key) => key.startsWith("R4:topic-shape:"))).toEqual([]);
+  expect(keysOf(selfQualifiedChecked.stderr).some((key) => key.startsWith("R3:retiring-target:spec/plan.md:same"))).toBe(true);
+
+  const retiringTarget = app({
+    files: {
+      "spec/old2.md":
+        "# Old Two\n\nOld rules.\n\n## Old\n\n" +
+        "- Another retiring rule. · {#other}\n  - State: retiring — No longer needed.\n",
+      "spec/plan.md":
+        "# Plan\n\nPlanning rules.\n\n## Planning\n\n" +
+        "- Old planning rule. · {#same}\n  - State: retiring -> old2.md#other\n",
+      "oracle/old2/other.test.ts": "export {};\n",
+      "oracle/plan/same.test.ts": "export {};\n",
+    },
+  });
+  const retiringChecked = await retiringTarget.check();
+  expect(retiringChecked.exitCode).toBe(1);
+  expect(keysOf(retiringChecked.stderr).filter((key) => key.startsWith("R4:topic-shape:"))).toEqual([]);
+  expect(keysOf(retiringChecked.stderr).some((key) => key.startsWith("R3:retiring-target:spec/plan.md:same"))).toBe(true);
+
+  const tableWrongTopic = app({
+    files: {
+      "spec/other.md": "# Other\n\nOther rules.\n\n## Other\n\n- Unrelated rule. · {#unrelated}\n",
+      "spec/list.md": "# List\n\nListing rules.\n\n## Listing\n\n- New listing rule. · {#same}\n",
+      "spec/plan.md":
+        "# Plan\n\nPlanning rules.\n\n## Planning\n\n" +
+        "| Rule | State |\n| --- | --- |\n" +
+        "| Old planning rule. | retiring -> other.md#same · {#same} |\n",
+      "oracle/other/unrelated.test.ts": "export {};\n",
+      "oracle/list/same.test.ts": "export {};\n",
+      "oracle/plan/same.test.ts": "export {};\n",
+    },
+  });
+  const tableChecked = await tableWrongTopic.check();
+  expect(tableChecked.exitCode).toBe(1);
+  expect(keysOf(tableChecked.stderr).filter((key) => key.startsWith("R4:topic-shape:"))).toEqual([]);
+  expect(keysOf(tableChecked.stderr).some((key) => key.startsWith("R3:retiring-target:spec/plan.md:same"))).toBe(true);
+}, 120_000);

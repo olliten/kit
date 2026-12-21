@@ -239,3 +239,106 @@ test("historical law headings declare claims only in explicitly configured legac
   expect(actual.snapshot.claims?.map((claim) => claim.anchor)).toEqual(["kept-law"]);
   expect(actual.findings).toEqual([]);
 });
+
+test.each([
+  "  - State: retiring -> list.md#same\n",
+  "  - State: retiring — Replaced in list.\n",
+])("one retiring claim may share its anchor with one live claim in a different topic: %s", (retiringState) => {
+  const actual = inspect({
+    "spec/plan.md": `# Plan\n\n- Old planning rule. · {#same}\n${retiringState}`,
+    "spec/list.md": "# List\n\n- New listing rule. · {#same}\n",
+    "oracle/plan/same.test.ts": proof,
+    "oracle/list/same.test.ts": proof,
+  });
+  expect(actual.snapshot.claims?.map((claim) => `${claim.file}:${claim.anchor}`).sort()).toEqual([
+    "spec/list.md:same",
+    "spec/plan.md:same",
+  ]);
+  expect(actual.findings).toEqual([]);
+});
+
+test.each([
+  "  - State: retiring -> list.md#same\n",
+  "  - State: retiring — Replaced in list.\n",
+])("one retiring claim may share its anchor with one target claim in a different topic: %s", (retiringState) => {
+  const actual = inspect({
+    "spec/plan.md": `# Plan\n\n- Old planning rule. · {#same}\n${retiringState}`,
+    "spec/list.md": "# List\n\n- New listing rule. · {#same}\n  - State: target\n",
+    "oracle/plan/same.test.ts": proof,
+  });
+  expect(actual.findings.filter((finding) => finding.debtKey.startsWith("R3:duplicate-claim:"))).toEqual([]);
+  expect(actual.findings).toEqual([
+    expect.objectContaining({ debtKey: "R3:missing-proof:spec/list.md:same" }),
+  ]);
+});
+
+test.each([
+  ["live", ""],
+  ["target", "  - State: target\n"],
+])(
+  "repeating an anchor in the same topic is rejected even when one claim is retiring and the other is %s",
+  (_kind, secondState) => {
+    const actual = inspect({
+      "spec/plan.md":
+        "# Plan\n\n" +
+        "- Old planning rule. · {#same}\n  - State: retiring — Replaced.\n" +
+        `- New planning rule. · {#same}\n${secondState}`,
+      "oracle/plan/same.test.ts": proof,
+    });
+    expect(actual.findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ debtKey: "R3:duplicate-claim:same" }),
+      ]),
+    );
+  },
+);
+
+test.each([
+  ["live", "", "live", ""],
+  ["target", "  - State: target\n", "target", "  - State: target\n"],
+  ["live", "", "target", "  - State: target\n"],
+])(
+  "two %s and %s claims sharing an anchor across different topics are rejected",
+  (_firstKind, firstState, _secondKind, secondState) => {
+    const actual = inspect({
+      "spec/plan.md": `# Plan\n\n- Planning rule. · {#same}\n${firstState}`,
+      "spec/list.md": `# List\n\n- Listing rule. · {#same}\n${secondState}`,
+      "oracle/plan/same.test.ts": proof,
+      "oracle/list/same.test.ts": proof,
+    });
+    expect(actual.findings).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ debtKey: "R3:duplicate-claim:same" }),
+      ]),
+    );
+  },
+);
+
+test("two retiring claims sharing an anchor across different topics are rejected", () => {
+  const actual = inspect({
+    "spec/plan.md": "# Plan\n\n- Old planning rule. · {#same}\n  - State: retiring — Replaced.\n",
+    "spec/list.md": "# List\n\n- Old listing rule. · {#same}\n  - State: retiring — Replaced.\n",
+    "oracle/plan/same.test.ts": proof,
+    "oracle/list/same.test.ts": proof,
+  });
+  expect(actual.findings).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ debtKey: "R3:duplicate-claim:same" }),
+    ]),
+  );
+});
+
+test("three claims sharing an anchor across different topics are rejected even when one is retiring", () => {
+  const actual = inspect({
+    "spec/plan.md": "# Plan\n\n- Old planning rule. · {#same}\n  - State: retiring — Replaced.\n",
+    "spec/list.md": "# List\n\n- New listing rule. · {#same}\n",
+    "spec/view.md": "# View\n\n- Planned view rule. · {#same}\n  - State: target\n",
+    "oracle/plan/same.test.ts": proof,
+    "oracle/list/same.test.ts": proof,
+  });
+  expect(actual.findings).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ debtKey: "R3:duplicate-claim:same" }),
+    ]),
+  );
+});
