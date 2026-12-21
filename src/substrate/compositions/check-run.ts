@@ -109,9 +109,13 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
     const proof = proofOf(test, config.oracleRoot);
     return proof === null ? [] : [`${config.specRoot}/${proof.topic}.md:${proof.anchor}`];
   }));
-  const reached = claimReach(snapshot);
+  const liveSnapshot = {
+    ...snapshot,
+    claims: (snapshot.claims ?? []).filter((claim) => claim.state?.kind !== "target"),
+  };
+  const reached = claimReach(liveSnapshot);
   const resting = [
-    ...claimRuns(snapshot, runs).filter(({ module, naming }) =>
+    ...claimRuns(liveSnapshot, runs).filter(({ module, naming }) =>
       [...uncertain].some((claim) => naming.has(claim) || reached.get(claim)?.files.has(module)),
     ).map(({ module }) => `R4:excerpt-cohesion:${module}:`),
     ...(["ungoverned-function", "excerpt-cohesion"] as const)
@@ -130,6 +134,9 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
   const recorded = mergedBaseline(kept);
   const ceilings = config.measures ?? {};
   const retired = snapshot.terms.flatMap((term) => term.retired);
+  const retiring = (snapshot.claims ?? [])
+    .filter((claim) => claim.state?.kind === "retiring")
+    .map((claim) => claim.anchor);
   const scopesOf = (path: string): string[] => {
     const file = scopesFileOf(path);
     return recordedScopes(textFiles.exists(file) ? textFiles.read(file) : undefined, file);
@@ -137,7 +144,7 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
   let tightened: Record<string, unknown> = recorded;
   let compared: ReturnType<typeof debtPolicyFindings> = [];
   try {
-    tightened = tightenedBaseline(recorded, findings, resting, ceilings, scopeAdoption(findings.map((item) => item.debtKey), config, scopesOf(baselinePath), retired));
+    tightened = tightenedBaseline(recorded, findings, resting, ceilings, scopeAdoption(findings.map((item) => item.debtKey), config, scopesOf(baselinePath), retired, retiring));
   } catch (error) {
     return { stdout, stderr: `Kit debt: ${error instanceof Error ? error.message : String(error)}\n`, exitCode: 2 };
   }
@@ -146,7 +153,7 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
     if (referencePath !== undefined)
       compared = debtPolicyFindings(
         findings, left, mergedBaseline(baselineTexts(referencePath, false)), policy, resting, ceilings,
-        scopeAdoption(Object.keys(left), config, scopesOf(referencePath), retired),
+        scopeAdoption(Object.keys(left), config, scopesOf(referencePath), retired, retiring),
       );
   } catch (error) {
     return { stdout, stderr: `Kit debt: ${error instanceof Error ? error.message : String(error)}\n`, exitCode: 2 };
@@ -170,7 +177,7 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
       for (const { path } of kept) if (!files.has(path)) textFiles.remove(path);
       for (const [path, text] of files) if (kept.find((file) => file.path === path)?.text !== text) textFiles.write(path, text);
     }
-    const scopes = `${JSON.stringify(enforcedScopes(config, retired))}\n`;
+    const scopes = `${JSON.stringify(enforcedScopes(config, retired, retiring))}\n`;
     const marker = scopesFileOf(baselinePath);
     if (textFiles.exists(baselinePath) && (!textFiles.exists(marker) || textFiles.read(marker) !== scopes))
       textFiles.write(marker, scopes);
@@ -190,7 +197,7 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
   const splits = exportGroups(snapshot);
   if (splits.length > 0)
     stdout += `Kit groups: ${splits.length} placed modules hold two or more groups of exports imported apart; \`kit check --report\` lists them.\n`;
-  const engines = engineMap(snapshot);
+  const engines = engineMap(liveSnapshot);
   if (engines !== undefined) stdout += engineLine(engines);
   if (!records && engagedRules(config).length > 0)
     stdout += "Kit runs: execution obligations are not established; configure a recording test command with {dir} and run `kit verify`.\n";

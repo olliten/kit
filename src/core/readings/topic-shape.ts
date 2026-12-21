@@ -56,21 +56,28 @@ export function topicShape(snapshot: Snapshot): Finding[] {
         const header = node.children[0];
         if (header?.children.some((cell) => !textOf(cell).trim()))
           add(header, "Name each field in the claim table header.");
-        const roles = header?.children.map(textOf).filter((label) =>
-          label === "Implementation" || label === "Proof") ?? [];
+        const labels = header?.children.map((cell) => textOf(cell).trim()) ?? [];
+        const roles = labels.filter((label) =>
+          label === "State" || label === "Implementation" || label === "Proof");
         if (new Set(roles).size !== roles.length)
-          add(header, "Use at most one Implementation column and one Proof column.");
+          add(header, "Use at most one State column, one Implementation column and one Proof column.");
         for (const row of node.children.slice(1)) {
           const final = row.children.at(-1);
-          const markers = row.children.flatMap((cell) =>
-            [...textOf(cell).matchAll(new RegExp(anchor, "g"))]);
+          const markers = row.children.reduce(
+            (total, cell, cellIndex) =>
+              total +
+              (labels[cellIndex] === "State"
+                ? Number(cellIndex === row.children.length - 1 && closes.test(textOf(cell)))
+                : [...textOf(cell).matchAll(new RegExp(anchor, "g"))].length),
+            0,
+          );
           if (
             row.children.length !== header?.children.length ||
             final === undefined || final.children.at(-1)?.type !== "text" ||
-            markers.length !== 1 || !closes.test(textOf(final)) ||
+            markers !== 1 || !closes.test(textOf(final)) ||
             tableModules(node, row, text, anchor, claimSeparator) === null
           )
-            add(row, "State one claim per table row, close its final cell with one anchor, and use only module references in Implementation and Proof columns.");
+            add(row, "State one claim per table row, close its final cell with one anchor, and use valid State, Implementation and Proof columns.");
         }
         continue;
       }
@@ -81,24 +88,24 @@ export function topicShape(snapshot: Snapshot): Finding[] {
           const after = rows === undefined ? more : more.slice(1);
           if (
             paragraph?.type !== "paragraph" ||
-            (after.length > 0 && claimModules(item, text) === null) ||
+            (after.length > 0 && claimModules(item, text, false, anchor) === null) ||
             !closes.test(textOf(paragraph))
           )
             add(
               item,
-              "Close the claim paragraph with its anchor; only a table of its rows, then Implementation and Proof module-reference rows, may follow it.",
+              "Close the claim paragraph with its anchor; only a table of its rows, then State, Implementation and Proof rows, may follow it.",
             );
           const [header, ...data] = rows?.children ?? [];
           const labels = header?.children.map((cell) => textOf(cell).trim()) ?? [];
           if (
             rows !== undefined &&
-            (labels.some((label) => !label || label === "Implementation" || label === "Proof") ||
+            (labels.some((label) => !label || label === "State" || label === "Implementation" || label === "Proof") ||
               data.some((row) => row.children.length !== labels.length) ||
               rows.children.some((row) => row.children.some((cell) => new RegExp(anchor).test(textOf(cell)))))
           )
             add(
               rows,
-              "Name each field in the rows' header, give every row one cell per field, and hold no anchor, Implementation or Proof column in the rows.",
+              "Name each field in the rows' header, give every row one cell per field, and hold no anchor, State, Implementation or Proof column in the rows.",
             );
         }
         continue;

@@ -177,6 +177,10 @@
   - Role: derived
   - Zone: core
   - From: {{claim-proof-binder}}, {{compiler-facts}}, {{placement-of}}, {{proof-reach}}, {{runs}}, {{snapshot}}
+- **claim-states** — the findings and status changes from each claim's live, target or retiring state: owed or paid targets, replacement validation, ready-to-delete notices, and retiring citations and proofs held under the ratchet.
+  - Role: derived
+  - Zone: core
+  - From: {{claim}}, {{finding}}, {{placement-of}}, {{ratchet}}, {{snapshot}}
 - **command-schedule** — which of `kit verify`'s waiting commands start now: each, in order, whose needed checks have passed and that fits the capacity left and its group's, and how much of the capacity a chunk takes, a group's due tests heaviest first, and the chunks they are run in.
   - Role: derived
   - Zone: core
@@ -651,7 +655,7 @@
 - **gate** — the workflow that runs every rule on one snapshot and gathers what the ratchet judges.
   - Role: composition
   - Zone: core
-  - Of: {{capability-check}}, {{claim-cohesion}}, {{claim-proof-binder}}, {{comment-check}}, {{comment-debt}}, {{export-name-check}}, {{default-config}}, {{dependency-exclusions}}, {{stripped-check}}, {{finding}}, {{forwarder-check}}, {{function-size}}, {{generated-check}}, {{handover-check}}, {{layout-check}}, {{legacy-size}}, {{module-references}}, {{name-check}}, {{pending-claims}}, {{placement-of}}, {{proof-reach}}, {{proof-scope}}, {{excerpt-cohesion}}, {{function-governance}}, {{ratchet}}, {{rule-switch}}, {{semantic-references}}, {{snapshot}}, {{term-model}}, {{term-order}}, {{topic-shape}}
+  - Of: {{capability-check}}, {{claim-cohesion}}, {{claim-proof-binder}}, {{claim-states}}, {{comment-check}}, {{comment-debt}}, {{export-name-check}}, {{default-config}}, {{dependency-exclusions}}, {{stripped-check}}, {{finding}}, {{forwarder-check}}, {{function-size}}, {{generated-check}}, {{handover-check}}, {{layout-check}}, {{legacy-size}}, {{module-references}}, {{name-check}}, {{pending-claims}}, {{placement-of}}, {{proof-reach}}, {{proof-scope}}, {{excerpt-cohesion}}, {{function-governance}}, {{ratchet}}, {{rule-switch}}, {{semantic-references}}, {{snapshot}}, {{term-model}}, {{term-order}}, {{topic-shape}}
 - **generate-run** — the `kit generate` workflow: write each generated module from its claim's rows, rewriting only what differs, and name each module it cannot render.
   - Role: composition
   - Zone: substrate

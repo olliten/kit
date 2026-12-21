@@ -60,9 +60,11 @@ describe("a list claim's text is its promise paragraph", () => {
   const separators = [" · ", " "];
   const rows = [
     "",
+    "  - State: target\n",
     "  - Implementation: {{complete}}\n",
     "  - Proof: {{complete-cases}}\n",
-    "  - Implementation: {{complete}}, {{surface}}\n  - Proof: {{complete-cases}}\n",
+    "  - State: retiring -> {#second}\n  - Implementation: {{complete}}, {{surface}}\n  - Proof: {{complete-cases}}\n",
+    "  - State: retiring — Replaced.\n  - Implementation: {{complete}}\n",
   ];
   const cases = promises.flatMap((promise) =>
     separators.flatMap((separator) => rows.map((row) => ({ promise, separator, row }))),
@@ -80,7 +82,7 @@ describe("a list claim's text is its promise paragraph", () => {
       expect(textWords(markdown, declared(inventory, "claim"))).toEqual(words(promise));
       expect(textWords(markdown, declared(inventory, "second"))).toEqual(words("A second claim stays apart."));
       for (const slice of slices(markdown, declared(inventory, "claim"))) {
-        expect(slice).not.toMatch(/\{#claim\}|Implementation:|Proof:/);
+        expect(slice).not.toMatch(/\{#claim\}|State:|Implementation:|Proof:/);
       }
     },
   );
@@ -139,6 +141,26 @@ describe("a table claim's text is its cells, in order", () => {
     }
     for (const slice of slices(markdown, claim)) expect(slice).not.toMatch(/\||\{#row\}/);
   });
+
+  test("without its State, Implementation or Proof columns", () => {
+    const markdown = prose(
+      "# Commands\n\n## Available commands\n\n" +
+        "| Command | What it does | State | Implementation | Proof |\n| --- | --- | --- | --- | --- |\n" +
+        "| Complete {{complete}} | Saves the result. | retiring -> {#stay} | {{complete}} | {{complete-cases}} · {#row} |\n" +
+        "| Plan | Planned rule. | target | | · {#plan} |\n\n" +
+        "| Command | What it does | State |\n| --- | --- | --- |\n" +
+        "| Stay | Stays put. | retiring — Done. · {#stay} |\n",
+    );
+    const inventory = read(markdown, { separator: "·" });
+    expect(textWords(markdown, declared(inventory, "row"))).toEqual(words("Complete {{complete}} Saves the result."));
+    expect(textWords(markdown, declared(inventory, "plan"))).toEqual(words("Plan Planned rule."));
+    expect(textWords(markdown, declared(inventory, "stay"))).toEqual(words("Stay Stays put."));
+    for (const anchor of ["row", "plan", "stay"]) {
+      for (const slice of slices(markdown, declared(inventory, anchor))) {
+        expect(slice).not.toMatch(/\||retiring|target|Done/);
+      }
+    }
+  });
 });
 
 describe("a legacy anchored paragraph adds its explanatory bullets", () => {
@@ -152,7 +174,11 @@ describe("a legacy anchored paragraph adds its explanatory bullets", () => {
     { source: "  - note: kept whole.\n", words: "note: kept whole." },
   ];
   const separators = [" · ", " "];
-  const rows = ["", "  - Implementation: {{value}}\n  - Proof: {{value-cases}}\n"];
+  const rows = [
+    "",
+    "  - Implementation: {{value}}\n  - Proof: {{value-cases}}\n",
+    "  - State: retiring -> {#other}\n  - Implementation: {{value}}\n",
+  ];
   const cases = bullets.flatMap((bullet) =>
     separators.flatMap((separator) => rows.map((row) => ({ bullet, separator, row }))),
   );
@@ -188,7 +214,7 @@ describe("a legacy law section is its heading's explanation and its bullets up t
     {
       section:
         "- def:\n  - A value stays.\n- laws:\n  - It never moves.\n  - It never splits.\n\n" +
-        "- {#value-stays}\n  - Implementation: {{value}}\n  - Proof: {{value-cases}}\n",
+        "- {#value-stays}\n  - State: retiring — Replaced.\n  - Implementation: {{value}}\n  - Proof: {{value-cases}}\n",
       words: "a standing rule A value stays. It never moves. It never splits.",
     },
     {

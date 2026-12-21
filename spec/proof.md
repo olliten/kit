@@ -7,8 +7,9 @@ a claim depends on are named in it, so each module's claims are found from its n
 
 - A topic is a `# ` title, an intro of at most three sentences, then only `## ` sections and claims, presented
   as list items or Markdown table rows. A list claim may follow its closing paragraph with one table of its
-  rows, and then with one unordered list of plain `Implementation:` and `Proof:` rows, each occurring at most once and containing a nonempty
-  comma-separated list of distinct module references. Other nested blocks, a module heading or prose after
+  rows, and then with one unordered list of plain `State:`, `Implementation:` and `Proof:` rows, each occurring
+  at most once: `Implementation:` and `Proof:` hold a nonempty comma-separated list of distinct module references,
+  and `State:` holds a claim state. Other nested blocks, a module heading or prose after
   the intro are findings. · {#topics-have-one-shape}
   - Implementation: {{topic-shape}}, {{claim-inventory}}, {{finding}}
   - Proof: {{fixture-snapshot}}
@@ -38,6 +39,17 @@ a claim depends on are named in it, so each module's claims are found from its n
   or repeating an earlier row is a configuration error naming its key. · {#a-pending-claim-is-declared}
   - Implementation: {{pending-claims}}, {{kit-configuration}}, {{config-schema}}, {{gate}}, {{ratchet}}, {{check-run}}
   - Proof: {{temporary-project}}, {{verify-run}}
+- A claim is live by default, or declares its state in one `State:` row (or `State` column): `target`,
+  `retiring -> {#anchor}` (one or more comma-separated replacement anchors), or `retiring — <reason>` with
+  nonempty text. A `target` claim's missing proof is reported as pending and never fails; once a test proves it,
+  it is paid and fails until `State: target` is removed; it may carry no `Implementation:` or `Proof:` rows and
+  does not satisfy `#modules-are-named-by-claims`, while a `pending` config row naming it fails as paid. A
+  `retiring` claim stays proved, every named replacement must resolve to a live or target claim (never missing,
+  itself or another retiring claim), each module it names and each test proving it is debt that may only shrink
+  (so no new code or test may cite it), and once every named replacement is live it is reported as a
+  non-blocking ready-to-delete notice. · {#a-claim-has-a-state}
+  - Implementation: {{claim}}, {{claim-inventory}}, {{claim-states}}, {{topic-shape}}, {{gate}}, {{pending-claims}}, {{check-run}}, {{scope-adoption}}, {{ratchet}}
+  - Proof: {{temporary-project}}, {{verify-run}}, {{fixture-snapshot}}
 - A claim table has a header naming its fields and one claim per data row, with one cell for each header.
   Every row has exactly one closing anchor; its cells together state that claim. Headers and separators declare no claims, and cells
   are not separate claims. References and module names are read from every cell with the same rules as
@@ -46,17 +58,18 @@ a claim depends on are named in it, so each module's claims are found from its n
   neither. · {#table-rows-present-claims}
   - Implementation: {{topic-shape}}, {{claim-inventory}}, {{semantic-references}}, {{claim-proof-binder}}, {{module-references}}, {{finding}}, {{placement-of}}
   - Proof: {{fixture-snapshot}}, {{binding-findings}}
-- A claim table may have at most one `Implementation` column and one `Proof` column. A nonempty cell in
-  either holds the same nonempty comma-separated list of distinct module references as that list-claim
-  annotation; an empty cell omits the relationship for that row. The row's closing anchor is not part of an
-  annotation value. The two presentations give the same relationships to the same reference inventory.
+- A claim table may have at most one `State` column, one `Implementation` column and one `Proof` column. A
+  nonempty cell in `Implementation` or `Proof` holds the same nonempty comma-separated list of distinct module
+  references as that list-claim annotation; a nonempty cell in `State` holds the same claim-state annotation;
+  an empty cell omits the annotation for that row. The row's closing anchor is not part of an annotation value.
+  The two presentations give the same relationships and state to the same inventory.
   · {#table-annotations-keep-claim-relationships}
   - Implementation: {{topic-shape}}, {{claim-inventory}}, {{claim-proof-binder}}, {{module-references}}, {{finding}}, {{placement-of}}
   - Proof: {{fixture-snapshot}}, {{binding-findings}}
 - A list claim may hold its rows as one table, between its promise paragraph and its module rows. The table has
-  a header naming its fields and data rows with one cell for each header, and none of it holds an anchor or an
-  `Implementation` or `Proof` column: the rows are data the one claim's promise holds over, not claims, and the
-  claim's own rows name its modules. References and module names are read from every cell as from the promise.
+  a header naming its fields and data rows with one cell for each header, and none of it holds an anchor or a
+  `State`, `Implementation` or `Proof` column: the rows are data the one claim's promise holds over, not claims, and the
+  claim's own rows name its state and modules. References and module names are read from every cell as from the promise.
   The claim's tests, at its anchor's paths, prove the promise over every row, so no row has a test of its own and
   a test named after a row names no claim. · {#a-claim-may-hold-its-rows}
   - Implementation: {{topic-shape}}, {{claim-inventory}}, {{claim-proof-binder}}, {{finding}}, {{placement-of}}
@@ -68,7 +81,7 @@ a claim depends on are named in it, so each module's claims are found from its n
   - Implementation: {{claim-proof-binder}}, {{proof-reach}}, {{finding}}, {{placement-of}}
   - Proof: {{fixture-snapshot}}, {{temporary-project}}, {{processes}}
 - A claim's text is what its declaration holds, in source order: a list claim's promise paragraph and the cells
-  of the table of rows it holds, or a table claim's cells, without its anchor and without its Implementation and Proof rows. A legacy claim adds its
+  of the table of rows it holds, or a table claim's cells, without its anchor and without its State, Implementation and Proof rows. A legacy claim adds its
   explanatory bullets or its law section, less any claim declared inside it; a bullet that is only a label, one
   word and a colon, is structure, not text. The inventory gives each declaration the ranges of its text, so a
   reader takes a claim's words without parsing its grammar again. · {#a-claim-has-its-text}

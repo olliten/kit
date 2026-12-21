@@ -33,7 +33,7 @@ export function withPending(findings: readonly GateFinding[], config: KitConfig)
   const held = new Set<string>();
   const judged = findings.map((item): GateFinding => {
     const row = rows.get(item.debtKey);
-    if (row === undefined) return item;
+    if (row === undefined || !item.blocking || item.category === "pending") return item;
     held.add(item.debtKey);
     return { ...item, category: "pending", status: "pending", blocking: false, reason: row.reason };
   });

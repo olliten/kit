@@ -3,6 +3,7 @@ import type { Snapshot } from "../primitives/snapshot.js";
 import { capabilityCheck } from "./capability-check.js";
 import { claimCohesion } from "../readings/claim-cohesion.js";
 import { claimProofBinder } from "../readings/claim-proof-binder.js";
+import { claimStates } from "../readings/claim-states.js";
 import { commentCheck } from "../readings/comment-check.js";
 import { commentDebt } from "../readings/comment-debt.js";
 import { exportNameCheck } from "../readings/export-name-check.js";
@@ -59,16 +60,23 @@ export function gate(snapshot: Snapshot, config: KitConfig): GateResult {
     ...snapshot,
     claims: (snapshot.claims ?? []).filter(
       (claim) =>
-        !(config.legacyAreas ?? []).includes(claim.file) || claim.implementation !== undefined || claim.proof !== undefined,
+        !(config.legacyAreas ?? []).includes(claim.file) ||
+        claim.implementation !== undefined ||
+        claim.proof !== undefined ||
+        claim.state !== undefined,
     ),
+  };
+  const liveSnapshot = {
+    ...topicSnapshot,
+    claims: topicSnapshot.claims.filter((claim) => claim.state?.kind !== "target"),
   };
   const structural = [
     ...exclusions.findings,
     ...[
-      ...moduleReferences(topicSnapshot),
+      ...moduleReferences(liveSnapshot),
       ...claimProofBinder(topicSnapshot),
-      ...proofReach(topicSnapshot),
-      ...claimCohesion(topicSnapshot),
+      ...proofReach(liveSnapshot),
+      ...claimCohesion(liveSnapshot),
     ].sort(byDebtKey),
     ...nameCheck(snapshot).filter((item) => !item.debtKey.startsWith("R3:retired-word:")),
     ...commentCheck(snapshot),
@@ -85,8 +93,8 @@ export function gate(snapshot: Snapshot, config: KitConfig): GateResult {
     snapshot.runs === undefined
       ? []
       : [
-          ...(engaged.includes("ungoverned-function") ? functionGovernance(topicSnapshot, snapshot.runs) : []),
-          ...(engaged.includes("excerpt-cohesion") ? excerptCohesion(topicSnapshot, snapshot.runs) : []),
+          ...(engaged.includes("ungoverned-function") ? functionGovernance(liveSnapshot, snapshot.runs) : []),
+          ...(engaged.includes("excerpt-cohesion") ? excerptCohesion(liveSnapshot, snapshot.runs) : []),
         ];
   const placedPaths = snapshot.files
     .filter((file) => file.type === "source" && placementOf(file.path, config.srcRoot).placed)
@@ -113,14 +121,17 @@ export function gate(snapshot: Snapshot, config: KitConfig): GateResult {
       ...functionSize(snapshot),
       ...layoutCheck(snapshot),
       ...handoverCheck(snapshot),
-      ...proofScope(topicSnapshot),
+      ...proofScope(liveSnapshot),
       ...runs,
       ...structural,
       ...concepts.limits.map(limit),
       ...requiredLimits,
   ];
   return {
-    findings: withPending(withProofDebt(findings, placedPaths, imports, startupCheckRoots(config), proofs), config),
+    findings: withPending(
+      claimStates(withProofDebt(findings, placedPaths, imports, startupCheckRoots(config), proofs), snapshot),
+      config,
+    ),
     placedPaths,
     imports,
     requiredLimits,

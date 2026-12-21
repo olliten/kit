@@ -59,6 +59,7 @@ test.each([
   ["an anchor in the header", "  | Command {#command} | Key |\n  | --- | --- |\n  | Open | o |\n"],
   ["an unnamed field", "  | Command |  |\n  | --- | --- |\n  | Open | o |\n"],
   ["a row with a hidden extra cell", "  | Command | Key |\n  | --- | --- |\n  | Open | o | extra |\n"],
+  ["a State column", "  | Command | State |\n  | --- | --- |\n  | Open | target |\n"],
   ["an Implementation column", "  | Command | Implementation |\n  | --- | --- |\n  | Open | {{open}} |\n"],
   ["a Proof column", "  | Command | Proof |\n  | --- | --- |\n  | Open | {{open}} |\n"],
 ])("rows with %s are a shape finding", (_, malformed) => {
@@ -67,8 +68,13 @@ test.each([
   ]);
 });
 
-test("rows come only between the promise and the module rows", () => {
+test("rows come only between the promise and the state or module rows", () => {
   const after = "# Commands\n\n- Each command has one key. · {#command-keys}\n  - Implementation: {{command-keys}}\n\n" +
     "  | Command | Key |\n  | --- | --- |\n  | Open | o |\n";
   expect(topicShape(snapshotOf({ prose: [after] })).map((item) => item.debtKey)).toEqual(["R4:topic-shape:spec/topic.md:3"]);
+  const afterState = "# Commands\n\n- Each command has one key. · {#command-keys}\n  - State: target\n\n" +
+    "  | Command | Key |\n  | --- | --- |\n  | Open | o |\n";
+  expect(topicShape(snapshotOf({ prose: [afterState] })).map((item) => item.debtKey)).toEqual(["R4:topic-shape:spec/topic.md:3"]);
+  const withState = topic(rows, "  - State: retiring — Replaced.\n  - Implementation: {{command-keys}}\n");
+  expect(topicShape(snapshotOf({ prose: [withState] }))).toEqual([]);
 });
