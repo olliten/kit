@@ -112,6 +112,10 @@ export function importRecorder(
               ? initializer.type.getText(declaration.getSourceFile())
               : null,
           resultType,
+          ...((target.flags & ts.SymbolFlags.Value) !== 0 ? { value: true as const } : {}),
+          ...((target.flags & ts.SymbolFlags.Value) !== 0 && isNamespaceObject(declaration)
+            ? { namespaceObject: true as const }
+            : {}),
           ...((target.flags & ts.SymbolFlags.Value) !== 0 &&
           acceptsBehaviour(
             checker.getTypeOfSymbolAtLocation(target, declaration),
@@ -127,4 +131,20 @@ export function importRecorder(
       }
     },
   };
+}
+
+function isNamespaceObject(declaration: ts.Declaration): boolean {
+  if (!ts.isVariableDeclaration(declaration) || declaration.initializer === undefined) return false;
+  let init: ts.Expression = declaration.initializer;
+  while (ts.isAsExpression(init) || ts.isSatisfiesExpression(init) || ts.isParenthesizedExpression(init))
+    init = init.expression;
+  return (
+    ts.isObjectLiteralExpression(init) &&
+    init.properties.length > 0 &&
+    init.properties.every(
+      (prop) =>
+        ts.isShorthandPropertyAssignment(prop) ||
+        (ts.isPropertyAssignment(prop) && ts.isIdentifier(prop.initializer)),
+    )
+  );
 }

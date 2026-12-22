@@ -64,7 +64,8 @@ export function configuredKit(defaults: KitConfig, declaration: Declaration): Ki
     legacyAreas: texts(declaration["legacy-areas"], "legacy-areas"),
     legacyZones: legacyZones(declaration["legacy-zones"]),
     exceptions: texts(declaration["exceptions"], "exceptions"),
-    ...(declaration["bootstraps"] === undefined ? {} : { bootstraps: applicationBootstraps(declaration["bootstraps"]) }),
+    ...(declaration["bootstraps"] === undefined ? {} : { bootstraps: sourcePathList(declaration["bootstraps"], "bootstraps") }),
+    ...(declaration["entries"] === undefined ? {} : { entries: sourcePathList(declaration["entries"], "entries") }),
     ...(declaration["limits"] === undefined ? {} : { limits: configuredLimits(declaration["limits"]) }),
     ...(declaration["comments"] === undefined ? {} : { comments: configuredComments(declaration["comments"]) }),
     ...(declaration["engines"] === undefined ? {} : { engines: configuredEngines(declaration["engines"]) }),
@@ -117,14 +118,24 @@ function configuredComments(declared: unknown): NonNullable<KitConfig["comments"
   return { platforms };
 }
 
-function applicationBootstraps(declared: unknown): readonly string[] {
+function sourcePathList(declared: unknown, key: "bootstraps" | "entries"): readonly string[] {
   if (declared === undefined) return [];
-  if (!isTexts(declared)) throw new Error("The Kit configuration's bootstraps must list exact application source paths.");
+  if (!isTexts(declared)) throw new Error(`The Kit configuration's ${key} must list exact application source paths.`);
   for (const path of declared)
-    if (!path || path.endsWith("/") || !relativeLocation(path) || path !== normalizedPath(path) ||
-      path === "." || path.split("/").includes("..") || /[*?\[\]{}\\]/.test(path))
-      throw new Error(`The Kit configuration's bootstrap ${JSON.stringify(path)} must be an exact relative source path inside the app.`);
-  if (new Set(declared).size !== declared.length) throw new Error("The Kit configuration's bootstraps must not repeat a source path.");
+    if (
+      !path ||
+      path.endsWith("/") ||
+      !relativeLocation(path) ||
+      path !== normalizedPath(path) ||
+      path === "." ||
+      path.split("/").includes("..") ||
+      /[*?\[\]{}\\]/.test(path)
+    )
+      throw new Error(
+        `The Kit configuration's ${key === "bootstraps" ? "bootstrap" : "entry"} ${JSON.stringify(path)} must be an exact relative source path inside the app.`,
+      );
+  if (new Set(declared).size !== declared.length)
+    throw new Error(`The Kit configuration's ${key} must not repeat a source path.`);
   return [...declared].sort();
 }
 

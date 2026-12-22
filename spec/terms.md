@@ -245,6 +245,10 @@
   - Role: derived
   - Zone: core
   - From: {{default-config}}, {{placement-of}}, {{proof-reach}}, {{snapshot}}
+- **entry-reach** — the check that every declared entry exists and every live placed runtime module outside the proof root is reachable through runtime imports from an entry.
+  - Role: derived
+  - Zone: core
+  - From: {{finding}}, {{placement-of}}, {{proof-reach}}, {{snapshot}}, {{stripped-check}}
 - **excerpt-cohesion** — debt from a module holding the excerpts of two or more claims: code only one claim runs, held by no code others run.
   - Role: derived
   - Zone: core
@@ -349,6 +353,10 @@
   - Role: derived
   - Zone: core
   - From: []
+- **module-cohesion** — debt from a multi-claim placed reading or composition whose own exported runtime values separate into two or more disconnected parts sharing no code, project types or importers.
+  - Role: derived
+  - Zone: core
+  - From: {{finding}}, {{placement-of}}, {{proof-reach}}, {{snapshot}}
 - **module-references** — the check that every placed module is named by a claim it keeps, and the claims each module keeps.
   - Role: derived
   - Zone: core
@@ -612,6 +620,10 @@
   - Role: composition
   - Zone: substrate
   - Of: {{baseline-files}}, {{check-paths}}, {{claim-runs}}, {{command}}, {{debt-comparison}}, {{debt-policy}}, {{engine-map}}, {{export-groups}}, {{evidence-store}}, {{gate}}, {{held-state}}, {{independent-runs}}, {{invocation-passes}}, {{placement-of}}, {{processes}}, {{proof-reach}}, {{ratchet}}, {{read-config}}, {{read-snapshot}}, {{rule-switch}}, {{scope-adoption}}, {{stopwatch}}, {{test-groups}}, {{test-measures}}, {{text-files}}, {{toolchain}}, {{verdict-reuse}}, {{verdict}}, {{verification-configuration}}
+- **cohesion-recorder** — the recorder of intra-file declaration links and exported project type references for module cohesion checks.
+  - Role: composition
+  - Zone: substrate
+  - Of: {{compiler-facts}}, {{file-scope}}, {{program-scope}}
 - **configuration-runner** — the workflow that loads the configuration readers once for an app's scripts that run under plain Node.
   - Role: composition
   - Zone: substrate
@@ -655,7 +667,7 @@
 - **gate** — the workflow that runs every rule on one snapshot and gathers what the ratchet judges.
   - Role: composition
   - Zone: core
-  - Of: {{capability-check}}, {{claim-cohesion}}, {{claim-proof-binder}}, {{claim-states}}, {{comment-check}}, {{comment-debt}}, {{export-name-check}}, {{default-config}}, {{dependency-exclusions}}, {{stripped-check}}, {{finding}}, {{forwarder-check}}, {{function-size}}, {{generated-check}}, {{handover-check}}, {{layout-check}}, {{legacy-size}}, {{module-references}}, {{name-check}}, {{pending-claims}}, {{placement-of}}, {{proof-reach}}, {{proof-scope}}, {{excerpt-cohesion}}, {{function-governance}}, {{ratchet}}, {{rule-switch}}, {{semantic-references}}, {{snapshot}}, {{term-model}}, {{term-order}}, {{topic-shape}}
+  - Of: {{capability-check}}, {{claim-cohesion}}, {{claim-proof-binder}}, {{claim-states}}, {{comment-check}}, {{comment-debt}}, {{export-name-check}}, {{default-config}}, {{dependency-exclusions}}, {{entry-reach}}, {{stripped-check}}, {{finding}}, {{forwarder-check}}, {{function-size}}, {{generated-check}}, {{handover-check}}, {{layout-check}}, {{legacy-size}}, {{module-cohesion}}, {{module-references}}, {{name-check}}, {{pending-claims}}, {{placement-of}}, {{proof-reach}}, {{proof-scope}}, {{excerpt-cohesion}}, {{function-governance}}, {{ratchet}}, {{rule-switch}}, {{semantic-references}}, {{snapshot}}, {{term-model}}, {{term-order}}, {{topic-shape}}
 - **generate-run** — the `kit generate` workflow: write each generated module from its claim's rows, rewriting only what differs, and name each module it cannot render.
   - Role: composition
   - Zone: substrate
@@ -687,7 +699,7 @@
 - **project-facts** — the workflow that reads one compiler project's facts, reusing each file's and test's stored facts while their key matches and walking only the rest.
   - Role: composition
   - Zone: substrate
-  - Of: {{compiler}}, {{compiler-facts}}, {{default-config}}, {{fact-keys}}, {{fact-walk}}, {{file}}, {{file-facts}}, {{ignored-import}}, {{root-token}}, {{source-size}}, {{test-reach}}, {{verdict-reuse}}, {{authority-recorder}}, {{behaviour-reading}}, {{contract-reading}}, {{contract-recorder}}, {{escape-recorder}}, {{function-recorder}}, {{import-recorder}}, {{native-reading}}, {{syntax-reading}}, {{term-recorder}}
+  - Of: {{compiler}}, {{compiler-facts}}, {{default-config}}, {{fact-keys}}, {{fact-walk}}, {{file}}, {{file-facts}}, {{ignored-import}}, {{root-token}}, {{source-size}}, {{test-reach}}, {{verdict-reuse}}, {{authority-recorder}}, {{behaviour-reading}}, {{cohesion-recorder}}, {{contract-reading}}, {{contract-recorder}}, {{escape-recorder}}, {{function-recorder}}, {{import-recorder}}, {{native-reading}}, {{syntax-reading}}, {{term-recorder}}
 - **proof-run** — the command that runs bounded contract proofs through the declared runner and returns their exit status.
   - Role: composition
   - Zone: substrate

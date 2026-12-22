@@ -8,6 +8,7 @@ import { commentCheck } from "../readings/comment-check.js";
 import { commentDebt } from "../readings/comment-debt.js";
 import { exportNameCheck } from "../readings/export-name-check.js";
 import { dependencyExclusions } from "../readings/dependency-exclusions.js";
+import { entryReach } from "../readings/entry-reach.js";
 import { type Finding, byDebtKey } from "../readings/finding.js";
 import { forwarderCheck } from "../readings/forwarder-check.js";
 import { functionSize } from "../readings/function-size.js";
@@ -15,6 +16,7 @@ import { generatedCheck } from "../readings/generated-check.js";
 import { handoverCheck } from "../readings/handover-check.js";
 import { layoutCheck } from "../readings/layout-check.js";
 import { legacySize } from "../readings/legacy-size.js";
+import { moduleCohesion } from "../readings/module-cohesion.js";
 import { moduleReferences } from "../readings/module-references.js";
 import { nameCheck } from "../readings/name-check.js";
 import { withPending } from "../readings/pending-claims.js";
@@ -72,6 +74,7 @@ export function gate(snapshot: Snapshot, config: KitConfig): GateResult {
   };
   const structural = [
     ...exclusions.findings,
+    ...entryReach(liveSnapshot),
     ...[
       ...moduleReferences(liveSnapshot),
       ...claimProofBinder(topicSnapshot),
@@ -117,6 +120,7 @@ export function gate(snapshot: Snapshot, config: KitConfig): GateResult {
       ...legacySize(snapshot),
       ...commentDebt(snapshot),
       ...exportNameCheck(snapshot),
+      ...moduleCohesion(liveSnapshot),
       ...forwarderCheck(snapshot),
       ...functionSize(snapshot),
       ...layoutCheck(snapshot),

@@ -16,6 +16,8 @@ export interface FileFacts {
   readonly termSources: NonNullable<Project["termFacts"]>["sources"];
   readonly termTypes: NonNullable<Project["termFacts"]>["types"];
   readonly functions: NonNullable<Project["functions"]>;
+  readonly moduleLinks?: Project["moduleLinks"];
+  readonly exportTypes?: Project["exportTypes"];
   readonly size: SourceSize | null;
 }
 

@@ -10,6 +10,7 @@ import { withRoot, withoutRoot } from "../../core/readings/root-token.js";
 import { compilerWorkspace } from "../adapters/compiler.js";
 import { authorityRecorder } from "./authority-recorder.js";
 import { behaviourReading } from "./behaviour-reading.js";
+import { cohesionRecorder } from "./cohesion-recorder.js";
 import { contractReading } from "./contract-reading.js";
 import { contractRecorder } from "./contract-recorder.js";
 import { escapeRecorder } from "./escape-recorder.js";
@@ -303,7 +304,8 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
     const escapeFacts = escapeRecorder(scope);
     const termFacts = termRecorder(scope, syntax);
     const functionFacts = functionRecorder();
-    factWalk(scope, [escapeFacts, importFacts, contractFacts, authorityFacts, termFacts, functionFacts], dirty);
+    const cohesionFacts = cohesionRecorder(scope);
+    factWalk(scope, [escapeFacts, importFacts, contractFacts, authorityFacts, termFacts, functionFacts, cohesionFacts], dirty);
     const testOnly = new Set([...(context.escaped ?? [])].filter((path) => !source.has(path)));
     if (testOnly.size > 0) factWalk({ ...scope, source: testOnly }, [escapeFacts], dirty);
     const of = <T extends { readonly file: string }>(entries: Iterable<T>, path: string): T[] =>
@@ -331,6 +333,8 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
         termSources: of(termFacts.sources, path),
         termTypes: of(termFacts.types, path),
         functions: of(functionFacts.functions, path),
+        moduleLinks: of(cohesionFacts.moduleLinks, path),
+        exportTypes: of(cohesionFacts.exportTypes, path),
         size: text === undefined ? null : sourceSize(path, text, program, appRoot, context.known),
       });
       facts.set(path, read);
@@ -423,6 +427,8 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
       }),
       termFacts: { sources: inOrder.flatMap((each) => each.termSources), types: inOrder.flatMap((each) => each.termTypes) },
       functions: inOrder.flatMap((each) => each.functions),
+      moduleLinks: inOrder.flatMap((each) => each.moduleLinks ?? []),
+      exportTypes: inOrder.flatMap((each) => each.exportTypes ?? []),
     },
     scope: { directory: posix.dirname(file), file, options: parsed.options, compiled, sizes },
     files: { reused: fileKeys.size - computedFiles, computed: computedFiles },

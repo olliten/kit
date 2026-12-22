@@ -16,6 +16,7 @@ export interface KitConfig {
   )[];
   readonly exceptions?: readonly string[];
   readonly bootstraps?: readonly string[];
+  readonly entries?: readonly string[];
   readonly limits?: { readonly functionLines: number };
   readonly measures?: MeasureCeilings;
   readonly refinements?: readonly { readonly module: string; readonly export: string }[];
