@@ -1,7 +1,13 @@
 import type { KitConfig } from "../primitives/default-config.js";
 import { entrypointOf } from "./placement-of.js";
 
-export const ADOPTABLE_SCOPES = ["comment-shape", "escapes-in-tests", "proof-scope-per-test", "export-name"] as const;
+export const ADOPTABLE_SCOPES = [
+  "comment-shape",
+  "escapes-in-tests",
+  "proof-scope-per-test",
+  "export-name",
+  "disconnected-exports",
+] as const;
 
 const TEST = /\.test\.[mc]?[jt]sx?$/;
 
@@ -10,6 +16,7 @@ export function scopeOf(key: string, config: KitConfig): string | undefined {
   if (rule === "R3" && check === "comment-shape") return "comment-shape";
   if (rule === "R4" && check === "proof-scope") return "proof-scope-per-test";
   if (rule === "R3" && check === "export-name") return "export-name";
+  if (rule === "R4" && check === "disconnected-exports") return "disconnected-exports";
   if (rule === "R3" && check === "retired-word") return `retired-word:${key.slice(key.lastIndexOf(":") + 1)}`;
   if (rule === "R3" && (check === "retiring-citation" || check === "retiring-proof") && detail)
     return `retiring-claim:${detail}`;

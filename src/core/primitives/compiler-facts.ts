@@ -100,6 +100,18 @@ export interface CompilerFacts {
       readonly satisfies: string | null;
       readonly resultType: { readonly file: string; readonly name: string } | null;
       readonly acceptsBehaviour?: true;
+      readonly value?: true;
+      readonly namespaceObject?: true;
+    }[];
+    readonly moduleLinks?: readonly {
+      readonly file: string;
+      readonly from: string;
+      readonly to: string;
+    }[];
+    readonly exportTypes?: readonly {
+      readonly file: string;
+      readonly export: string;
+      readonly type: string;
     }[];
     readonly globals: readonly {
       readonly file: string;

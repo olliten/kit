@@ -53,6 +53,14 @@ compositions wire the others into behaviour.
   package's public index, is exempt. · {#modules-define-something}
   - Implementation: {{forwarder-check}}, {{forward-reading}}, {{source-size}}, {{gate}}, {{ratchet}}
   - Proof: {{source-fixture}}
+- A placed reading or composition named by two or more live claims keeps one connected group of exported runtime
+  values. Own exported values, excluding a pure namespace object literal forwarding only identifiers of the same
+  file, connect when one references another or shares an internal declaration, when their declarations reference
+  a common project-defined type, or when an importer imports both. When they separate into two or more
+  disconnected parts, each part is a ratcheted obligation keyed by its module and first export
+  (`R4:disconnected-exports`); primitives, adapters and pure-type modules are exempt. · {#modules-keep-one-connected-part}
+  - Implementation: {{module-cohesion}}, {{cohesion-recorder}}, {{import-recorder}}, {{compiler-facts}}, {{file-facts}}, {{project-facts}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{proof-reach}}, {{finding}}
+  - Proof: {{source-fixture}}
 - An adapter is a module like any other: its path is its identity and its imports may not form a cycle. · {#adapters-follow-the-same-rules}
   - Implementation: {{dependency-check}}, {{placement-of}}, {{finding}}
   - Proof: {{fixture-snapshot}}
@@ -187,6 +195,13 @@ compositions wire the others into behaviour.
   and a proof's effects reach it through registered adapters as any composition's do. A directory, a pattern, a missing file
   or a zoned module declared as an entrypoint grants nothing ({{startup-check}}, {{authority-graph}}, {{edge-check}}, {{zone-permission}}, {{default-config}}). · {#startup-assembles-outer-zones}
   - Implementation: {{read-snapshot}}, {{capability-check}}, {{claim-proof-binder}}, {{kit-configuration}}
+  - Proof: {{source-fixture}}
+- When the config declares `entries`, a list of exact relative source paths with no duplicates, every listed entry
+  exists and every live placed runtime module outside the proof root is reachable through runtime imports from at
+  least one entry. A pure-type module with no runtime value exports and a module whose naming claims are all
+  `target` or `pending` are exempt; a missing entry and an unreachable live module are placed violations
+  (`R1:missing-entry` and `R1:unreachable-module`). · {#live-modules-are-reached-by-entries}
+  - Implementation: {{entry-reach}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{gate}}, {{import-recorder}}, {{compiler-facts}}, {{placement-of}}, {{proof-reach}}, {{stripped-check}}, {{finding}}
   - Proof: {{source-fixture}}
 
 ## Writes

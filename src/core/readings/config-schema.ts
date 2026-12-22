@@ -25,6 +25,7 @@ const CONFIG_KEYS: Keys = {
   layout: { keys: { legacy: null } },
   exceptions: null,
   bootstraps: null,
+  entries: null,
   limits: { keys: { functionLines: null } },
   measures: null,
   rules: {
