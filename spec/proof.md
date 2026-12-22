@@ -124,6 +124,13 @@ application code a browser journey runs, is not. · {#proofs-reach-only-named-mo
   counts as used whole. · {#claims-that-share-no-code-share-no-module}
   - Implementation: {{claim-cohesion}}, {{proof-reach}}, {{placement-of}}, {{read-snapshot}}, {{test-reach}}
   - Proof: {{source-fixture}}
+- When the config declares `proofs: {mode: property}`, every test case of a claim proof outside tests reaching a
+  `browser-driving` adapter proves its claim with a `fast-check` property (`fc.assert`) over at least one
+  non-trivial arbitrary (not solely `fc.constant` or a single-element `fc.constantFrom`) and without setting
+  `numRuns` below two. Each example-only, constant-only or single-run test case is a ratcheted obligation keyed by
+  its file and title (`R4:example-test`), adopted once under `property-proofs`. · {#proofs-quantify-over-properties}
+  - Implementation: {{property-proofs}}, {{property-recorder}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{compiler-facts}}, {{file-facts}}, {{project-facts}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{finding}}
+  - Proof: {{source-fixture}}
 
 ## Runs
 

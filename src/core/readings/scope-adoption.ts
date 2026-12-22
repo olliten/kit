@@ -7,6 +7,7 @@ export const ADOPTABLE_SCOPES = [
   "proof-scope-per-test",
   "export-name",
   "disconnected-exports",
+  "property-proofs",
 ] as const;
 
 const TEST = /\.test\.[mc]?[jt]sx?$/;
@@ -17,6 +18,7 @@ export function scopeOf(key: string, config: KitConfig): string | undefined {
   if (rule === "R4" && check === "proof-scope") return "proof-scope-per-test";
   if (rule === "R3" && check === "export-name") return "export-name";
   if (rule === "R4" && check === "disconnected-exports") return "disconnected-exports";
+  if (rule === "R4" && check === "example-test") return "property-proofs";
   if (rule === "R3" && check === "retired-word") return `retired-word:${key.slice(key.lastIndexOf(":") + 1)}`;
   if (rule === "R3" && (check === "retiring-citation" || check === "retiring-proof") && detail)
     return `retiring-claim:${detail}`;
@@ -34,7 +36,11 @@ export function enforcedScopes(
   retiring: readonly string[] = [],
 ): string[] {
   return [
-    ...ADOPTABLE_SCOPES.filter((scope) => scope !== "escapes-in-tests" || config.escapes?.scope === "all"),
+    ...ADOPTABLE_SCOPES.filter(
+      (scope) =>
+        (scope !== "escapes-in-tests" || config.escapes?.scope === "all") &&
+        (scope !== "property-proofs" || config.proofs?.mode === "property"),
+    ),
     ...[...new Set(retired.map((word) => `retired-word:${word.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join("-")}`))].sort(),
     ...[...new Set(retiring.filter(Boolean).map((anchor) => `retiring-claim:${anchor}`))].sort(),
   ];
