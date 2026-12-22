@@ -70,6 +70,7 @@ export function configuredKit(defaults: KitConfig, declaration: Declaration): Ki
     ...(declaration["comments"] === undefined ? {} : { comments: configuredComments(declaration["comments"]) }),
     ...(declaration["engines"] === undefined ? {} : { engines: configuredEngines(declaration["engines"]) }),
     ...(declaration["escapes"] === undefined ? {} : { escapes: configuredEscapes(declaration["escapes"]) }),
+    ...(declaration["proofs"] === undefined ? {} : { proofs: configuredProofs(declaration["proofs"]) }),
     ...(declaration["stripped"] === undefined ? {} : { stripped: configuredStripped(declaration["stripped"]) }),
     ...(declaration["measures"] === undefined ? {} : { measures: configuredCeilings(declaration["measures"]) }),
     ...(declaration["rules"] === undefined ? {} : { rules: configuredRules(declaration["rules"]) }),
@@ -87,6 +88,12 @@ function configuredEscapes(declared: unknown): NonNullable<KitConfig["escapes"]>
   if (!isRecord(declared) || declared["scope"] !== "all")
     throw new Error("Declare escapes.scope as all, to hold the type escapes of every test file.");
   return { scope: "all" };
+}
+
+function configuredProofs(declared: unknown): NonNullable<KitConfig["proofs"]> {
+  if (!isRecord(declared) || declared["mode"] !== "property")
+    throw new Error("Declare proofs.mode as property, to require fast-check property proofs across test cases.");
+  return { mode: "property" };
 }
 
 function configuredStripped(declared: unknown): readonly string[] {

@@ -142,5 +142,12 @@ export interface CompilerFacts {
       readonly start?: number;
       readonly end?: number;
     }[];
+    readonly propertyTests?: readonly {
+      readonly file: string;
+      readonly title: string;
+      readonly hasAssert: boolean;
+      readonly trivialArbitrary: boolean;
+      readonly singleRun: boolean;
+    }[];
   }[];
 }

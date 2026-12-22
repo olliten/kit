@@ -88,7 +88,8 @@ and its size are debt that may only shrink, and placed code is held to every rul
 - A scope Kit begins to enforce is adopted once: its existing findings become debt without counting as growth. The
   adoptable scopes are comment shape (`R3:comment-shape`), type escapes in a test that is no entrypoint, held only
   under `escapes: {scope: all}`, proof scope as each test owns what its own code uses (`R4:proof-scope`), a
-  module named for an export (`R3:export-name`), disconnected exports (`R4:disconnected-exports`), each word a term retires (`R3:retired-word`, one scope per
+  module named for an export (`R3:export-name`), disconnected exports (`R4:disconnected-exports`), property proofs
+  (`R4:example-test`), held only under `proofs: {mode: property}`, each word a term retires (`R3:retired-word`, one scope per
   word), and each retiring claim (`R3:retiring-citation` and `R3:retiring-proof`, one scope per retiring claim
   anchor). A
   baseline records the scopes it was tightened under beside its entries, in `.scopes` for a directory or

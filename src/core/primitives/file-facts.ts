@@ -18,6 +18,7 @@ export interface FileFacts {
   readonly functions: NonNullable<Project["functions"]>;
   readonly moduleLinks?: Project["moduleLinks"];
   readonly exportTypes?: Project["exportTypes"];
+  readonly propertyTests?: Project["propertyTests"];
   readonly size: SourceSize | null;
 }
 

@@ -23,6 +23,7 @@ import { withPending } from "../readings/pending-claims.js";
 import { placementOf, proofOf } from "../readings/placement-of.js";
 import { proofReach } from "../readings/proof-reach.js";
 import { proofScope } from "../readings/proof-scope.js";
+import { propertyProofs } from "../readings/property-proofs.js";
 import { excerptCohesion } from "../readings/excerpt-cohesion.js";
 import { functionGovernance } from "../readings/function-governance.js";
 import { type GateFinding, startupCheckRoots, withProofDebt } from "../readings/ratchet.js";
@@ -126,6 +127,7 @@ export function gate(snapshot: Snapshot, config: KitConfig): GateResult {
       ...layoutCheck(snapshot),
       ...handoverCheck(snapshot),
       ...proofScope(liveSnapshot),
+      ...propertyProofs(snapshot),
       ...runs,
       ...structural,
       ...concepts.limits.map(limit),
