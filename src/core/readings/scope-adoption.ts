@@ -11,6 +11,10 @@ export const ADOPTABLE_SCOPES = [
   "unreachable-exports",
   "import-groups",
   "strict-compositions",
+  "pure-composition-helpers",
+  "internal-islands",
+  "narrow-cohesion",
+  "single-topic",
 ] as const;
 
 const TEST = /\.test\.[mc]?[jt]sx?$/;
@@ -24,6 +28,10 @@ export function scopeOf(key: string, config: KitConfig): string | undefined {
   if (rule === "R4" && check === "example-test") return "property-proofs";
   if (rule === "R1" && check === "unreachable-export") return "unreachable-exports";
   if (rule === "R4" && check === "import-groups") return "import-groups";
+  if (rule === "R4" && check === "internal-islands") return "internal-islands";
+  if (rule === "R4" && check === "narrow-cohesion") return "narrow-cohesion";
+  if (rule === "R4" && check === "topic-spread") return "single-topic";
+  if (rule === "R1" && check === "pure-helper-in-composition") return "pure-composition-helpers";
   if (
     (rule === "R2" && check === "composition-edge") ||
     (rule === "R1" && (check === "pure-composition" || check === "shell-producer"))
@@ -52,7 +60,11 @@ export function enforcedScopes(
         (scope !== "property-proofs" || config.proofs?.mode === "property") &&
         (scope !== "unreachable-exports" || (config.entries?.length ?? 0) > 0) &&
         (scope !== "import-groups" || config.cohesion?.importGroups === true) &&
-        (scope !== "strict-compositions" || config.compositions?.mode === "strict"),
+        (scope !== "internal-islands" || config.cohesion?.internalIslands === true) &&
+        (scope !== "narrow-cohesion" || config.cohesion?.narrow === true) &&
+        (scope !== "single-topic" || config.cohesion?.singleTopic === true) &&
+        (scope !== "strict-compositions" || config.compositions?.mode === "strict") &&
+        (scope !== "pure-composition-helpers" || config.compositions?.mode === "strict"),
     ),
     ...[...new Set(retired.map((word) => `retired-word:${word.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join("-")}`))].sort(),
     ...[...new Set(retiring.filter(Boolean).map((anchor) => `retiring-claim:${anchor}`))].sort(),

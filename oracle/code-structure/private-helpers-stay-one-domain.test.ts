@@ -1,0 +1,123 @@
+import { expect, test } from "vitest";
+import { gate } from "../../src/core/compositions/gate.js";
+import { configuredKit, kitConfig } from "../../src/core/compositions/kit-configuration.js";
+import { DEFAULT_CONFIG, type KitConfig } from "../../src/core/primitives/default-config.js";
+import { internalIslands } from "../../src/core/readings/internal-islands.js";
+import { ADOPTABLE_SCOPES, enforcedScopes, scopeOf } from "../../src/core/readings/scope-adoption.js";
+import { sourceFixture } from "../substrate/compositions/source-fixture.js";
+
+const BASE_FILES: Readonly<Record<string, string>> = {
+  "src/core/primitives/shared-id.ts": "export type SharedId = string;\nexport const DEFAULT_ID: SharedId = 'x';\n",
+  "src/core/readings/auth-domain.ts": "export function checkAuth(user: string): boolean { return user.length > 0; }\n",
+  "src/core/readings/sync-domain.ts": "export function foldSync(n: number): number { return n + 1; }\n",
+};
+
+function islandKeys(files: Readonly<Record<string, string>>, config?: Partial<KitConfig>): string[] {
+  const snapshot = sourceFixture({ ...BASE_FILES, ...files }, config);
+  return internalIslands(snapshot).map((item) => item.debtKey);
+}
+
+test("two disconnected private domain islands behind one exported dispatcher trigger R4:internal-islands", () => {
+  const file = "src/shell/readings/router.ts";
+  const found = islandKeys({
+    [file]: [
+      'import { checkAuth } from "../../core/readings/auth-domain.js";',
+      'import { foldSync } from "../../core/readings/sync-domain.js";',
+      "function handleAuth(u: string): boolean { return checkAuth(u); }",
+      "function handleSync(n: number): number { return foldSync(n); }",
+      'export function dispatch(kind: "auth" | "sync", v: string): boolean | number {',
+      '  return kind === "auth" ? handleAuth(v) : handleSync(v.length);',
+      "}",
+      "",
+    ].join("\n"),
+  });
+  expect(found).toEqual([
+    `R4:internal-islands:${file}:handleAuth`,
+    `R4:internal-islands:${file}:handleSync`,
+  ]);
+});
+
+test("private helpers sharing a private helper, a domain import, or using no domain imports stay one island", () => {
+  const sharedHelper = "src/shell/readings/connected-helper.ts";
+  const sameDomain = "src/shell/readings/same-domain.ts";
+  const pureLocal = "src/core/readings/pure-local.ts";
+  const primitiveOnly = "src/shell/readings/primitive-only.ts";
+  expect(
+    islandKeys({
+      [sharedHelper]: [
+        'import { checkAuth } from "../../core/readings/auth-domain.js";',
+        'import { foldSync } from "../../core/readings/sync-domain.js";',
+        "function shared(s: string): string { return s.trim(); }",
+        "function a(s: string): boolean { return checkAuth(shared(s)); }",
+        "function b(s: string): number { return foldSync(shared(s).length); }",
+        "export function run(s: string): number { return a(s) ? b(s) : 0; }",
+        "",
+      ].join("\n"),
+      [sameDomain]: [
+        'import { checkAuth } from "../../core/readings/auth-domain.js";',
+        "function a(s: string): boolean { return checkAuth(s); }",
+        "function b(s: string): boolean { return !checkAuth(s); }",
+        "export function run(s: string): boolean { return a(s) || b(s); }",
+        "",
+      ].join("\n"),
+      [pureLocal]: [
+        "function pad(n: number): string { return String(n).padStart(2, '0'); }",
+        "function clamp(n: number): number { return Math.max(0, n); }",
+        "export function format(n: number): string { return pad(clamp(n)); }",
+        "",
+      ].join("\n"),
+      [primitiveOnly]: [
+        'import { DEFAULT_ID } from "../../core/primitives/shared-id.js";',
+        'import { checkAuth } from "../../core/readings/auth-domain.js";',
+        "function a(): string { return DEFAULT_ID; }",
+        "function b(u: string): boolean { return checkAuth(u); }",
+        "export function run(u: string): string { return b(u) ? a() : ''; }",
+        "",
+      ].join("\n"),
+    }),
+  ).toEqual([]);
+});
+
+test("gate enforces internal-islands only when cohesion.internalIslands is true and scope-adoption registers it", () => {
+  const file = "src/shell/readings/router.ts";
+  const files = {
+    ...BASE_FILES,
+    [file]: [
+      'import { checkAuth } from "../../core/readings/auth-domain.js";',
+      'import { foldSync } from "../../core/readings/sync-domain.js";',
+      "function handleAuth(u: string): boolean { return checkAuth(u); }",
+      "function handleSync(n: number): number { return foldSync(n); }",
+      'export function dispatch(kind: "auth" | "sync", v: string): boolean | number {',
+      '  return kind === "auth" ? handleAuth(v) : handleSync(v.length);',
+      "}",
+      "",
+    ].join("\n"),
+  };
+  const offSnap = sourceFixture(files);
+  expect(
+    gate(offSnap, offSnap.config).findings.filter((f) => f.debtKey.startsWith("R4:internal-islands:")),
+  ).toEqual([]);
+  const onSnap = sourceFixture(files, { cohesion: { internalIslands: true } });
+  expect(
+    gate(onSnap, onSnap.config).findings
+      .filter((f) => f.debtKey.startsWith("R4:internal-islands:"))
+      .map((f) => f.debtKey),
+  ).toEqual([`R4:internal-islands:${file}:handleAuth`, `R4:internal-islands:${file}:handleSync`]);
+
+  expect(ADOPTABLE_SCOPES).toContain("internal-islands");
+  expect(scopeOf(`R4:internal-islands:${file}:handleAuth`, DEFAULT_CONFIG)).toBe("internal-islands");
+  expect(enforcedScopes(DEFAULT_CONFIG)).not.toContain("internal-islands");
+  expect(enforcedScopes({ ...DEFAULT_CONFIG, cohesion: { internalIslands: true } })).toContain("internal-islands");
+
+  const parsed = configuredKit(
+    DEFAULT_CONFIG,
+    kitConfig("```yaml\nroots: { src: src, spec: spec, oracle: oracle }\ncohesion: { internalIslands: true }\n```"),
+  );
+  expect(parsed.cohesion?.internalIslands).toBe(true);
+  expect(() =>
+    configuredKit(
+      DEFAULT_CONFIG,
+      kitConfig('```yaml\nroots: { src: src, spec: spec, oracle: oracle }\ncohesion: { internalIslands: "yes" }\n```'),
+    ),
+  ).toThrow(/cohesion\.internalIslands/);
+});

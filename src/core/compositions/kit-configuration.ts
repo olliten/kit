@@ -50,10 +50,7 @@ export function configuredKit(defaults: KitConfig, declaration: Declaration): Ki
   if (terms !== undefined && !isText(terms)) throw new Error("Declare the terms file as a path.");
   const separator = declaration["claim-separator"];
   if (separator !== undefined && !isText(separator)) throw new Error("Declare the claim separator as text.");
-  const cohesion = declaration["cohesion"];
-  const importGroups = isRecord(cohesion) ? cohesion["importGroups"] : undefined;
-  if (cohesion !== undefined && typeof importGroups !== "boolean")
-    throw new Error("Declare cohesion.importGroups as true or false, to enforce import-group cohesion under the ratchet.");
+  const cohesion = declaration["cohesion"] === undefined ? undefined : configuredCohesion(declaration["cohesion"]);
   const compositions = declaration["compositions"];
   const compositionsMode = isRecord(compositions) ? compositions["mode"] : undefined;
   if (compositions !== undefined && compositionsMode !== "strict")
@@ -86,7 +83,7 @@ export function configuredKit(defaults: KitConfig, declaration: Declaration): Ki
     ...(declaration["stripped"] === undefined ? {} : { stripped: configuredStripped(declaration["stripped"]) }),
     ...(declaration["measures"] === undefined ? {} : { measures: configuredCeilings(declaration["measures"]) }),
     ...(declaration["rules"] === undefined ? {} : { rules: configuredRules(declaration["rules"]) }),
-    ...(typeof importGroups === "boolean" ? { cohesion: { importGroups } } : {}),
+    ...(cohesion === undefined ? {} : { cohesion }),
     ...(compositionsMode === "strict" ? { compositions: { mode: "strict" } } : {}),
     ...(declaration["pending"] === undefined ? {} : { pending: configuredPending(declaration["pending"]) }),
     ...(declaration["refinements"] === undefined ? {} : { refinements: configuredRefinements(declaration["refinements"]) }),
@@ -96,6 +93,30 @@ export function configuredKit(defaults: KitConfig, declaration: Declaration): Ki
     adapters: registered,
     packages: packages(declaration["packages"]),
   };
+}
+
+function configuredCohesion(declared: unknown): NonNullable<KitConfig["cohesion"]> {
+  if (!isRecord(declared))
+    throw new Error("Declare cohesion as a mapping of boolean options (importGroups, internalIslands, narrow, singleTopic).");
+  const keys = ["importGroups", "internalIslands", "narrow", "singleTopic"] as const;
+  const out: {
+    importGroups?: boolean;
+    internalIslands?: boolean;
+    narrow?: boolean;
+    singleTopic?: boolean;
+  } = {};
+  let count = 0;
+  for (const key of keys) {
+    const val = declared[key];
+    if (val === undefined) continue;
+    if (typeof val !== "boolean")
+      throw new Error(`Declare cohesion.${key} as true or false.`);
+    out[key] = val;
+    count += 1;
+  }
+  if (count === 0)
+    throw new Error("Declare at least one boolean option under cohesion (importGroups, internalIslands, narrow, singleTopic).");
+  return out;
 }
 
 function configuredEscapes(declared: unknown): NonNullable<KitConfig["escapes"]> {

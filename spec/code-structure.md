@@ -68,10 +68,40 @@ compositions wire the others into behaviour.
   and effectful, and shell modules invoke no core producer. A runtime import between two compositions in the same
   zone whose target is not a registered producer is a ratcheted obligation (`R2:composition-edge`); a placed
   composition that is not a registered producer and inherits no capability authority is a ratcheted obligation
-  (`R1:pure-composition`); and a module in the shell zone that inherits a registered producer's capability is a
-  ratcheted obligation (`R1:shell-producer`). All three adopt once under `strict-compositions`. Any other value
-  for `compositions.mode` is a configuration error. · {#compositions-stay-flat-and-effectful}
-  - Implementation: {{composition-discipline}}, {{capability-context}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{finding}}
+  (`R1:pure-composition`); a module in the shell zone that inherits a registered producer's capability is a
+  ratcheted obligation (`R1:shell-producer`); and a private function inside a placed non-producer composition
+  whose transitive reach touches no effectful import, no external package or host global, and no mutable module
+  binding is a ratcheted obligation keyed by its module and function (`R1:pure-helper-in-composition`). The first
+  three adopt once under `strict-compositions`, and pure helpers adopt once under `pure-composition-helpers`. Any
+  other value for `compositions.mode` is a configuration error. · {#compositions-stay-flat-and-effectful}
+  - Implementation: {{composition-discipline}}, {{cohesion-recorder}}, {{capability-context}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{finding}}
+  - Proof: {{source-fixture}}
+- When the config declares `cohesion: {internalIslands: true}`, private declarations of a placed reading or
+  composition outside the proof root — after stripping exported declarations — keep at most one domain island.
+  Two private declarations connect when one references the other, they share a private declaration, or they
+  directly reference runtime imports from the same non-primitive local module; an island is a domain island when
+  it directly references at least one non-primitive local runtime module. When two or more disconnected domain
+  islands appear behind a module's exports, each island is a ratcheted obligation keyed by its module and first
+  declaration (`R4:internal-islands`), adopted once under `internal-islands`. Any non-boolean value for
+  `cohesion.internalIslands` is a configuration error. · {#private-helpers-stay-one-domain}
+  - Implementation: {{internal-islands}}, {{cohesion-recorder}}, {{compiler-facts}}, {{file-facts}}, {{project-facts}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{finding}}
+  - Proof: {{source-fixture}}
+- When the config declares `cohesion: {narrow: true}`, placed readings and compositions outside the proof root
+  keep one connected part without gluing unrelated exports through a declared bootstrap/entry co-import or
+  disjoint fields of a shared project type. Declared `bootstraps` and `entries` are ignored as co-importers; when
+  a project-defined type has field accesses recorded in the module, two exports connect through that type only
+  when they access a common field, while types with no recorded field accesses keep type-level connection. Each
+  part that separates under narrow cohesion beyond `R4:disconnected-exports` is a ratcheted obligation keyed by
+  its module and first export (`R4:narrow-cohesion`), adopted once under `narrow-cohesion`. Any non-boolean value
+  for `cohesion.narrow` is a configuration error. · {#narrow-cohesion-ignores-god-structs-and-bootstraps}
+  - Implementation: {{narrow-cohesion}}, {{module-cohesion}}, {{cohesion-recorder}}, {{compiler-facts}}, {{file-facts}}, {{project-facts}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{finding}}
+  - Proof: {{source-fixture}}
+- When the config declares `cohesion: {singleTopic: true}`, each placed reading or composition in a non-core zone
+  outside the proof root serves live claims from at most one specification topic file; core modules and adapters
+  remain shared across topics. A non-core reading or composition named by live claims in two or more topic files
+  is a ratcheted obligation keyed by its path (`R4:topic-spread`), adopted once under `single-topic`. Any
+  non-boolean value for `cohesion.singleTopic` is a configuration error. · {#non-core-modules-serve-one-topic}
+  - Implementation: {{topic-spread}}, {{proof-reach}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{finding}}
   - Proof: {{source-fixture}}
 
 ## Size

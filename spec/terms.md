@@ -325,6 +325,10 @@
   - Role: derived
   - Zone: core
   - From: {{placement-of}}, {{runs}}, {{snapshot}}, {{stripped-check}}
+- **internal-islands** — debt from a placed reading or composition whose private declarations separate into two or more disconnected domain islands behind its exports.
+  - Role: derived
+  - Zone: core
+  - From: {{compiler-facts}}, {{finding}}, {{placement-of}}, {{snapshot}}
 - **invocation-passes** — serialization of timing-free invocation input, the identity it is kept under apart from the root's location, and passing test verdicts from its validated envelope whose root, runtime, commands and held states match the check.
   - Role: derived
   - Zone: core
@@ -369,6 +373,10 @@
   - Role: derived
   - Zone: core
   - From: {{claim-proof-binder}}, {{finding}}, {{placement-of}}, {{snapshot}}
+- **narrow-cohesion** — debt from a placed reading or composition whose exports stay connected only through bootstrap/entry imports or disjoint fields of a shared project type.
+  - Role: derived
+  - Zone: core
+  - From: {{compiler-facts}}, {{finding}}, {{module-cohesion}}, {{placement-of}}, {{snapshot}}
 - **package-contract** — The literal external import's package root and its selected exact or fallback global contract.
   - Role: derived
   - Zone: core
@@ -501,6 +509,10 @@
   - Role: derived
   - Zone: core
   - From: {{snapshot}}, {{finding}}, {{claim-inventory}}
+- **topic-spread** — the check that a placed non-core reading or composition serves claims from at most one spec topic file.
+  - Role: derived
+  - Zone: core
+  - From: {{finding}}, {{placement-of}}, {{proof-reach}}, {{snapshot}}
 - **verdict-reuse** — how a check's processes used each path, the paths a process other than the test's loaded, the key each path is kept under and what it holds, the key an installed package is held under, the mark a path holds where it spells the root's own location and where such a path is, a stored verdict read back, the recording format a pass is kept under, whether a check's command runs package scripts and the runtime it is kept under, where a check's passes are kept, the key a Kit's own source is held under, the kept entry whose paths all still hold, where an entry is kept among its subject's, and what each test ran from its pass that still holds.
   - Role: derived
   - Zone: core
@@ -679,7 +691,7 @@
 - **gate** — the workflow that runs every rule on one snapshot and gathers what the ratchet judges.
   - Role: composition
   - Zone: core
-  - Of: {{capability-check}}, {{capability-context}}, {{claim-cohesion}}, {{claim-proof-binder}}, {{claim-states}}, {{comment-check}}, {{comment-debt}}, {{composition-discipline}}, {{export-groups}}, {{export-name-check}}, {{default-config}}, {{dependency-exclusions}}, {{entry-reach}}, {{stripped-check}}, {{finding}}, {{forwarder-check}}, {{function-size}}, {{generated-check}}, {{handover-check}}, {{layout-check}}, {{legacy-size}}, {{module-cohesion}}, {{module-references}}, {{name-check}}, {{pending-claims}}, {{placement-of}}, {{proof-reach}}, {{proof-scope}}, {{property-proofs}}, {{excerpt-cohesion}}, {{function-governance}}, {{ratchet}}, {{rule-switch}}, {{semantic-references}}, {{snapshot}}, {{term-model}}, {{term-order}}, {{topic-shape}}
+  - Of: {{capability-check}}, {{capability-context}}, {{claim-cohesion}}, {{claim-proof-binder}}, {{claim-states}}, {{comment-check}}, {{comment-debt}}, {{composition-discipline}}, {{export-groups}}, {{export-name-check}}, {{default-config}}, {{dependency-exclusions}}, {{entry-reach}}, {{stripped-check}}, {{finding}}, {{forwarder-check}}, {{function-size}}, {{generated-check}}, {{handover-check}}, {{internal-islands}}, {{layout-check}}, {{legacy-size}}, {{module-cohesion}}, {{module-references}}, {{name-check}}, {{narrow-cohesion}}, {{pending-claims}}, {{placement-of}}, {{proof-reach}}, {{proof-scope}}, {{property-proofs}}, {{excerpt-cohesion}}, {{function-governance}}, {{ratchet}}, {{rule-switch}}, {{semantic-references}}, {{snapshot}}, {{term-model}}, {{term-order}}, {{topic-shape}}, {{topic-spread}}
 - **generate-run** — the `kit generate` workflow: write each generated module from its claim's rows, rewriting only what differs, and name each module it cannot render.
   - Role: composition
   - Zone: substrate
