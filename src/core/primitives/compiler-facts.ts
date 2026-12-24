@@ -12,6 +12,23 @@ export interface ExportReachFact {
   readonly property?: string;
 }
 
+export interface InternalNodeFact {
+  readonly file: string;
+  readonly name: string;
+  readonly kind: "function" | "value";
+  readonly mutable?: true;
+  readonly calls: readonly string[];
+  readonly imports: readonly string[];
+  readonly externalEffect?: true;
+}
+
+export interface ExportTypeFieldFact {
+  readonly file: string;
+  readonly export: string;
+  readonly type: string;
+  readonly field: string;
+}
+
 export interface CompilerFacts {
   readonly version: string;
   readonly projects: readonly {
@@ -122,6 +139,8 @@ export interface CompilerFacts {
       readonly export: string;
       readonly type: string;
     }[];
+    readonly exportTypeFields?: readonly ExportTypeFieldFact[];
+    readonly internalNodes?: readonly InternalNodeFact[];
     readonly exportReach?: readonly ExportReachFact[];
     readonly globals: readonly {
       readonly file: string;

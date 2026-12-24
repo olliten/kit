@@ -23,6 +23,10 @@ test("a key's scope is read from the key and the config", () => {
   expect(scopeOf("R2:composition-edge:src/core/compositions/a.ts:src/core/compositions/b.ts", DEFAULT_CONFIG)).toBe("strict-compositions");
   expect(scopeOf("R1:pure-composition:src/core/compositions/a.ts", DEFAULT_CONFIG)).toBe("strict-compositions");
   expect(scopeOf("R1:shell-producer:src/shell/compositions/a.ts:cell.produce", DEFAULT_CONFIG)).toBe("strict-compositions");
+  expect(scopeOf("R1:pure-helper-in-composition:src/shell/compositions/a.ts:helper", DEFAULT_CONFIG)).toBe("pure-composition-helpers");
+  expect(scopeOf("R4:internal-islands:src/shell/compositions/a.ts:alpha", DEFAULT_CONFIG)).toBe("internal-islands");
+  expect(scopeOf("R4:narrow-cohesion:src/shell/readings/a.ts:alpha", DEFAULT_CONFIG)).toBe("narrow-cohesion");
+  expect(scopeOf("R4:topic-spread:src/shell/readings/a.ts", DEFAULT_CONFIG)).toBe("single-topic");
   expect(scopeOf("R1:type-escape:oracle/topic/claim.test.ts:assertion:x", DEFAULT_CONFIG)).toBeUndefined();
   expect(scopeOf("R1:type-escape:src/legacy/kept.ts:assertion:x", DEFAULT_CONFIG)).toBeUndefined();
   expect(scopeOf(SIZE, DEFAULT_CONFIG)).toBeUndefined();
@@ -45,9 +49,21 @@ test("a scope the reference records stays growth, and so does a scope the head d
   const GROUPS = "R4:import-groups:src/core/readings/a.ts:first";
   expect(scopeAdoption([GROUPS], DEFAULT_CONFIG, []).has(GROUPS)).toBe(false);
   expect(scopeAdoption([GROUPS], { ...DEFAULT_CONFIG, cohesion: { importGroups: true } }, []).has(GROUPS)).toBe(true);
+  const ISLANDS = "R4:internal-islands:src/shell/compositions/a.ts:alpha";
+  expect(scopeAdoption([ISLANDS], DEFAULT_CONFIG, []).has(ISLANDS)).toBe(false);
+  expect(scopeAdoption([ISLANDS], { ...DEFAULT_CONFIG, cohesion: { internalIslands: true } }, []).has(ISLANDS)).toBe(true);
+  const NARROW = "R4:narrow-cohesion:src/shell/readings/a.ts:alpha";
+  expect(scopeAdoption([NARROW], DEFAULT_CONFIG, []).has(NARROW)).toBe(false);
+  expect(scopeAdoption([NARROW], { ...DEFAULT_CONFIG, cohesion: { narrow: true } }, []).has(NARROW)).toBe(true);
+  const TOPIC = "R4:topic-spread:src/shell/readings/a.ts";
+  expect(scopeAdoption([TOPIC], DEFAULT_CONFIG, []).has(TOPIC)).toBe(false);
+  expect(scopeAdoption([TOPIC], { ...DEFAULT_CONFIG, cohesion: { singleTopic: true } }, []).has(TOPIC)).toBe(true);
   const COMP = "R1:pure-composition:src/core/compositions/a.ts";
   expect(scopeAdoption([COMP], DEFAULT_CONFIG, []).has(COMP)).toBe(false);
   expect(scopeAdoption([COMP], { ...DEFAULT_CONFIG, compositions: { mode: "strict" } }, []).has(COMP)).toBe(true);
+  const PURE_HELPER = "R1:pure-helper-in-composition:src/shell/compositions/a.ts:helper";
+  expect(scopeAdoption([PURE_HELPER], DEFAULT_CONFIG, []).has(PURE_HELPER)).toBe(false);
+  expect(scopeAdoption([PURE_HELPER], { ...DEFAULT_CONFIG, compositions: { mode: "strict" } }, []).has(PURE_HELPER)).toBe(true);
 });
 
 test("an adopted key's grown measure stays growth", () => {

@@ -184,9 +184,38 @@ test("compositions: {mode: strict} parses, gates composition discipline in gate,
   ).toEqual(["R1:pure-composition:src/core/compositions/pure-only.ts"]);
 
   expect(ADOPTABLE_SCOPES).toContain("strict-compositions");
+  expect(ADOPTABLE_SCOPES).toContain("pure-composition-helpers");
   expect(scopeOf("R2:composition-edge:a:b", parsed)).toBe("strict-compositions");
   expect(scopeOf("R1:pure-composition:a", parsed)).toBe("strict-compositions");
   expect(scopeOf("R1:shell-producer:a:cap", parsed)).toBe("strict-compositions");
+  expect(scopeOf("R1:pure-helper-in-composition:a:helper", parsed)).toBe("pure-composition-helpers");
   expect(enforcedScopes(DEFAULT_CONFIG)).not.toContain("strict-compositions");
+  expect(enforcedScopes(DEFAULT_CONFIG)).not.toContain("pure-composition-helpers");
   expect(enforcedScopes(parsed)).toContain("strict-compositions");
+  expect(enforcedScopes(parsed)).toContain("pure-composition-helpers");
+});
+
+test("private pure functions inside an effectful composition trigger R1:pure-helper-in-composition while effectful and state-mutating helpers pass", () => {
+  const file = "src/substrate/compositions/mixed-comp.ts";
+  const found = disciplineKeys({
+    [file]: [
+      'import { formatLabel } from "../../core/readings/format-label.js";',
+      'import { readClock } from "../adapters/clock-port.js";',
+      "const seen = new Set<number>();",
+      "function pureHelper(name: string): string { return formatLabel(name); }",
+      "function effectHelper(): number { return readClock(); }",
+      "function transitiveEffect(): number { return effectHelper() + 1; }",
+      "function recordSeen(n: number): void { seen.add(n); }",
+      "export function run(name: string): string {",
+      "  const t = transitiveEffect();",
+      "  recordSeen(t);",
+      "  return `${pureHelper(name)}:${t}`;",
+      "}",
+      "",
+    ].join("\n"),
+  });
+  expect(found.map((item) => item.debtKey)).toEqual([
+    `R1:pure-helper-in-composition:${file}:pureHelper`,
+  ]);
+  expect(found[0]?.category).toBe("legacy-debt");
 });

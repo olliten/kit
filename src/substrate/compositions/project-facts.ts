@@ -165,6 +165,24 @@ function canonical(facts: FileFacts): FileFacts {
         .map((property) => ({ ...property, types: [...property.types].sort(byIdentity) }))
         .sort((a, b) => byText(a.name, b.name)),
     })),
+    ...(facts.exportTypeFields === undefined
+      ? {}
+      : {
+          exportTypeFields: [...facts.exportTypeFields].sort(
+            (a, b) =>
+              byText(a.file, b.file) ||
+              byText(a.export, b.export) ||
+              byText(a.type, b.type) ||
+              byText(a.field, b.field),
+          ),
+        }),
+    ...(facts.internalNodes === undefined
+      ? {}
+      : {
+          internalNodes: [...facts.internalNodes].sort(
+            (a, b) => byText(a.file, b.file) || byText(a.name, b.name),
+          ),
+        }),
     ...(facts.exportReach === undefined ? {} : { exportReach: [...facts.exportReach].sort(byExportReach) }),
   };
 }
@@ -313,7 +331,11 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
     const escapeFacts = escapeRecorder(scope);
     const termFacts = termRecorder(scope, syntax);
     const functionFacts = functionRecorder();
-    const cohesionFacts = cohesionRecorder(scope);
+    const authorityPositions = (p: string): readonly number[] => [
+      ...authorityFacts.accesses.filter((a) => a.file === p).map((a) => a.start),
+      ...authorityFacts.globals.filter((g) => g.file === p && g.runtime).map((g) => g.start),
+    ];
+    const cohesionFacts = cohesionRecorder(scope, importTarget, authorityPositions);
     const exportReachFacts = exportReachRecorder(scope, importTarget);
     const propertyFacts = propertyRecorder();
     factWalk(scope, [escapeFacts, importFacts, contractFacts, authorityFacts, termFacts, functionFacts, cohesionFacts, exportReachFacts], dirty);
@@ -347,6 +369,8 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
         functions: of(functionFacts.functions, path),
         moduleLinks: of(cohesionFacts.moduleLinks, path),
         exportTypes: of(cohesionFacts.exportTypes, path),
+        exportTypeFields: of(cohesionFacts.exportTypeFields, path),
+        internalNodes: of(cohesionFacts.internalNodes, path),
         exportReach: of(exportReachFacts.exportReach, path),
         propertyTests: of(propertyFacts.propertyTests, path),
         size: text === undefined ? null : sourceSize(path, text, program, appRoot, context.known),
@@ -443,6 +467,8 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
       functions: inOrder.flatMap((each) => each.functions),
       moduleLinks: inOrder.flatMap((each) => each.moduleLinks ?? []),
       exportTypes: inOrder.flatMap((each) => each.exportTypes ?? []),
+      exportTypeFields: inOrder.flatMap((each) => each.exportTypeFields ?? []),
+      internalNodes: inOrder.flatMap((each) => each.internalNodes ?? []),
       exportReach: inOrder.flatMap((each) => each.exportReach ?? []),
       propertyTests: proofFiles.flatMap((sf) => facts.get(local(sf.fileName))?.propertyTests ?? []),
     },

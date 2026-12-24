@@ -17,11 +17,13 @@ import { forwarderCheck } from "../readings/forwarder-check.js";
 import { functionSize } from "../readings/function-size.js";
 import { generatedCheck } from "../readings/generated-check.js";
 import { handoverCheck } from "../readings/handover-check.js";
+import { internalIslands } from "../readings/internal-islands.js";
 import { layoutCheck } from "../readings/layout-check.js";
 import { legacySize } from "../readings/legacy-size.js";
 import { moduleCohesion } from "../readings/module-cohesion.js";
 import { moduleReferences } from "../readings/module-references.js";
 import { nameCheck } from "../readings/name-check.js";
+import { narrowCohesion } from "../readings/narrow-cohesion.js";
 import { withPending } from "../readings/pending-claims.js";
 import { placementOf, proofOf } from "../readings/placement-of.js";
 import { proofReach } from "../readings/proof-reach.js";
@@ -36,6 +38,7 @@ import { strippedCheck } from "../readings/stripped-check.js";
 import { termModel } from "../readings/term-model.js";
 import { termOrder } from "../readings/term-order.js";
 import { topicShape } from "../readings/topic-shape.js";
+import { topicSpread } from "../readings/topic-spread.js";
 
 export interface GateResult {
   readonly findings: readonly GateFinding[];
@@ -141,6 +144,9 @@ export function gate(snapshot: Snapshot, config: KitConfig): GateResult {
     ...exportNameCheck(snapshot),
     ...moduleCohesion(liveSnapshot),
     ...(config.cohesion?.importGroups === true ? exportGroupFindings(liveSnapshot) : []),
+    ...(config.cohesion?.internalIslands === true ? internalIslands(liveSnapshot) : []),
+    ...(config.cohesion?.narrow === true ? narrowCohesion(liveSnapshot) : []),
+    ...(config.cohesion?.singleTopic === true ? topicSpread(liveSnapshot) : []),
     ...(config.compositions?.mode === "strict" ? compositionDiscipline(liveSnapshot, capability.requirements) : []),
     ...forwarderCheck(snapshot),
     ...functionSize(snapshot),

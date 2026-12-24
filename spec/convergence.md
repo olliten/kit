@@ -93,7 +93,12 @@ and its size are debt that may only shrink, and placed code is held to every rul
   held only when `entries` is declared (`unreachable-exports`), import groups (`R4:import-groups`), held only under
   `cohesion: {importGroups: true}` (`import-groups`), strict compositions (`R2:composition-edge`,
   `R1:pure-composition` and `R1:shell-producer`), held only under `compositions: {mode: strict}`
-  (`strict-compositions`), each word a term retires (`R3:retired-word`, one scope per word), and each retiring
+  (`strict-compositions`), pure helpers in compositions (`R1:pure-helper-in-composition`), held only under
+  `compositions: {mode: strict}` (`pure-composition-helpers`), internal domain islands (`R4:internal-islands`),
+  held only under `cohesion: {internalIslands: true}` (`internal-islands`), narrow cohesion (`R4:narrow-cohesion`),
+  held only under `cohesion: {narrow: true}` (`narrow-cohesion`), single-topic non-core modules
+  (`R4:topic-spread`), held only under `cohesion: {singleTopic: true}` (`single-topic`), each word a term retires
+  (`R3:retired-word`, one scope per word), and each retiring
   claim (`R3:retiring-citation` and `R3:retiring-proof`, one scope per retiring claim anchor). A
   baseline records the scopes it was tightened under beside its entries, in `.scopes` for a directory or
   `<name>.scopes` for a file; a baseline with none records no scope. `kit check --tighten` records each finding

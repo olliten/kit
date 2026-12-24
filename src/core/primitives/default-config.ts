@@ -23,7 +23,12 @@ export interface KitConfig {
   readonly rules?: { readonly [rule in RunRule]?: RunRuleSetting } & {
     readonly [rule in ScopedRule]?: { readonly tests: "off"; readonly reason: string };
   };
-  readonly cohesion?: { readonly importGroups?: boolean };
+  readonly cohesion?: {
+    readonly importGroups?: boolean;
+    readonly internalIslands?: boolean;
+    readonly narrow?: boolean;
+    readonly singleTopic?: boolean;
+  };
   readonly compositions?: { readonly mode?: "strict" };
   readonly pending?: readonly Pending[];
   readonly generated?: readonly Generated[];

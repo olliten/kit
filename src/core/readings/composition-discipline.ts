@@ -83,5 +83,48 @@ export function compositionDiscipline(
           capability,
         );
   }
+  for (const project of snapshot.compiler?.projects ?? []) {
+    const nodesByFile = new Map<string, Map<string, NonNullable<typeof project.internalNodes>[number]>>();
+    for (const node of project.internalNodes ?? []) {
+      const map = nodesByFile.get(node.file) ?? new Map();
+      if (!map.has(node.name)) map.set(node.name, node);
+      nodesByFile.set(node.file, map);
+    }
+    for (const [file, nodes] of nodesByFile) {
+      if (file.startsWith(proofPrefix) || producePaths.has(file)) continue;
+      const at = placementOf(file, srcRoot, layerNames);
+      if (!at.placed || at.layer !== "compositions") continue;
+      if ((inheritedByPath.get(file)?.length ?? 0) === 0) continue;
+      const effectful = new Set<string>();
+      for (const node of nodes.values()) {
+        const directEffect =
+          node.mutable === true ||
+          node.externalEffect === true ||
+          node.imports.some((imp) => (inheritedByPath.get(imp)?.length ?? 0) > 0);
+        if (directEffect) effectful.add(node.name);
+      }
+      let changed = true;
+      while (changed) {
+        changed = false;
+        for (const node of nodes.values()) {
+          if (effectful.has(node.name)) continue;
+          if (node.calls.some((callee) => effectful.has(callee))) {
+            effectful.add(node.name);
+            changed = true;
+          }
+        }
+      }
+      for (const node of nodes.values()) {
+        if (node.kind !== "function" || effectful.has(node.name)) continue;
+        add(
+          "R1",
+          "pure-helper-in-composition",
+          file,
+          `Move pure helper ${node.name} into a reading; keep only effectful wiring in compositions.`,
+          node.name,
+        );
+      }
+    }
+  }
   return [...seen.values()].sort(byDebtKey);
 }
