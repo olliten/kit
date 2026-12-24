@@ -1,5 +1,9 @@
 import { expect, test } from "vitest";
-import { exportGroups } from "../../src/core/readings/export-groups.js";
+import { gate } from "../../src/core/compositions/gate.js";
+import { configuredKit, kitConfig } from "../../src/core/compositions/kit-configuration.js";
+import { DEFAULT_CONFIG } from "../../src/core/primitives/default-config.js";
+import { exportGroupFindings, exportGroups } from "../../src/core/readings/export-groups.js";
+import { ADOPTABLE_SCOPES, enforcedScopes, scopeOf } from "../../src/core/readings/scope-adoption.js";
 import { runCheck } from "../../src/substrate/compositions/check-run.js";
 import { temporaryProjects } from "../substrate/adapters/temporary-project.js";
 import { sourceFixture } from "../substrate/compositions/source-fixture.js";
@@ -34,6 +38,112 @@ test("an export nobody imports is in no group", () => {
     ...importer("z", ["d", "e", "f"]),
   }));
   expect(found?.groups.flat()).not.toContain("g");
+});
+
+test("type-only imports, type exports, re-exports, namespace objects, primitives, and adapters are excluded from import groups", () => {
+  const snapshot = sourceFixture({
+    "src/core/readings/origin.ts":
+      "export const r1: number = 1;\nexport const r2: number = 2;\nexport const r3: number = 3;\n",
+    [MODULE]: [
+      'export { r1, r2, r3 } from "./origin.js";',
+      "export interface T1 { readonly v: number; }",
+      "export interface T2 { readonly v: number; }",
+      "export interface T3 { readonly v: number; }",
+      "export const a: number = 1;",
+      "export const b: number = 2;",
+      "export const c: number = 3;",
+      "export const mixed = { a, b, c } as const;",
+      "",
+    ].join("\n"),
+    "src/core/readings/type-user.ts":
+      'import type { T1, T2, T3 } from "./mixed.js";\nexport type Combined = T1 & T2 & T3;\n',
+    "src/core/readings/inline-type-user.ts":
+      'import { type T1, a, b, c } from "./mixed.js";\nexport const values: readonly number[] = [a, b, c];\nexport type Kept = T1;\n',
+    "src/core/readings/reexport-user.ts":
+      'import { mixed, r1, r2, r3 } from "./mixed.js";\nexport const forwarded = [mixed.a, r1, r2, r3];\n',
+    "src/core/readings/reexport-user-two.ts":
+      'import { mixed, r1 } from "./mixed.js";\nexport const forwardedTwo = [mixed.b, r1];\n',
+    "src/core/primitives/roster.ts": EXPORTS,
+    "src/core/readings/prim-x.ts":
+      'import { a, b, c } from "../primitives/roster.js";\nexport const primX = [a, b, c];\n',
+    "src/core/readings/prim-z.ts":
+      'import { d, e, f } from "../primitives/roster.js";\nexport const primZ = [d, e, f];\n',
+    "src/substrate/adapters/store.ts": EXPORTS,
+    "src/substrate/compositions/ad-x.ts":
+      'import { a, b, c } from "../adapters/store.js";\nexport const adX = [a, b, c];\n',
+    "src/substrate/compositions/ad-z.ts":
+      'import { d, e, f } from "../adapters/store.js";\nexport const adZ = [d, e, f];\n',
+  });
+  expect(exportGroups(snapshot)).toEqual([]);
+  expect(exportGroupFindings(snapshot)).toEqual([]);
+});
+
+test("exportGroupFindings emits legacy-debt R4:import-groups per group on split modules and nothing on cohesive modules", () => {
+  const split = sourceFixture({
+    [MODULE]: EXPORTS,
+    ...importer("x", ["a", "b", "c"]),
+    ...importer("z", ["d", "e", "f"]),
+  });
+  const findings = exportGroupFindings(split);
+  expect(findings.map((item) => item.debtKey)).toEqual([
+    `R4:import-groups:${MODULE}:a`,
+    `R4:import-groups:${MODULE}:d`,
+  ]);
+  expect(findings.every((item) => item.category === "legacy-debt" && item.status === "violation" && item.blocking)).toBe(true);
+  expect(findings[0]?.fix).toContain("a, b, c");
+  expect(findings[1]?.fix).toContain("d, e, f");
+
+  const cohesive = sourceFixture({
+    [MODULE]: EXPORTS,
+    ...importer("x", ["a", "b", "c"]),
+    ...importer("z", ["c", "d", "e"]),
+  });
+  expect(exportGroupFindings(cohesive)).toEqual([]);
+});
+
+test("cohesion: {importGroups: true} parses, gates R4:import-groups in gate, and adopts once under import-groups", () => {
+  const enabled = configuredKit(
+    DEFAULT_CONFIG,
+    kitConfig("```yaml\nroots: {src: src/, spec: spec/, oracle: oracle/}\ncohesion: {importGroups: true}\n```\n"),
+  );
+  expect(enabled.cohesion).toEqual({ importGroups: true });
+  const disabled = configuredKit(
+    DEFAULT_CONFIG,
+    kitConfig("```yaml\nroots: {src: src/, spec: spec/, oracle: oracle/}\ncohesion: {importGroups: false}\n```\n"),
+  );
+  expect(disabled.cohesion).toEqual({ importGroups: false });
+  expect(() =>
+    configuredKit(
+      DEFAULT_CONFIG,
+      kitConfig("```yaml\nroots: {src: src/, spec: spec/, oracle: oracle/}\ncohesion: {importGroups: yes}\n```\n"),
+    ),
+  ).toThrow(/cohesion\.importGroups/);
+  expect(() =>
+    configuredKit(
+      DEFAULT_CONFIG,
+      kitConfig("```yaml\nroots: {src: src/, spec: spec/, oracle: oracle/}\ncohesion: {groups: true}\n```\n"),
+    ),
+  ).toThrow(/cohesion\.groups is not a key Kit reads\./);
+
+  const files = {
+    [MODULE]: EXPORTS,
+    ...importer("x", ["a", "b", "c"]),
+    ...importer("z", ["d", "e", "f"]),
+  };
+  const offSnap = sourceFixture(files);
+  expect(gate(offSnap, offSnap.config).findings.filter((item) => item.debtKey.startsWith("R4:import-groups:"))).toEqual([]);
+  const onSnap = sourceFixture(files, { cohesion: { importGroups: true } });
+  expect(
+    gate(onSnap, onSnap.config)
+      .findings.filter((item) => item.debtKey.startsWith("R4:import-groups:"))
+      .map((item) => item.debtKey),
+  ).toEqual([`R4:import-groups:${MODULE}:a`, `R4:import-groups:${MODULE}:d`]);
+
+  expect(ADOPTABLE_SCOPES).toContain("import-groups");
+  expect(scopeOf(`R4:import-groups:${MODULE}:a`, enabled)).toBe("import-groups");
+  expect(enforcedScopes(DEFAULT_CONFIG)).not.toContain("import-groups");
+  expect(enforcedScopes(disabled)).not.toContain("import-groups");
+  expect(enforcedScopes(enabled)).toContain("import-groups");
 });
 
 test("kit check names how many modules could split, and its report lists their groups, never failing on them", async () => {

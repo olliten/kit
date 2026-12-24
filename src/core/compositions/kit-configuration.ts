@@ -50,6 +50,18 @@ export function configuredKit(defaults: KitConfig, declaration: Declaration): Ki
   if (terms !== undefined && !isText(terms)) throw new Error("Declare the terms file as a path.");
   const separator = declaration["claim-separator"];
   if (separator !== undefined && !isText(separator)) throw new Error("Declare the claim separator as text.");
+  const cohesion = declaration["cohesion"];
+  const importGroups = isRecord(cohesion) ? cohesion["importGroups"] : undefined;
+  if (cohesion !== undefined && typeof importGroups !== "boolean")
+    throw new Error("Declare cohesion.importGroups as true or false, to enforce import-group cohesion under the ratchet.");
+  const compositions = declaration["compositions"];
+  const compositionsMode = isRecord(compositions) ? compositions["mode"] : undefined;
+  if (compositions !== undefined && compositionsMode !== "strict")
+    throw new Error("Declare compositions.mode as strict, to enforce flat and effectful compositions.");
+  const proofs = declaration["proofs"];
+  const proofsMode = isRecord(proofs) ? proofs["mode"] : undefined;
+  if (proofs !== undefined && proofsMode !== "property")
+    throw new Error("Declare proofs.mode as property, to require fast-check property proofs across test cases.");
   const registered = adapters(declaration["adapters"]);
   return {
     ...defaults,
@@ -70,10 +82,12 @@ export function configuredKit(defaults: KitConfig, declaration: Declaration): Ki
     ...(declaration["comments"] === undefined ? {} : { comments: configuredComments(declaration["comments"]) }),
     ...(declaration["engines"] === undefined ? {} : { engines: configuredEngines(declaration["engines"]) }),
     ...(declaration["escapes"] === undefined ? {} : { escapes: configuredEscapes(declaration["escapes"]) }),
-    ...(declaration["proofs"] === undefined ? {} : { proofs: configuredProofs(declaration["proofs"]) }),
+    ...(proofsMode === "property" ? { proofs: { mode: "property" } } : {}),
     ...(declaration["stripped"] === undefined ? {} : { stripped: configuredStripped(declaration["stripped"]) }),
     ...(declaration["measures"] === undefined ? {} : { measures: configuredCeilings(declaration["measures"]) }),
     ...(declaration["rules"] === undefined ? {} : { rules: configuredRules(declaration["rules"]) }),
+    ...(typeof importGroups === "boolean" ? { cohesion: { importGroups } } : {}),
+    ...(compositionsMode === "strict" ? { compositions: { mode: "strict" } } : {}),
     ...(declaration["pending"] === undefined ? {} : { pending: configuredPending(declaration["pending"]) }),
     ...(declaration["refinements"] === undefined ? {} : { refinements: configuredRefinements(declaration["refinements"]) }),
     ...(declaration["generated"] === undefined ? {} : { generated: configuredGenerated(declaration["generated"]) }),
@@ -88,12 +102,6 @@ function configuredEscapes(declared: unknown): NonNullable<KitConfig["escapes"]>
   if (!isRecord(declared) || declared["scope"] !== "all")
     throw new Error("Declare escapes.scope as all, to hold the type escapes of every test file.");
   return { scope: "all" };
-}
-
-function configuredProofs(declared: unknown): NonNullable<KitConfig["proofs"]> {
-  if (!isRecord(declared) || declared["mode"] !== "property")
-    throw new Error("Declare proofs.mode as property, to require fast-check property proofs across test cases.");
-  return { mode: "property" };
 }
 
 function configuredStripped(declared: unknown): readonly string[] {

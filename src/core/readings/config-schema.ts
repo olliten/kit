@@ -29,10 +29,12 @@ const CONFIG_KEYS: Keys = {
   entries: null,
   limits: { keys: { functionLines: null } },
   measures: null,
+  cohesion: { keys: { importGroups: null } },
+  compositions: { keys: { mode: null } },
   rules: {
     keys: {
-      "ungoverned-function": { keys: { off: null } },
-      "excerpt-cohesion": { keys: { off: null } },
+      "ungoverned-function": { keys: { off: null, browser: null, reason: null } },
+      "excerpt-cohesion": { keys: { off: null, browser: null, reason: null } },
       "native-authority": { keys: { tests: null, reason: null } },
       "ambient-global": { keys: { tests: null, reason: null } },
     },

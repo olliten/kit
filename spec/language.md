@@ -53,12 +53,15 @@ describes behaviour; it carries one checked headline.
   - Implementation: {{export-name-check}}, {{gate}}, {{scope-adoption}}, {{finding}}, {{placement-of}}, {{compiler}}
   - Proof: {{source-fixture}}, {{fixture-files}}, {{temporary-project}}
 
-- Kit reports which exports of a placed module go together by the modules that import them: two exports are
-  joined when one importer imports both, and each connected group is a suggested module. A module with two or
-  more substantial groups, each holding three or more exports or imported by two or more modules, is reported
-  with its groups; an export nobody imports is in no group. The report never fails a check and records no debt.
+- Kit reports which own exported runtime values of a placed reading or composition go together by the modules
+  that import them at runtime, excluding pure namespace object literals: two exports are joined when one
+  importer imports both, and each connected group is a suggested module. A module with two or more substantial
+  groups, each holding three or more exports or imported by two or more modules, is reported with its groups;
+  an export nobody imports is in no group. By default the report never fails a check and records no debt; when
+  the config declares `cohesion: {importGroups: true}`, each group of a split module is a ratcheted obligation
+  keyed by its module and first export (`R4:import-groups`), adopted once under `import-groups`.
   · {#exports-group-by-their-importers}
-  - Implementation: {{export-groups}}, {{check-run}}, {{placement-of}}, {{compiler}}
+  - Implementation: {{export-groups}}, {{gate}}, {{kit-configuration}}, {{config-schema}}, {{scope-adoption}}, {{check-run}}, {{placement-of}}, {{compiler}}
   - Proof: {{source-fixture}}, {{fixture-files}}, {{temporary-project}}
 
 ## References

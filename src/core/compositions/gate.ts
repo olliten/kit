@@ -1,11 +1,14 @@
 import type { KitConfig } from "../primitives/default-config.js";
 import type { Snapshot } from "../primitives/snapshot.js";
 import { capabilityCheck } from "./capability-check.js";
+import { WINDOW_AUTHORITY, adapterPath } from "../readings/capability-context.js";
 import { claimCohesion } from "../readings/claim-cohesion.js";
 import { claimProofBinder } from "../readings/claim-proof-binder.js";
 import { claimStates } from "../readings/claim-states.js";
 import { commentCheck } from "../readings/comment-check.js";
 import { commentDebt } from "../readings/comment-debt.js";
+import { compositionDiscipline } from "../readings/composition-discipline.js";
+import { exportGroupFindings } from "../readings/export-groups.js";
 import { exportNameCheck } from "../readings/export-name-check.js";
 import { dependencyExclusions } from "../readings/dependency-exclusions.js";
 import { entryReach } from "../readings/entry-reach.js";
@@ -27,7 +30,7 @@ import { propertyProofs } from "../readings/property-proofs.js";
 import { excerptCohesion } from "../readings/excerpt-cohesion.js";
 import { functionGovernance } from "../readings/function-governance.js";
 import { type GateFinding, startupCheckRoots, withProofDebt } from "../readings/ratchet.js";
-import { engagedRules, scopedFindings } from "../readings/rule-switch.js";
+import { engagedRules, scopedFindings, scopedRunFindings } from "../readings/rule-switch.js";
 import { referenceCheck } from "../readings/semantic-references.js";
 import { strippedCheck } from "../readings/stripped-check.js";
 import { termModel } from "../readings/term-model.js";
@@ -39,6 +42,7 @@ export interface GateResult {
   readonly placedPaths: readonly string[];
   readonly imports: readonly { readonly from: string; readonly to: string }[];
   readonly requiredLimits: readonly GateFinding[];
+  readonly browserModules: readonly string[];
 }
 
 const violation = (item: Finding): GateFinding => ({
@@ -75,7 +79,6 @@ export function gate(snapshot: Snapshot, config: KitConfig): GateResult {
   };
   const structural = [
     ...exclusions.findings,
-    ...entryReach(liveSnapshot),
     ...[
       ...moduleReferences(liveSnapshot),
       ...claimProofBinder(topicSnapshot),
@@ -92,14 +95,28 @@ export function gate(snapshot: Snapshot, config: KitConfig): GateResult {
     ...concepts.findings,
   ].map(violation);
   const requiredLimits = exclusions.limits.map(limit);
+  const capability = capabilityCheck(snapshot);
+  const inheritedByPath = new Map(capability.requirements.map((req) => [req.path, req.inherited]));
+  const browserCapabilities = new Set<string>([WINDOW_AUTHORITY, "browser-driving"]);
+  for (const adapter of config.adapters ?? [])
+    if (inheritedByPath.get(adapterPath(snapshot, adapter.module))?.includes(WINDOW_AUTHORITY))
+      browserCapabilities.add(adapter.capability);
+  const browserModules = capability.requirements
+    .filter((req) => req.inherited.some((cap) => browserCapabilities.has(cap)))
+    .map((req) => req.path)
+    .sort();
   const engaged = engagedRules(config);
   const runs =
     snapshot.runs === undefined
       ? []
-      : [
-          ...(engaged.includes("ungoverned-function") ? functionGovernance(liveSnapshot, snapshot.runs) : []),
-          ...(engaged.includes("excerpt-cohesion") ? excerptCohesion(liveSnapshot, snapshot.runs) : []),
-        ];
+      : scopedRunFindings(
+          [
+            ...(engaged.includes("ungoverned-function") ? functionGovernance(liveSnapshot, snapshot.runs) : []),
+            ...(engaged.includes("excerpt-cohesion") ? excerptCohesion(liveSnapshot, snapshot.runs) : []),
+          ],
+          config,
+          new Set(browserModules),
+        );
   const placedPaths = snapshot.files
     .filter((file) => file.type === "source" && placementOf(file.path, config.srcRoot).placed)
     .map((file) => file.path);
@@ -116,22 +133,25 @@ export function gate(snapshot: Snapshot, config: KitConfig): GateResult {
     .filter((item) => item.debtKey.startsWith("R3:retired-word:"))
     .map((item): GateFinding => ({ ...item, category: "legacy-debt", status: "violation", blocking: true, limit: "" }));
   const findings: GateFinding[] = [
-      ...retired,
-      ...scopedFindings(capabilityCheck(snapshot).findings, config, tests),
-      ...legacySize(snapshot),
-      ...commentDebt(snapshot),
-      ...exportNameCheck(snapshot),
-      ...moduleCohesion(liveSnapshot),
-      ...forwarderCheck(snapshot),
-      ...functionSize(snapshot),
-      ...layoutCheck(snapshot),
-      ...handoverCheck(snapshot),
-      ...proofScope(liveSnapshot),
-      ...propertyProofs(snapshot),
-      ...runs,
-      ...structural,
-      ...concepts.limits.map(limit),
-      ...requiredLimits,
+    ...retired,
+    ...scopedFindings(capability.findings, config, tests),
+    ...entryReach(liveSnapshot),
+    ...legacySize(snapshot),
+    ...commentDebt(snapshot),
+    ...exportNameCheck(snapshot),
+    ...moduleCohesion(liveSnapshot),
+    ...(config.cohesion?.importGroups === true ? exportGroupFindings(liveSnapshot) : []),
+    ...(config.compositions?.mode === "strict" ? compositionDiscipline(liveSnapshot, capability.requirements) : []),
+    ...forwarderCheck(snapshot),
+    ...functionSize(snapshot),
+    ...layoutCheck(snapshot),
+    ...handoverCheck(snapshot),
+    ...proofScope(liveSnapshot),
+    ...propertyProofs(snapshot),
+    ...runs,
+    ...structural,
+    ...concepts.limits.map(limit),
+    ...requiredLimits,
   ];
   return {
     findings: withPending(
@@ -141,5 +161,6 @@ export function gate(snapshot: Snapshot, config: KitConfig): GateResult {
     placedPaths,
     imports,
     requiredLimits,
+    browserModules,
   };
 }
