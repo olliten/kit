@@ -89,9 +89,12 @@ and its size are debt that may only shrink, and placed code is held to every rul
   adoptable scopes are comment shape (`R3:comment-shape`), type escapes in a test that is no entrypoint, held only
   under `escapes: {scope: all}`, proof scope as each test owns what its own code uses (`R4:proof-scope`), a
   module named for an export (`R3:export-name`), disconnected exports (`R4:disconnected-exports`), property proofs
-  (`R4:example-test`), held only under `proofs: {mode: property}`, each word a term retires (`R3:retired-word`, one scope per
-  word), and each retiring claim (`R3:retiring-citation` and `R3:retiring-proof`, one scope per retiring claim
-  anchor). A
+  (`R4:example-test`), held only under `proofs: {mode: property}`, unreachable exports (`R1:unreachable-export`),
+  held only when `entries` is declared (`unreachable-exports`), import groups (`R4:import-groups`), held only under
+  `cohesion: {importGroups: true}` (`import-groups`), strict compositions (`R2:composition-edge`,
+  `R1:pure-composition` and `R1:shell-producer`), held only under `compositions: {mode: strict}`
+  (`strict-compositions`), each word a term retires (`R3:retired-word`, one scope per word), and each retiring
+  claim (`R3:retiring-citation` and `R3:retiring-proof`, one scope per retiring claim anchor). A
   baseline records the scopes it was tightened under beside its entries, in `.scopes` for a directory or
   `<name>.scopes` for a file; a baseline with none records no scope. `kit check --tighten` records each finding
   of a scope the head enforces and the baseline does not, and records the head's scopes. Against

@@ -91,6 +91,8 @@ export function importRecorder(
           source.has(local(resultDeclaration.getSourceFile().fileName))
             ? actualResultIdentity
             : null;
+        const namespaceProperties =
+          (target.flags & ts.SymbolFlags.Value) !== 0 ? namespacePropertiesOf(declaration) : undefined;
         exports.push({
           file: path,
           name: exported.name,
@@ -113,9 +115,9 @@ export function importRecorder(
               : null,
           resultType,
           ...((target.flags & ts.SymbolFlags.Value) !== 0 ? { value: true as const } : {}),
-          ...((target.flags & ts.SymbolFlags.Value) !== 0 && isNamespaceObject(declaration)
-            ? { namespaceObject: true as const }
-            : {}),
+          ...(namespaceProperties === undefined
+            ? {}
+            : { namespaceObject: true as const, namespaceProperties }),
           ...((target.flags & ts.SymbolFlags.Value) !== 0 &&
           acceptsBehaviour(
             checker.getTypeOfSymbolAtLocation(target, declaration),
@@ -133,18 +135,27 @@ export function importRecorder(
   };
 }
 
-function isNamespaceObject(declaration: ts.Declaration): boolean {
-  if (!ts.isVariableDeclaration(declaration) || declaration.initializer === undefined) return false;
+function namespacePropertiesOf(
+  declaration: ts.Declaration,
+): readonly { readonly property: string; readonly target: string }[] | undefined {
+  if (!ts.isVariableDeclaration(declaration) || declaration.initializer === undefined) return undefined;
   let init: ts.Expression = declaration.initializer;
   while (ts.isAsExpression(init) || ts.isSatisfiesExpression(init) || ts.isParenthesizedExpression(init))
     init = init.expression;
-  return (
-    ts.isObjectLiteralExpression(init) &&
-    init.properties.length > 0 &&
-    init.properties.every(
-      (prop) =>
-        ts.isShorthandPropertyAssignment(prop) ||
-        (ts.isPropertyAssignment(prop) && ts.isIdentifier(prop.initializer)),
-    )
-  );
+  if (!ts.isObjectLiteralExpression(init) || init.properties.length === 0) return undefined;
+  const entries: { readonly property: string; readonly target: string }[] = [];
+  for (const prop of init.properties) {
+    if (ts.isShorthandPropertyAssignment(prop)) {
+      entries.push({ property: prop.name.text, target: prop.name.text });
+    } else if (
+      ts.isPropertyAssignment(prop) &&
+      ts.isIdentifier(prop.initializer) &&
+      (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name) || ts.isNumericLiteral(prop.name))
+    ) {
+      entries.push({ property: prop.name.text, target: prop.initializer.text });
+    } else {
+      return undefined;
+    }
+  }
+  return entries.sort((a, b) => (a.property < b.property ? -1 : a.property > b.property ? 1 : 0));
 }

@@ -53,17 +53,26 @@ compositions wire the others into behaviour.
   package's public index, is exempt. · {#modules-define-something}
   - Implementation: {{forwarder-check}}, {{forward-reading}}, {{source-size}}, {{gate}}, {{ratchet}}
   - Proof: {{source-fixture}}
-- A placed reading or composition named by two or more live claims keeps one connected group of exported runtime
-  values. Own exported values, excluding a pure namespace object literal forwarding only identifiers of the same
-  file, connect when one references another or shares an internal declaration, when their declarations reference
-  a common project-defined type, or when an importer imports both. When they separate into two or more
-  disconnected parts, each part is a ratcheted obligation keyed by its module and first export
-  (`R4:disconnected-exports`); primitives, adapters and pure-type modules are exempt. · {#modules-keep-one-connected-part}
-  - Implementation: {{module-cohesion}}, {{cohesion-recorder}}, {{import-recorder}}, {{compiler-facts}}, {{file-facts}}, {{project-facts}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{proof-reach}}, {{finding}}
+- A placed reading or composition keeps one connected group of exported runtime values. Own exported values,
+  excluding a pure namespace object literal forwarding only identifiers of the same file, connect when one
+  references another or shares an internal declaration, when their declarations reference a common
+  project-defined type, or when an importer imports both. When they separate into two or more disconnected
+  parts, each part is a ratcheted obligation keyed by its module and first export (`R4:disconnected-exports`);
+  primitives, adapters and pure-type modules are exempt. · {#modules-keep-one-connected-part}
+  - Implementation: {{module-cohesion}}, {{cohesion-recorder}}, {{import-recorder}}, {{compiler-facts}}, {{file-facts}}, {{project-facts}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{finding}}
   - Proof: {{source-fixture}}
 - An adapter is a module like any other: its path is its identity and its imports may not form a cycle. · {#adapters-follow-the-same-rules}
   - Implementation: {{dependency-check}}, {{placement-of}}, {{finding}}
   - Proof: {{fixture-snapshot}}
+- When the config declares `compositions: {mode: strict}`, placed compositions outside the proof root stay flat
+  and effectful, and shell modules invoke no core producer. A runtime import between two compositions in the same
+  zone whose target is not a registered producer is a ratcheted obligation (`R2:composition-edge`); a placed
+  composition that is not a registered producer and inherits no capability authority is a ratcheted obligation
+  (`R1:pure-composition`); and a module in the shell zone that inherits a registered producer's capability is a
+  ratcheted obligation (`R1:shell-producer`). All three adopt once under `strict-compositions`. Any other value
+  for `compositions.mode` is a configuration error. · {#compositions-stay-flat-and-effectful}
+  - Implementation: {{composition-discipline}}, {{capability-context}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{finding}}
+  - Proof: {{source-fixture}}
 
 ## Size
 
@@ -202,6 +211,16 @@ compositions wire the others into behaviour.
   `target` or `pending` are exempt; a missing entry and an unreachable live module are placed violations
   (`R1:missing-entry` and `R1:unreachable-module`). · {#live-modules-are-reached-by-entries}
   - Implementation: {{entry-reach}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{gate}}, {{import-recorder}}, {{compiler-facts}}, {{placement-of}}, {{proof-reach}}, {{stripped-check}}, {{finding}}
+  - Proof: {{source-fixture}}
+- When the config declares `entries`, every own exported runtime value of a live placed runtime module outside
+  the proof root and outside the entry files is reached from at least one entry through runtime imports,
+  re-exports, local calls or namespace property uses; a pure namespace object literal checks each of its
+  properties unless used opaquely, and a test-only call does not reach an export. Type-only exports, re-exports,
+  entry files, pure-type modules and modules whose naming claims are all `target` or `pending` are exempt, and an
+  unreachable whole module reports only `R1:unreachable-module`. Each unreached export is a ratcheted obligation
+  keyed by its module and export or property (`R1:unreachable-export`), adopted once under `unreachable-exports`.
+  · {#live-exports-are-reached-by-entries}
+  - Implementation: {{entry-reach}}, {{export-reach-recorder}}, {{import-recorder}}, {{compiler-facts}}, {{file-facts}}, {{project-facts}}, {{fact-keys}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{proof-reach}}, {{stripped-check}}, {{finding}}
   - Proof: {{source-fixture}}
 
 ## Writes

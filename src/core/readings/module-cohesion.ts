@@ -1,7 +1,6 @@
 import type { Snapshot } from "../primitives/snapshot.js";
 import { type Finding, byDebtKey, finding } from "./finding.js";
 import { placementOf } from "./placement-of.js";
-import { moduleHomes } from "./proof-reach.js";
 
 export interface ModuleCohesionFinding extends Finding {
   readonly category: "legacy-debt";
@@ -12,17 +11,6 @@ export interface ModuleCohesionFinding extends Finding {
 
 export function moduleCohesion(snapshot: Snapshot): ModuleCohesionFinding[] {
   const { srcRoot, layerNames } = snapshot.config;
-  const homes = moduleHomes(snapshot);
-  const claimCounts = new Map<string, Set<string>>();
-  for (const claim of snapshot.claims ?? []) {
-    const id = `${claim.file}:${claim.anchor}`;
-    for (const term of claim.terms ?? [])
-      for (const home of homes.get(term.toLowerCase().trim()) ?? []) {
-        const set = claimCounts.get(home) ?? new Set<string>();
-        set.add(id);
-        claimCounts.set(home, set);
-      }
-  }
   const projects = snapshot.compiler?.projects ?? [];
   const ownValues = new Map<string, Set<string>>();
   for (const project of projects)
@@ -58,7 +46,6 @@ export function moduleCohesion(snapshot: Snapshot): ModuleCohesionFinding[] {
   for (const [file, values] of ownValues) {
     const at = placementOf(file, srcRoot, layerNames);
     if (!at.placed || (at.layer !== "readings" && at.layer !== "compositions")) continue;
-    if ((claimCounts.get(file)?.size ?? 0) < 2) continue;
     if (values.size < 2) continue;
     const parent = new Map<string, string>();
     const find = (name: string): string => {

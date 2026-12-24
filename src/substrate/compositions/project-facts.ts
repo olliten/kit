@@ -1,6 +1,6 @@
 import { basename, dirname, join, posix, resolve } from "node:path";
 import ts from "typescript";
-import type { CompilerFacts } from "../../core/primitives/compiler-facts.js";
+import type { CompilerFacts, ExportReachFact } from "../../core/primitives/compiler-facts.js";
 import type { KitConfig } from "../../core/primitives/default-config.js";
 import type { FileFacts, StoredProof, StoredReach } from "../../core/primitives/file-facts.js";
 import type { SourceSize } from "../../core/primitives/file.js";
@@ -14,6 +14,7 @@ import { cohesionRecorder } from "./cohesion-recorder.js";
 import { contractReading } from "./contract-reading.js";
 import { contractRecorder } from "./contract-recorder.js";
 import { escapeRecorder } from "./escape-recorder.js";
+import { exportReachRecorder } from "./export-reach-recorder.js";
 import { factWalk } from "./fact-walk.js";
 import { functionRecorder } from "./function-recorder.js";
 import { importRecorder } from "./import-recorder.js";
@@ -141,6 +142,12 @@ const declaresGlobals = (sf: ts.SourceFile): boolean =>
 const byText = (a: string, b: string): number => (a < b ? -1 : a > b ? 1 : 0);
 const byIdentity = (a: { readonly file: string; readonly name: string }, b: { readonly file: string; readonly name: string }): number =>
   byText(a.file, b.file) || byText(a.name, b.name);
+const byExportReach = (a: ExportReachFact, b: ExportReachFact): number =>
+  byText(a.file, b.file) ||
+  byText(a.holder, b.holder) ||
+  byText(a.targetFile, b.targetFile) ||
+  byText(a.targetExport, b.targetExport) ||
+  byText(a.property ?? "", b.property ?? "");
 
 function canonical(facts: FileFacts): FileFacts {
   return {
@@ -158,6 +165,7 @@ function canonical(facts: FileFacts): FileFacts {
         .map((property) => ({ ...property, types: [...property.types].sort(byIdentity) }))
         .sort((a, b) => byText(a.name, b.name)),
     })),
+    ...(facts.exportReach === undefined ? {} : { exportReach: [...facts.exportReach].sort(byExportReach) }),
   };
 }
 
@@ -306,8 +314,9 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
     const termFacts = termRecorder(scope, syntax);
     const functionFacts = functionRecorder();
     const cohesionFacts = cohesionRecorder(scope);
+    const exportReachFacts = exportReachRecorder(scope, importTarget);
     const propertyFacts = propertyRecorder();
-    factWalk(scope, [escapeFacts, importFacts, contractFacts, authorityFacts, termFacts, functionFacts, cohesionFacts], dirty);
+    factWalk(scope, [escapeFacts, importFacts, contractFacts, authorityFacts, termFacts, functionFacts, cohesionFacts, exportReachFacts], dirty);
     const testOnly = new Set([...(context.escaped ?? [])].filter((path) => !source.has(path)));
     if (testOnly.size > 0) factWalk({ ...scope, source: testOnly }, [escapeFacts], dirty);
     if (tests.size > 0) factWalk({ ...scope, source: tests }, [propertyFacts], dirty);
@@ -338,6 +347,7 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
         functions: of(functionFacts.functions, path),
         moduleLinks: of(cohesionFacts.moduleLinks, path),
         exportTypes: of(cohesionFacts.exportTypes, path),
+        exportReach: of(exportReachFacts.exportReach, path),
         propertyTests: of(propertyFacts.propertyTests, path),
         size: text === undefined ? null : sourceSize(path, text, program, appRoot, context.known),
       });
@@ -433,6 +443,7 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
       functions: inOrder.flatMap((each) => each.functions),
       moduleLinks: inOrder.flatMap((each) => each.moduleLinks ?? []),
       exportTypes: inOrder.flatMap((each) => each.exportTypes ?? []),
+      exportReach: inOrder.flatMap((each) => each.exportReach ?? []),
       propertyTests: proofFiles.flatMap((sf) => facts.get(local(sf.fileName))?.propertyTests ?? []),
     },
     scope: { directory: posix.dirname(file), file, options: parsed.options, compiled, sizes },

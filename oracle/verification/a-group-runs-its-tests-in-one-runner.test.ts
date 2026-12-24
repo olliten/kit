@@ -118,12 +118,17 @@ test("a process the runner starts names the one test it was sent, and a process 
       'child.on("exit", (code) => process.exit(code ?? 1));',
       "",
     ].join("\n"),
+    "child.mjs": [
+      'import { readFileSync } from "node:fs";',
+      'readFileSync("more.txt");',
+      "",
+    ].join("\n"),
     "worker.mjs": [
       'import { execFileSync } from "node:child_process";',
       'import { readFileSync } from "node:fs";',
       'process.on("message", () => {',
       '  readFileSync("data.txt");',
-      '  execFileSync(process.execPath, ["-e", \'require("node:fs").readFileSync("more.txt")\']);',
+      '  execFileSync(process.execPath, ["child.mjs"]);',
       "  process.exit(0);",
       "});",
       "",
@@ -150,11 +155,11 @@ test("a process the runner starts names the one test it was sent, and a process 
       .sort((left, right) => left.dependencies.join("\n").localeCompare(right.dependencies.join("\n")));
   };
   expect(await recorded("tests/a.test.mjs")).toEqual([
+    { provenance: ["under tests/a.test.mjs"], loaded: ["child.mjs"], read: ["more.txt"], dependencies: ["child.mjs", "more.txt"] },
     { provenance: ["test tests/a.test.mjs"], loaded: ["worker.mjs"], read: ["data.txt"], dependencies: ["data.txt", "worker.mjs"] },
-    { provenance: ["under tests/a.test.mjs"], loaded: [], read: ["more.txt"], dependencies: ["more.txt"] },
   ]);
   expect(await recorded("tests/a.test.mjs", "tests/b.test.mjs")).toEqual([
+    { provenance: [], loaded: ["child.mjs"], read: ["more.txt"], dependencies: ["child.mjs", "more.txt"] },
     { provenance: ["test tests/a.test.mjs", "test tests/b.test.mjs"], loaded: ["worker.mjs"], read: ["data.txt"], dependencies: ["data.txt", "worker.mjs"] },
-    { provenance: [], loaded: [], read: ["more.txt"], dependencies: ["more.txt"] },
   ]);
 });

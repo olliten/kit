@@ -32,6 +32,12 @@ its config, and its debt in its own baseline.
   `excerpt-cohesion`, may be switched off; another rule's name, another key, or a missing or empty reason is a
   configuration error naming its key. A rule switched off reports no finding and retains its baseline keys;
   the check prints its name and reason so its absence is explicit.
+  Either rule may instead be scoped off browser modules, as `browser: off` with a nonempty `reason`: it stays
+  engaged for non-browser modules, drops its findings on modules inheriting Window host authority,
+  `browser-driving`, or any capability whose registered adapter holds Window authority, retains those modules'
+  baseline keys through tightening while draining non-browser debt, and prints its name and reason; mixing `off`
+  with `browser` or `reason`, using another `browser` value, or leaving `reason` missing or empty is a
+  configuration error naming its key.
   The authority rules `native-authority` and `ambient-global` may instead be scoped to production code, as
   `tests: off` with a nonempty `reason`: the rule then reports nothing on a file Kit reads as a test, one named
   `<name>.test.<extension>`, and everything it did on every other file; a value other than `off`, a

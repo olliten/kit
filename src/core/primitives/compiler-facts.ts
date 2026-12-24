@@ -4,6 +4,14 @@ export interface NativeAuthority {
   readonly windowOnly?: true;
 }
 
+export interface ExportReachFact {
+  readonly file: string;
+  readonly holder: string;
+  readonly targetFile: string;
+  readonly targetExport: string;
+  readonly property?: string;
+}
+
 export interface CompilerFacts {
   readonly version: string;
   readonly projects: readonly {
@@ -102,6 +110,7 @@ export interface CompilerFacts {
       readonly acceptsBehaviour?: true;
       readonly value?: true;
       readonly namespaceObject?: true;
+      readonly namespaceProperties?: readonly { readonly property: string; readonly target: string }[];
     }[];
     readonly moduleLinks?: readonly {
       readonly file: string;
@@ -113,6 +122,7 @@ export interface CompilerFacts {
       readonly export: string;
       readonly type: string;
     }[];
+    readonly exportReach?: readonly ExportReachFact[];
     readonly globals: readonly {
       readonly file: string;
       readonly name: string;

@@ -18,6 +18,11 @@ test("a key's scope is read from the key and the config", () => {
   expect(scopeOf(ESCAPE, DEFAULT_CONFIG)).toBe("escapes-in-tests");
   expect(scopeOf("R3:retiring-citation:spec/text.md:old-rule:count", DEFAULT_CONFIG)).toBe("retiring-claim:old-rule");
   expect(scopeOf("R3:retiring-proof:oracle/text/old-rule.test.ts:old-rule", DEFAULT_CONFIG)).toBe("retiring-claim:old-rule");
+  expect(scopeOf("R1:unreachable-export:src/core/readings/a.ts:unused", DEFAULT_CONFIG)).toBe("unreachable-exports");
+  expect(scopeOf("R4:import-groups:src/core/readings/a.ts:first", DEFAULT_CONFIG)).toBe("import-groups");
+  expect(scopeOf("R2:composition-edge:src/core/compositions/a.ts:src/core/compositions/b.ts", DEFAULT_CONFIG)).toBe("strict-compositions");
+  expect(scopeOf("R1:pure-composition:src/core/compositions/a.ts", DEFAULT_CONFIG)).toBe("strict-compositions");
+  expect(scopeOf("R1:shell-producer:src/shell/compositions/a.ts:cell.produce", DEFAULT_CONFIG)).toBe("strict-compositions");
   expect(scopeOf("R1:type-escape:oracle/topic/claim.test.ts:assertion:x", DEFAULT_CONFIG)).toBeUndefined();
   expect(scopeOf("R1:type-escape:src/legacy/kept.ts:assertion:x", DEFAULT_CONFIG)).toBeUndefined();
   expect(scopeOf(SIZE, DEFAULT_CONFIG)).toBeUndefined();
@@ -34,6 +39,15 @@ test("a scope the reference records stays growth, and so does a scope the head d
   expect(debtPolicyFindings([], { [COMMENT]: null }, {}, policy, [], {}, recorded)).toHaveLength(1);
   expect(debtPolicyFindings([], { [ESCAPE]: null }, {}, policy, [], {}, scopeAdoption([ESCAPE], DEFAULT_CONFIG, []))).toHaveLength(1);
   expect(debtPolicyFindings([], { [ESCAPE]: null }, {}, policy, [], {}, scopeAdoption([ESCAPE], { ...DEFAULT_CONFIG, escapes: { scope: "all" } }, []))).toEqual([]);
+  const UNREACHABLE = "R1:unreachable-export:src/core/readings/a.ts:unused";
+  expect(scopeAdoption([UNREACHABLE], DEFAULT_CONFIG, []).has(UNREACHABLE)).toBe(false);
+  expect(scopeAdoption([UNREACHABLE], { ...DEFAULT_CONFIG, entries: ["src/index.ts"] }, []).has(UNREACHABLE)).toBe(true);
+  const GROUPS = "R4:import-groups:src/core/readings/a.ts:first";
+  expect(scopeAdoption([GROUPS], DEFAULT_CONFIG, []).has(GROUPS)).toBe(false);
+  expect(scopeAdoption([GROUPS], { ...DEFAULT_CONFIG, cohesion: { importGroups: true } }, []).has(GROUPS)).toBe(true);
+  const COMP = "R1:pure-composition:src/core/compositions/a.ts";
+  expect(scopeAdoption([COMP], DEFAULT_CONFIG, []).has(COMP)).toBe(false);
+  expect(scopeAdoption([COMP], { ...DEFAULT_CONFIG, compositions: { mode: "strict" } }, []).has(COMP)).toBe(true);
 });
 
 test("an adopted key's grown measure stays growth", () => {

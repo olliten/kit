@@ -96,13 +96,16 @@ test("exports connected by internal helpers, shared project types, or a co-impor
   ).toEqual([]);
 });
 
-test("single-claim readings, primitives, and adoptable scope classification behave as specified", () => {
+test("single-claim readings report disconnected parts while primitives stay exempt, and adoptable scope classifies them", () => {
   const snapshot = sourceFixture({
     ...twoClaimSpec,
     "src/core/readings/single.ts": "export function a(): number { return 1; }\nexport function b(): number { return 2; }\n",
     "src/core/primitives/roster.ts": "export const A = 1;\nexport const B = 2;\n",
   });
-  expect(moduleCohesion(snapshot)).toEqual([]);
+  expect(moduleCohesion(snapshot).map((item) => item.debtKey)).toEqual([
+    "R4:disconnected-exports:src/core/readings/single.ts:a",
+    "R4:disconnected-exports:src/core/readings/single.ts:b",
+  ]);
   expect(ADOPTABLE_SCOPES).toContain("disconnected-exports");
   expect(scopeOf("R4:disconnected-exports:src/core/readings/mixed.ts:alpha", DEFAULT_CONFIG)).toBe(
     "disconnected-exports",

@@ -20,9 +20,11 @@ export interface KitConfig {
   readonly limits?: { readonly functionLines: number };
   readonly measures?: MeasureCeilings;
   readonly refinements?: readonly { readonly module: string; readonly export: string }[];
-  readonly rules?: { readonly [rule in RunRule]?: { readonly off: string } } & {
+  readonly rules?: { readonly [rule in RunRule]?: RunRuleSetting } & {
     readonly [rule in ScopedRule]?: { readonly tests: "off"; readonly reason: string };
   };
+  readonly cohesion?: { readonly importGroups?: boolean };
+  readonly compositions?: { readonly mode?: "strict" };
   readonly pending?: readonly Pending[];
   readonly generated?: readonly Generated[];
   readonly dependencyExclusions?: readonly {
@@ -97,6 +99,10 @@ export interface TestGroup {
 }
 
 export type RunRule = "ungoverned-function" | "excerpt-cohesion";
+
+export type RunRuleSetting =
+  | { readonly off: string }
+  | { readonly browser: "off"; readonly reason: string };
 
 export type ScopedRule = "native-authority" | "ambient-global";
 

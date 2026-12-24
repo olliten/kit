@@ -201,6 +201,10 @@
   - Role: derived
   - Zone: core
   - From: {{capability-context}}, {{refinement-check}}, {{snapshot}}
+- **composition-discipline** — debt from strict composition rules: same-zone composition-to-composition runtime edges, pure compositions without authority, and shell modules invoking a registered producer.
+  - Role: derived
+  - Zone: core
+  - From: {{capability-context}}, {{finding}}, {{placement-of}}, {{snapshot}}
 - **config-schema** — the keys a Kit configuration may declare at each level, and the keys a declaration holds that Kit doesn't read, each named by its full path.
   - Role: derived
   - Zone: core
@@ -245,10 +249,10 @@
   - Role: derived
   - Zone: core
   - From: {{default-config}}, {{placement-of}}, {{proof-reach}}, {{snapshot}}
-- **entry-reach** — the check that every declared entry exists and every live placed runtime module outside the proof root is reachable through runtime imports from an entry.
+- **entry-reach** — the check that every declared entry exists and every live placed runtime module and its own exported runtime values outside the proof root are reachable through runtime imports from an entry.
   - Role: derived
   - Zone: core
-  - From: {{finding}}, {{placement-of}}, {{proof-reach}}, {{snapshot}}, {{stripped-check}}
+  - From: {{compiler-facts}}, {{finding}}, {{placement-of}}, {{proof-reach}}, {{snapshot}}, {{stripped-check}}
 - **excerpt-cohesion** — debt from a module holding the excerpts of two or more claims: code only one claim runs, held by no code others run.
   - Role: derived
   - Zone: core
@@ -257,10 +261,10 @@
   - Role: derived
   - Zone: core
   - From: {{runs}}
-- **export-groups** — the groups a placed module's exports form by the modules that import them together, and the modules with two or more substantial groups.
+- **export-groups** — the groups a placed reading or composition's own exported runtime values form by the modules that import them together, and the findings or report for modules with two or more substantial groups.
   - Role: derived
   - Zone: core
-  - From: {{placement-of}}, {{snapshot}}
+  - From: {{finding}}, {{placement-of}}, {{snapshot}}
 - **export-name-check** — the check that a placed module declares and exports at least one name holding the words of its file's name.
   - Role: derived
   - Zone: core
@@ -353,10 +357,10 @@
   - Role: derived
   - Zone: core
   - From: []
-- **module-cohesion** — debt from a multi-claim placed reading or composition whose own exported runtime values separate into two or more disconnected parts sharing no code, project types or importers.
+- **module-cohesion** — debt from a placed reading or composition whose own exported runtime values separate into two or more disconnected parts sharing no code, project types or importers.
   - Role: derived
   - Zone: core
-  - From: {{finding}}, {{placement-of}}, {{proof-reach}}, {{snapshot}}
+  - From: {{finding}}, {{placement-of}}, {{snapshot}}
 - **module-references** — the check that every placed module is named by a claim it keeps, and the claims each module keeps.
   - Role: derived
   - Zone: core
@@ -425,7 +429,7 @@
   - Role: derived
   - Zone: core
   - From: []
-- **rule-switch** — the rules an app switches off or scopes to production code, each with its reason, the rules that read what tests ran left engaged, and the findings a rule scoped to production code keeps.
+- **rule-switch** — the rules an app switches off, scopes off browser modules, or scopes to production code, each with its reason, the rules that read what tests ran left engaged, and the findings a scoped rule keeps.
   - Role: derived
   - Zone: core
   - From: {{config-values}}, {{default-config}}
@@ -648,6 +652,10 @@
   - Role: composition
   - Zone: substrate
   - Of: {{compiler-facts}}, {{file-scope}}
+- **export-reach-recorder** — the recorder of symbol-level runtime export reach edges within and across modules, including namespace object property uses.
+  - Role: composition
+  - Zone: substrate
+  - Of: {{compiler-facts}}, {{file-scope}}, {{program-scope}}
 - **extraction-proof** — the workflow that writes the small app into a temporary project, reads it through a store of its own, edits it, and reports what each read reused beside a read without the store.
   - Role: composition
   - Zone: substrate
@@ -671,7 +679,7 @@
 - **gate** — the workflow that runs every rule on one snapshot and gathers what the ratchet judges.
   - Role: composition
   - Zone: core
-  - Of: {{capability-check}}, {{claim-cohesion}}, {{claim-proof-binder}}, {{claim-states}}, {{comment-check}}, {{comment-debt}}, {{export-name-check}}, {{default-config}}, {{dependency-exclusions}}, {{entry-reach}}, {{stripped-check}}, {{finding}}, {{forwarder-check}}, {{function-size}}, {{generated-check}}, {{handover-check}}, {{layout-check}}, {{legacy-size}}, {{module-cohesion}}, {{module-references}}, {{name-check}}, {{pending-claims}}, {{placement-of}}, {{proof-reach}}, {{proof-scope}}, {{property-proofs}}, {{excerpt-cohesion}}, {{function-governance}}, {{ratchet}}, {{rule-switch}}, {{semantic-references}}, {{snapshot}}, {{term-model}}, {{term-order}}, {{topic-shape}}
+  - Of: {{capability-check}}, {{capability-context}}, {{claim-cohesion}}, {{claim-proof-binder}}, {{claim-states}}, {{comment-check}}, {{comment-debt}}, {{composition-discipline}}, {{export-groups}}, {{export-name-check}}, {{default-config}}, {{dependency-exclusions}}, {{entry-reach}}, {{stripped-check}}, {{finding}}, {{forwarder-check}}, {{function-size}}, {{generated-check}}, {{handover-check}}, {{layout-check}}, {{legacy-size}}, {{module-cohesion}}, {{module-references}}, {{name-check}}, {{pending-claims}}, {{placement-of}}, {{proof-reach}}, {{proof-scope}}, {{property-proofs}}, {{excerpt-cohesion}}, {{function-governance}}, {{ratchet}}, {{rule-switch}}, {{semantic-references}}, {{snapshot}}, {{term-model}}, {{term-order}}, {{topic-shape}}
 - **generate-run** — the `kit generate` workflow: write each generated module from its claim's rows, rewriting only what differs, and name each module it cannot render.
   - Role: composition
   - Zone: substrate
@@ -703,7 +711,7 @@
 - **project-facts** — the workflow that reads one compiler project's facts, reusing each file's and test's stored facts while their key matches and walking only the rest.
   - Role: composition
   - Zone: substrate
-  - Of: {{compiler}}, {{compiler-facts}}, {{default-config}}, {{fact-keys}}, {{fact-walk}}, {{file}}, {{file-facts}}, {{ignored-import}}, {{root-token}}, {{source-size}}, {{test-reach}}, {{verdict-reuse}}, {{authority-recorder}}, {{behaviour-reading}}, {{cohesion-recorder}}, {{contract-reading}}, {{contract-recorder}}, {{escape-recorder}}, {{function-recorder}}, {{import-recorder}}, {{native-reading}}, {{property-recorder}}, {{syntax-reading}}, {{term-recorder}}
+  - Of: {{compiler}}, {{compiler-facts}}, {{default-config}}, {{fact-keys}}, {{fact-walk}}, {{file}}, {{file-facts}}, {{ignored-import}}, {{root-token}}, {{source-size}}, {{test-reach}}, {{verdict-reuse}}, {{authority-recorder}}, {{behaviour-reading}}, {{cohesion-recorder}}, {{contract-reading}}, {{contract-recorder}}, {{escape-recorder}}, {{export-reach-recorder}}, {{function-recorder}}, {{import-recorder}}, {{native-reading}}, {{property-recorder}}, {{syntax-reading}}, {{term-recorder}}
 - **proof-run** — the command that runs bounded contract proofs through the declared runner and returns their exit status.
   - Role: composition
   - Zone: substrate

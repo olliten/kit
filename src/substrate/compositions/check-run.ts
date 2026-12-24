@@ -109,6 +109,10 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
     const proof = proofOf(test, config.oracleRoot);
     return proof === null ? [] : [`${config.specRoot}/${proof.topic}.md:${proof.anchor}`];
   }));
+  const read = stopwatch.now();
+  const result = gate({ ...snapshot, runs }, config);
+  const receipt = { ...extraction, seconds: (read - started) / 1000, checkSeconds: (stopwatch.now() - read) / 1000 };
+  const checked = { result, receipt };
   const liveSnapshot = {
     ...snapshot,
     claims: (snapshot.claims ?? []).filter((claim) => claim.state?.kind !== "target"),
@@ -118,14 +122,15 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
     ...claimRuns(liveSnapshot, runs).filter(({ module, naming }) =>
       [...uncertain].some((claim) => naming.has(claim) || reached.get(claim)?.files.has(module)),
     ).map(({ module }) => `R4:excerpt-cohesion:${module}:`),
-    ...(["ungoverned-function", "excerpt-cohesion"] as const)
-      .filter((rule) => config.rules?.[rule] !== undefined).map((rule) => `R4:${rule}:`),
+    ...(["ungoverned-function", "excerpt-cohesion"] as const).flatMap((rule) => {
+      const setting = config.rules?.[rule];
+      if (setting === undefined) return [];
+      return "off" in setting
+        ? [`R4:${rule}:`]
+        : result.browserModules.map((module) => `R4:${rule}:${module}:`);
+    }),
     ...tests.filter((test) => passes.get(test) === undefined).map(measureKeyPrefix),
   ];
-  const read = stopwatch.now();
-  const result = gate({ ...snapshot, runs }, config);
-  const receipt = { ...extraction, seconds: (read - started) / 1000, checkSeconds: (stopwatch.now() - read) / 1000 };
-  const checked = { result, receipt };
   const { placedPaths, imports, requiredLimits } = checked.result;
   const findings = [...checked.result.findings, ...measureFindings(passes)];
   const single = baselinePath.endsWith(".json");
@@ -191,8 +196,11 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
   }
   stdout += "Kit check " + JSON.stringify({ ...(config.app === undefined ? {} : { app: config.app }), debtMode: policy.mode, counts, receipt: checked.receipt }) + "\n";
   for (const rule of ["ungoverned-function", "excerpt-cohesion"] as const) {
-    const disabled = config.rules?.[rule];
-    if (disabled !== undefined) stdout += `Kit runs: ${rule} is switched off: ${disabled.off}\n`;
+    const setting = config.rules?.[rule];
+    if (setting === undefined) continue;
+    stdout += "off" in setting
+      ? `Kit runs: ${rule} is switched off: ${setting.off}\n`
+      : `Kit runs: ${rule} is switched off on browser modules: ${setting.reason}\n`;
   }
   const splits = exportGroups(snapshot);
   if (splits.length > 0)

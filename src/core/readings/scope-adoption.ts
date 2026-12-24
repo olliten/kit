@@ -8,6 +8,9 @@ export const ADOPTABLE_SCOPES = [
   "export-name",
   "disconnected-exports",
   "property-proofs",
+  "unreachable-exports",
+  "import-groups",
+  "strict-compositions",
 ] as const;
 
 const TEST = /\.test\.[mc]?[jt]sx?$/;
@@ -19,6 +22,13 @@ export function scopeOf(key: string, config: KitConfig): string | undefined {
   if (rule === "R3" && check === "export-name") return "export-name";
   if (rule === "R4" && check === "disconnected-exports") return "disconnected-exports";
   if (rule === "R4" && check === "example-test") return "property-proofs";
+  if (rule === "R1" && check === "unreachable-export") return "unreachable-exports";
+  if (rule === "R4" && check === "import-groups") return "import-groups";
+  if (
+    (rule === "R2" && check === "composition-edge") ||
+    (rule === "R1" && (check === "pure-composition" || check === "shell-producer"))
+  )
+    return "strict-compositions";
   if (rule === "R3" && check === "retired-word") return `retired-word:${key.slice(key.lastIndexOf(":") + 1)}`;
   if (rule === "R3" && (check === "retiring-citation" || check === "retiring-proof") && detail)
     return `retiring-claim:${detail}`;
@@ -39,7 +49,10 @@ export function enforcedScopes(
     ...ADOPTABLE_SCOPES.filter(
       (scope) =>
         (scope !== "escapes-in-tests" || config.escapes?.scope === "all") &&
-        (scope !== "property-proofs" || config.proofs?.mode === "property"),
+        (scope !== "property-proofs" || config.proofs?.mode === "property") &&
+        (scope !== "unreachable-exports" || (config.entries?.length ?? 0) > 0) &&
+        (scope !== "import-groups" || config.cohesion?.importGroups === true) &&
+        (scope !== "strict-compositions" || config.compositions?.mode === "strict"),
     ),
     ...[...new Set(retired.map((word) => `retired-word:${word.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join("-")}`))].sort(),
     ...[...new Set(retiring.filter(Boolean).map((anchor) => `retiring-claim:${anchor}`))].sort(),
