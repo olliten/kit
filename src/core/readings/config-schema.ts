@@ -29,7 +29,7 @@ const CONFIG_KEYS: Keys = {
   entries: null,
   limits: { keys: { functionLines: null } },
   measures: null,
-  cohesion: { keys: { importGroups: null, internalIslands: null, narrow: null, singleTopic: null } },
+  cohesion: { keys: { importGroups: null, internalIslands: null, narrow: null, singleTopic: null, readingFanOut: null } },
   compositions: { keys: { mode: null } },
   rules: {
     keys: {

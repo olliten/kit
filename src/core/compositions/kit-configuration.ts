@@ -111,13 +111,14 @@ export function configuredKit(defaults: KitConfig, declaration: Declaration): Ki
 
 function configuredCohesion(declared: unknown): NonNullable<KitConfig["cohesion"]> {
   if (!isRecord(declared))
-    throw new Error("Declare cohesion as a mapping of boolean options (importGroups, internalIslands, narrow, singleTopic).");
+    throw new Error("Declare cohesion as a mapping of options (importGroups, internalIslands, narrow, singleTopic, readingFanOut).");
   const keys = ["importGroups", "internalIslands", "narrow", "singleTopic"] as const;
   const out: {
     importGroups?: boolean;
     internalIslands?: boolean;
     narrow?: boolean;
     singleTopic?: boolean;
+    readingFanOut?: number;
   } = {};
   let count = 0;
   for (const key of keys) {
@@ -128,8 +129,15 @@ function configuredCohesion(declared: unknown): NonNullable<KitConfig["cohesion"
     out[key] = val;
     count += 1;
   }
+  const fanOut = declared["readingFanOut"];
+  if (fanOut !== undefined) {
+    if (typeof fanOut !== "number" || !Number.isInteger(fanOut) || fanOut < 1)
+      throw new Error("Declare cohesion.readingFanOut as a whole number above zero, such as 6.");
+    out.readingFanOut = fanOut;
+    count += 1;
+  }
   if (count === 0)
-    throw new Error("Declare at least one boolean option under cohesion (importGroups, internalIslands, narrow, singleTopic).");
+    throw new Error("Declare at least one option under cohesion (importGroups, internalIslands, narrow, singleTopic, readingFanOut).");
   return out;
 }
 

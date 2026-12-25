@@ -29,6 +29,7 @@ import { placementOf, proofOf } from "../readings/placement-of.js";
 import { proofReach } from "../readings/proof-reach.js";
 import { proofScope } from "../readings/proof-scope.js";
 import { propertyProofs } from "../readings/property-proofs.js";
+import { readingFanout } from "../readings/reading-fanout.js";
 import { excerptCohesion } from "../readings/excerpt-cohesion.js";
 import { functionGovernance } from "../readings/function-governance.js";
 import { type GateFinding, startupCheckRoots, withProofDebt } from "../readings/ratchet.js";
@@ -147,6 +148,7 @@ export function gate(snapshot: Snapshot, config: KitConfig): GateResult {
     ...(config.cohesion?.internalIslands === true ? internalIslands(liveSnapshot) : []),
     ...(config.cohesion?.narrow === true ? narrowCohesion(liveSnapshot) : []),
     ...(config.cohesion?.singleTopic === true ? topicSpread(liveSnapshot) : []),
+    ...(config.cohesion?.readingFanOut !== undefined ? readingFanout(liveSnapshot) : []),
     ...(config.compositions?.mode === "strict" ? compositionDiscipline(liveSnapshot, capability.requirements) : []),
     ...forwarderCheck(snapshot),
     ...functionSize(snapshot),

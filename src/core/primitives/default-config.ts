@@ -28,6 +28,7 @@ export interface KitConfig {
     readonly internalIslands?: boolean;
     readonly narrow?: boolean;
     readonly singleTopic?: boolean;
+    readonly readingFanOut?: number;
   };
   readonly compositions?: { readonly mode?: "strict" };
   readonly pending?: readonly Pending[];
