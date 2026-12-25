@@ -34,6 +34,10 @@ test("debtSummary formats zero findings and groups active findings by rule and t
   expect(out).toContain("1  R4:topic-spread");
   expect(out).toContain("2  src/a.ts  (pure-helper-in-composition×2)");
   expect(out).toContain("1  src/b.ts  (topic-spread×1)");
+
+  const withNotes = debtSummary([], "demo", { waitingTests: 12, unrecorded: true });
+  expect(withNotes).toContain("12 tests have no current execution evidence");
+  expect(withNotes).toContain("execution obligations are not established");
 });
 
 test("kit check --summary prints a readable table and exits 0 without mutating the baseline", async () => {

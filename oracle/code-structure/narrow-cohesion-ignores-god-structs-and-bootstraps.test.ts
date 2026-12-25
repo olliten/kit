@@ -53,14 +53,20 @@ test("disjoint field accesses on a shared god-struct separate under narrow cohes
   ]);
 });
 
-test("bootstrap and entry co-imports do not glue unrelated exports while ordinary module co-imports still connect", () => {
+test("bootstrap, entry, and test co-imports do not glue unrelated exports while ordinary module co-imports still connect", () => {
   const bootOnly = "src/shell/readings/boot-glued.ts";
+  const testOnly = "src/shell/readings/test-glued.ts";
   const normalCo = "src/shell/readings/normal-glued.ts";
   const found = narrowKeys(
     {
       [bootOnly]: [
         "export function alpha(): number { return 1; }",
         "export function beta(): number { return 2; }",
+        "",
+      ].join("\n"),
+      [testOnly]: [
+        "export function first(): number { return 1; }",
+        "export function second(): number { return 2; }",
         "",
       ].join("\n"),
       [normalCo]: [
@@ -73,17 +79,24 @@ test("bootstrap and entry co-imports do not glue unrelated exports while ordinar
         "export const total = alpha() + beta();",
         "",
       ].join("\n"),
+      "oracle/feature/test-glued.test.ts": [
+        'import { first, second } from "../../src/shell/readings/test-glued.js";',
+        "export const check = (): number => first() + second();",
+        "",
+      ].join("\n"),
       "src/shell/readings/consumer.ts": [
         'import { gamma, delta } from "./normal-glued.js";',
         "export const sum = (): number => gamma() + delta();",
         "",
       ].join("\n"),
     },
-    { bootstraps: ["src/index.ts"], entries: ["src/index.ts"] },
+    { srcRoot: ["src", "oracle"], bootstraps: ["src/index.ts"], entries: ["src/index.ts"] },
   );
   expect(found).toEqual([
     `R4:narrow-cohesion:${bootOnly}:alpha`,
     `R4:narrow-cohesion:${bootOnly}:beta`,
+    `R4:narrow-cohesion:${testOnly}:first`,
+    `R4:narrow-cohesion:${testOnly}:second`,
   ]);
 });
 

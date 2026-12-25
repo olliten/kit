@@ -17,5 +17,8 @@ All notable changes to Kit are documented in this file.
 - **Documentation overhaul:** developer-first `README.md`, `docs/philosophy.md`, `docs/agent-guide.md`, and complete `docs/reference.md` key coverage.
 
 ### Improved
+- **Tighter `R4:narrow-cohesion`:** ignores co-imports from proof (`oracle/`) and `*.test.*`/`*.spec.*` files so tests cannot glue unrelated production exports together.
+- **Tighter `R4:internal-islands`:** walks direct nested named helpers inside exported functions (closing the closure-hoisting bypass) and flags disconnected multi-function top-level pure helper subsystems (catching embedded engines behind single-export facades with zero magic numbers).
+- **Clearer `kit status`:** surfaces a note when tests lack current verification evidence so cold-cache `R4:ungoverned-function` obligations are never mistaken for structural debt.
 - **Extraction performance:** skipped redundant TypeScript type lookups in `cohesion-recorder` for single-export/test files and memoized `nativeType` lookups in `native-reading`.
 - **Self-governance dogfooding:** enabled Kit's own strict `cohesion` and `compositions` checks in `self-config.md`.

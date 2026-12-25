@@ -2,16 +2,34 @@ import type { Finding } from "./finding.js";
 
 const MAX_FILES = 15;
 
+export interface DebtSummaryOptions {
+  readonly waitingTests?: number;
+  readonly unrecorded?: boolean;
+}
+
 export function debtSummary(
   findings: readonly (Finding & { readonly category?: string })[],
   app?: string,
+  options?: DebtSummaryOptions,
 ): string {
   const label = app === undefined ? "Kit status" : `Kit status (${app})`;
   const active = findings.filter((item) => item.category !== "checker-limit");
   const limits = findings.filter((item) => item.category === "checker-limit");
+  const evidenceNotes: string[] = [];
+  if (options?.unrecorded === true) {
+    evidenceNotes.push(
+      "Note: execution obligations are not established — configure a recording test command with {dir} and run `kit verify`.",
+    );
+  }
+  if ((options?.waitingTests ?? 0) > 0) {
+    evidenceNotes.push(
+      `Note: ${options?.waitingTests} tests have no current execution evidence — run \`kit verify\` before treating R4:ungoverned-function findings as debt.`,
+    );
+  }
   if (active.length === 0) {
     const limitNote = limits.length === 0 ? "" : ` (${limits.length} checker limits)`;
-    return `${label}: 0 findings${limitNote}\n`;
+    const tail = evidenceNotes.length === 0 ? "" : `\n${evidenceNotes.join("\n")}`;
+    return `${label}: 0 findings${limitNote}${tail}\n`;
   }
 
   const byCheck = new Map<string, number>();
@@ -29,6 +47,7 @@ export function debtSummary(
   const lines: string[] = [
     `${label}: ${active.length} findings across ${byFile.size} files` +
       (limits.length === 0 ? "" : ` (${limits.length} checker limits)`),
+    ...evidenceNotes,
     "",
     "By rule:",
   ];

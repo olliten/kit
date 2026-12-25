@@ -5,5 +5,7 @@
   "R2:composition-edge:src/substrate/compositions/verify-run.ts:src/substrate/compositions/read-snapshot.ts": {},
   "R2:composition-edge:src/substrate/compositions/verify-run.ts:src/substrate/compositions/test-discovery.ts": {},
   "R3:export-name:src/substrate/compositions/verify-run.ts": {},
+  "R4:internal-islands:src/substrate/compositions/verify-run.ts:runVerify.at": {},
+  "R4:internal-islands:src/substrate/compositions/verify-run.ts:runVerify.fileTime": {},
   "R4:topic-spread:src/substrate/compositions/verify-run.ts": {}
 }

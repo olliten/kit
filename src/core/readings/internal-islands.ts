@@ -61,32 +61,44 @@ export function internalIslands(snapshot: Snapshot): InternalIslandsFinding[] {
       if (first !== undefined) for (const next of rest) union(first, next);
     }
 
-    const components = new Map<string, { names: string[]; domainImports: Set<string> }>();
+    const components = new Map<
+      string,
+      { names: string[]; domainImports: Set<string>; topLevelFunctions: number }
+    >();
     for (const node of nodes.values()) {
       const root = find(node.name);
-      const entry = components.get(root) ?? { names: [], domainImports: new Set<string>() };
+      const entry = components.get(root) ?? {
+        names: [],
+        domainImports: new Set<string>(),
+        topLevelFunctions: 0,
+      };
       entry.names.push(node.name);
+      if (node.nested !== true && node.kind === "function") entry.topLevelFunctions += 1;
       for (const imp of node.imports) if (isNonPrimitiveTarget(imp)) entry.domainImports.add(imp);
       components.set(root, entry);
     }
 
-    const domainIslands = [...components.values()]
-      .filter((comp) => comp.domainImports.size > 0)
+    const islands = [...components.values()]
+      .filter((comp) => comp.domainImports.size > 0 || comp.topLevelFunctions >= 2)
       .map((comp) => ({
         names: [...comp.names].sort(),
         imports: [...comp.domainImports].sort(),
       }))
       .sort((a, b) => ((a.names[0] ?? "") < (b.names[0] ?? "") ? -1 : 1));
 
-    if (domainIslands.length < 2) continue;
-    for (const island of domainIslands) {
+    if (islands.length < 2) continue;
+    for (const island of islands) {
       const first = island.names[0] ?? "";
+      const detail =
+        island.imports.length > 0
+          ? `domain island (${island.imports.join(", ")})`
+          : "pure helper subsystem";
       findings.push({
         ...finding(
           "R4",
           "internal-islands",
           file,
-          `Private helpers {${island.names.join(", ")}} form a disconnected domain island (${island.imports.join(", ")}) behind this module's exports: split it.`,
+          `Private helpers {${island.names.join(", ")}} form a disconnected ${detail} behind this module's exports: split it.`,
           first,
         ),
         category: "legacy-debt",
