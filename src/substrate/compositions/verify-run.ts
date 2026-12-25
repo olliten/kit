@@ -184,7 +184,10 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
     for (const { file, lines } of lcov.flatMap(ranLines)) {
       const path = file.startsWith(`${root}/`) ? file.slice(root.length + 1) : file;
       const spans = held.functions(path);
-      if (spans !== undefined) ran.set(path, functionsRun(spans, lines));
+      if (spans !== undefined) {
+        const merged = new Set([...(ran.get(path) ?? []), ...functionsRun(spans, lines)]);
+        ran.set(path, [...merged].sort((a, b) => a - b));
+      }
     }
     return ran;
   };
@@ -485,7 +488,9 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
           if (result?.status !== 0) fail(check, result);
           else if (recorded.failure !== undefined) fail(check, { stdout: "", stderr: recorded.failure });
           else {
-            const lcov = check.records === true ? filesIn(coverage) : [];
+            const lcov = check.records === true
+              ? [...filesIn(coverage), ...(check.test === undefined ? [] : filesIn(`${coverage}/${encodeURIComponent(check.test)}`))]
+              : [];
             const recordings = namedIn(directory);
             const v8 = check.records === true ? namedIn(`${coverage}/v8`) : [];
             const beside = check.test === undefined ? new Set<string>() : loadedBeside(recordings, v8, check.test, root);

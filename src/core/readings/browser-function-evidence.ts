@@ -1,10 +1,21 @@
 import type {
+  BrowserCapturedScript,
   BrowserFunction,
   BrowserFunctionSite,
   BrowserProofEvidence,
   BrowserSource,
   MappedPosition,
 } from "../primitives/browser-execution.js";
+import { normalizedPath } from "./config-values.js";
+import { digest } from "./fact-keys.js";
+
+export interface BrowserSourceMap {
+  readonly mappings: string;
+  readonly names: readonly string[];
+  readonly sources: readonly (string | null)[];
+  readonly files: readonly string[];
+  readonly packages: readonly string[];
+}
 
 const ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
 
@@ -189,6 +200,169 @@ export function browserFunctionEvidence(
       `SF:${file}`,
       ...source.functions.map((site) => `FN:${site.line},${site.name}`),
       ...source.functions.map((site) => `FNDA:${counts.get(site) ?? 0},${site.name}`),
+      "end_of_record",
+    ];
+  });
+  return {
+    complete,
+    loaded: [...loaded].sort(),
+    lcov: records.length === 0 ? "" : `${records.join("\n")}\n`,
+  };
+}
+
+export function browserSourceMapOf(value: unknown, base: string): BrowserSourceMap | undefined {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
+  const version = Reflect.get(value, "version");
+  const mappings = Reflect.get(value, "mappings");
+  const rawSources = Reflect.get(value, "sources");
+  const rawNames = Reflect.get(value, "names");
+  const rawRoot = Reflect.get(value, "sourceRoot");
+  if (version !== 3 || typeof mappings !== "string" || !Array.isArray(rawSources)) return undefined;
+  if (rawNames !== undefined && (!Array.isArray(rawNames) || !rawNames.every((name) => typeof name === "string")))
+    return undefined;
+  if (rawRoot !== undefined && typeof rawRoot !== "string") return undefined;
+  const sourceRoot = rawRoot ?? "";
+  const sources: (string | null)[] = [];
+  const files = new Set<string>();
+  const packages = new Set<string>();
+  for (const entry of rawSources) {
+    if (entry === null) {
+      sources.push(null);
+      continue;
+    }
+    if (typeof entry !== "string") return undefined;
+    const raw = sourceRoot === "" ? entry : sourceRoot.endsWith("/") ? `${sourceRoot}${entry}` : `${sourceRoot}/${entry}`;
+    if (raw === "" || raw.startsWith("/") || raw.includes("\\") || raw.includes("\0") || raw.includes("://") || /^[a-z]:/i.test(raw))
+      return undefined;
+    const norm = normalizedPath(base === "" ? raw : `${base}/${raw}`);
+    if (norm === "." || norm === ".." || norm.startsWith("../") || norm.startsWith("/")) return undefined;
+    if (norm.split("/").includes("node_modules")) {
+      packages.add(norm);
+      sources.push(null);
+    } else {
+      files.add(norm);
+      sources.push(norm);
+    }
+  }
+  return {
+    mappings,
+    names: rawNames === undefined ? [] : [...rawNames],
+    sources,
+    files: [...files].sort(),
+    packages: [...packages].sort(),
+  };
+}
+
+export function browserEvidenceOf(
+  scripts: readonly { readonly script: BrowserCapturedScript; readonly map: BrowserSourceMap }[],
+  inventory: unknown,
+  files: ReadonlyMap<string, string>,
+): BrowserProofEvidence {
+  if (typeof inventory !== "object" || inventory === null || Array.isArray(inventory))
+    return { complete: false, loaded: [], lcov: "" };
+  const version = Reflect.get(inventory, "version");
+  const rawFunctions = Reflect.get(inventory, "functions");
+  const rawHashes = Reflect.get(inventory, "sourceHashes");
+  if (
+    version !== 1 ||
+    !Array.isArray(rawFunctions) ||
+    typeof rawHashes !== "object" ||
+    rawHashes === null ||
+    Array.isArray(rawHashes)
+  )
+    return { complete: false, loaded: [], lcov: "" };
+  const sourceHashes = new Map<string, string>();
+  for (const [file, hash] of Object.entries(rawHashes)) {
+    if (typeof hash !== "string" || !/^[0-9a-f]{64}$/.test(hash))
+      return { complete: false, loaded: [], lcov: "" };
+    sourceHashes.set(file, hash);
+  }
+  const functionsByFile = new Map<string, BrowserFunctionSite[]>();
+  let complete = true;
+  for (const entry of rawFunctions) {
+    if (typeof entry !== "object" || entry === null || Array.isArray(entry)) {
+      complete = false;
+      continue;
+    }
+    const file = Reflect.get(entry, "file");
+    const name = Reflect.get(entry, "name");
+    const line = Reflect.get(entry, "line");
+    const start = Reflect.get(entry, "start");
+    const end = Reflect.get(entry, "end");
+    if (
+      typeof file !== "string" ||
+      typeof name !== "string" ||
+      typeof line !== "number" ||
+      typeof start !== "number" ||
+      typeof end !== "number"
+    ) {
+      complete = false;
+      continue;
+    }
+    const list = functionsByFile.get(file) ?? [];
+    list.push({ file, name, line, start, end });
+    functionsByFile.set(file, list);
+  }
+  const sourcesByFile = new Map<string, BrowserSource>();
+  for (const { map } of scripts) {
+    for (const file of map.files) {
+      if (sourcesByFile.has(file)) continue;
+      const text = files.get(file);
+      const expected = sourceHashes.get(file);
+      if (text === undefined || expected === undefined || digest(text) !== expected) {
+        complete = false;
+      } else {
+        sourcesByFile.set(file, { file, text, functions: functionsByFile.get(file) ?? [] });
+      }
+    }
+  }
+  const loaded = new Set<string>();
+  const countsByFile = new Map<string, number[]>();
+  for (const { script, map } of scripts) {
+    let positions: MappedPosition[];
+    try {
+      positions = decodeMappings(script.source, map.mappings, map.sources, map.names);
+    } catch {
+      complete = false;
+      continue;
+    }
+    const scriptSources: BrowserSource[] = [];
+    for (const file of map.files) {
+      const source = sourcesByFile.get(file);
+      if (source !== undefined) scriptSources.push(source);
+    }
+    const evidence = browserFunctionEvidence(script.functions, positions, script.source.length, scriptSources);
+    if (!evidence.complete) complete = false;
+    for (const file of evidence.loaded) loaded.add(file);
+    let currentFile: string | undefined;
+    let index = 0;
+    for (const line of evidence.lcov.split("\n")) {
+      if (line.startsWith("SF:")) {
+        currentFile = line.slice(3);
+        index = 0;
+        if (!countsByFile.has(currentFile)) {
+          const siteCount = sourcesByFile.get(currentFile)?.functions.length ?? 0;
+          countsByFile.set(currentFile, Array.from({ length: siteCount }, () => 0));
+        }
+      } else if (line.startsWith("FNDA:") && currentFile !== undefined) {
+        const comma = line.indexOf(",");
+        const count = comma < 0 ? 0 : Number(line.slice(5, comma));
+        const counts = countsByFile.get(currentFile);
+        if (counts !== undefined && index < counts.length) counts[index] = (counts[index] ?? 0) + count;
+        index += 1;
+      } else if (line === "end_of_record") {
+        currentFile = undefined;
+      }
+    }
+  }
+  const records = [...loaded].sort().flatMap((file) => {
+    const source = sourcesByFile.get(file);
+    if (source === undefined) return [];
+    const counts = countsByFile.get(file) ?? [];
+    return [
+      `SF:${file}`,
+      ...source.functions.map((site) => `FN:${site.line},${site.name}`),
+      ...source.functions.map((site, at) => `FNDA:${counts[at] ?? 0},${site.name}`),
       "end_of_record",
     ];
   });
