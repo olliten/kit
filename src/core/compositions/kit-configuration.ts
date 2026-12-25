@@ -90,6 +90,20 @@ export function configuredKit(defaults: KitConfig, declaration: Declaration): Ki
     ...(declaration["generated"] === undefined ? {} : { generated: configuredGenerated(declaration["generated"]) }),
     dependencyExclusions: dependencyExclusions(declaration["dependency-exclusions"]),
     ignore: ignoredPaths(declaration["ignore"]),
+    ...(declaration["assets"] === undefined
+      ? {}
+      : {
+          assets: texts(declaration["assets"], "assets").map((suffix, index) => {
+            if (
+              !/^\.[^\s/\\]+$/.test(suffix) ||
+              /^\.(?:[cm]?[jt]sx?)(?:$|[?#])/i.test(suffix)
+            )
+              throw new Error(
+                `assets[${index}]: declare a non-code asset suffix starting with '.' (such as .css, .json, or .txt?raw).`,
+              );
+            return suffix;
+          }),
+        }),
     adapters: registered,
     packages: packages(declaration["packages"]),
   };

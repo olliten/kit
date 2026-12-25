@@ -180,7 +180,14 @@ export function nativeReading({ program, checker, local, workerTypes }: ProgramS
         const identity = nativeType(type);
         return identity !== null && !workerTypes.has(identity.name);
       });
-    if (nativeMember(member) || windowReceiver) return nativeAuthorityOf(receiver);
+    if (nativeMember(member) || windowReceiver) {
+      const receiverAuthority = nativeAuthorityOf(receiver);
+      if (receiverAuthority.length > 0) return receiverAuthority;
+      const declaration = member.declarations?.find(nativeLibrary);
+      return declaration === undefined
+        ? []
+        : [{ root: { file: local(declaration.getSourceFile().fileName), name: "Window" }, bases: [], windowOnly: true }];
+    }
     const type = checker.getTypeOfSymbolAtLocation(member, location);
     return type.getConstructSignatures().length > 0 ? nativeAuthorityOf(type) : [];
   };

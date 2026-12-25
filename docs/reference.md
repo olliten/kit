@@ -190,6 +190,18 @@ This is available only in exact declared entrypoints. Aliases and type-only impo
 imports, dynamic imports, re-exports and package subpaths stay unresolved. A package owned by an adapter still
 belongs to that adapter.
 
+## Static assets
+
+Bundlers such as Vite import local non-code assets (stylesheets, JSON data, raw text files). Declare their
+suffixes explicitly so Kit classifies them as zero-capability local assets without relaxing unknown imports:
+
+```yaml
+assets: [".css", ".json", ".lego?raw"]
+```
+
+Each suffix must start with `.`; executable JavaScript/TypeScript suffixes (`.js`, `.mjs`, `.cjs`, `.jsx`,
+`.ts`, `.mts`, `.cts`, `.tsx`) are rejected.
+
 ## Forwarders
 
 A module whose statements only re-export, through `export … from`, `export * from` or an imported binding

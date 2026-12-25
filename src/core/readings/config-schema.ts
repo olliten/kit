@@ -66,6 +66,7 @@ const CONFIG_KEYS: Keys = {
       packages: null,
     },
   },
+  assets: null,
   packages: { rows: { name: null, capabilities: null, entrypointExports: null } },
 };
 

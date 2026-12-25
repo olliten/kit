@@ -18,7 +18,7 @@ export interface ProjectInputs {
   readonly adapters: readonly (readonly [string, string])[];
 }
 
-const KEY_VERSION = 6;
+const KEY_VERSION = 7;
 
 export function projectKey(inputs: ProjectInputs): string {
   const sorted = (entries: readonly (readonly [string, string])[]) =>

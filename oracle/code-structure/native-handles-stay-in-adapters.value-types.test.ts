@@ -107,6 +107,50 @@ describe.each(hostNames)("with the %s host types", (host) => {
   });
 });
 
+test("a declared Shell browser adapter owns URL.createObjectURL and URL.revokeObjectURL cleanly", () => {
+  const adapters = [
+    {
+      module: "shell/adapters/browser-dom",
+      export: "createDom",
+      capability: "browser-dom",
+      kind: "external" as const,
+      zones: ["shell" as const],
+      contract: { type: "BrowserDom" },
+      globals: ["window", "document", "URL"],
+    },
+  ];
+  const inputs = {
+    "tsconfig.json": JSON.stringify({
+      compilerOptions: {
+        target: "ES2022",
+        module: "NodeNext",
+        moduleResolution: "NodeNext",
+        lib: ["ES2022", "DOM"],
+        types: [],
+        strict: true,
+        skipLibCheck: true,
+        noEmit: true,
+      },
+      include: ["src/**/*.ts"],
+    }),
+    "package.json": JSON.stringify({ type: "module" }),
+    "src/shell/adapters/browser-dom.ts":
+      "export interface BrowserDom { download(text: string): void; }\n" +
+      "export function createDom(): BrowserDom {\n" +
+      "  return { download(text) { const u = URL.createObjectURL(new Blob([text])); URL.revokeObjectURL(u); } };\n" +
+      "}\n",
+  };
+  const snapshot = projectSnapshot({ ...recordedAuthority(inputs, { adapters }), ...recordedImports(inputs, { adapters }) }, { adapters });
+  const context = capabilityContext(snapshot, []);
+  const parts = [accessAuthority(snapshot, context), globalAuthority(snapshot, context), importAuthority(snapshot, context)];
+  const graph = authorityGraph(snapshot, context, parts, new Set());
+  expect([
+    ...parts.flatMap((part) => part.findings),
+    ...zoneAuthorityCheck(snapshot, context, graph),
+    ...behaviourCheck(snapshot),
+  ]).toEqual([]);
+});
+
 test.each(["Request", "Response", "Headers", "WebSocket"])(
   "a reading taking a %s still holds a native handle",
   (type) => {

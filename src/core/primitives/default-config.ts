@@ -63,6 +63,7 @@ export interface KitConfig {
     readonly adapters: string;
     readonly compositions: string;
   };
+  readonly assets?: readonly string[];
   readonly packages?: readonly {
     readonly name: string;
     readonly capabilities: readonly string[];

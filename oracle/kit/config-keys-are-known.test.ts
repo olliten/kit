@@ -77,3 +77,14 @@ test("a config error answers the command with the file and its issues, never a s
   });
   expect(checked).toEqual({ stdout: "", stderr: expect.stringContaining("adapters[0].globalz"), exitCode: 1 });
 });
+
+test("assets declares non-code static suffixes and rejects executable JS/TS suffixes", () => {
+  expect(configuredKit(DEFAULT_CONFIG, { roots, assets: [".css", ".json", ".lego?raw"] }).assets).toEqual([
+    ".css",
+    ".json",
+    ".lego?raw",
+  ]);
+  for (const bad of [".ts", ".tsx", ".js", ".mjs", ".ts?raw", "css", ".css/bad"]) {
+    expect(() => configuredKit(DEFAULT_CONFIG, { roots, assets: [bad] })).toThrow(/^assets\[0\]: /);
+  }
+});
