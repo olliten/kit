@@ -1,0 +1,4 @@
+{
+  "R1:pure-composition:src/core/compositions/gate.ts": {},
+  "R2:composition-edge:src/core/compositions/gate.ts:src/core/compositions/capability-check.ts": {}
+}

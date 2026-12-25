@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { getHeapStatistics } from "node:v8";
@@ -9,6 +9,7 @@ export interface SourceLoader {
   isMain(moduleUrl: string, entry?: string): boolean;
   load(engineRoot: string, modules: readonly string[]): Promise<Record<string, unknown>>;
   run(launcherUrl: string, module: string, name: string): Promise<void>;
+  dispatch(launcherUrl: string, argv?: readonly string[]): Promise<number>;
   heapFlag(execArgv: readonly string[], nodeOptions: string, limitBytes: number): string | null;
 }
 
@@ -77,5 +78,42 @@ export const sourceLoader: SourceLoader = {
       process.stderr.write(String(Reflect.get(response, "stderr")));
       process.exitCode = Number(Reflect.get(response, "exitCode"));
     });
+  },
+  async dispatch(launcherUrl, argv) {
+    if (argv === undefined) {
+      const flag = sourceLoader.heapFlag(process.execArgv, process.env["NODE_OPTIONS"] ?? "", getHeapStatistics().heap_size_limit);
+      if (flag !== null) {
+        const child = spawnSync(process.execPath, [flag, ...process.execArgv, ...process.argv.slice(1)], { stdio: "inherit" });
+        const code = child.status ?? 1;
+        process.exitCode = code;
+        return code;
+      }
+    }
+    const engineRoot = decodeURIComponent(new URL("..", launcherUrl).pathname).replace(/\/$/, "");
+    const code = await withKit(engineRoot, async (load) => {
+      const { cliDispatch } = await load("src/core/readings/cli-dispatch.ts");
+      if (typeof cliDispatch !== "function") throw new Error("cli-dispatch exports no cliDispatch.");
+      const cwd = process.cwd();
+      const plan: Record<string, unknown> = cliDispatch(argv ?? process.argv.slice(2), existsSync(join(cwd, "kit/config.md")));
+      if (plan["kind"] === "help") {
+        process.stdout.write(String(plan["text"]));
+        return 0;
+      }
+      if (plan["kind"] === "error") {
+        process.stderr.write(String(plan["message"]));
+        return 2;
+      }
+      const module = String(plan["module"]);
+      const name = String(plan["export"]);
+      const command = Reflect.get(await load(module), name);
+      if (typeof command !== "function") throw new Error(`${module} exports no ${name}.`);
+      const { terminalInput } = await load("src/substrate/adapters/terminal-input.ts");
+      const response = await command({ engineRoot, args: plan["args"], cwd }, terminalInput);
+      process.stdout.write(String(Reflect.get(response, "stdout")));
+      process.stderr.write(String(Reflect.get(response, "stderr")));
+      return Number(Reflect.get(response, "exitCode"));
+    });
+    if (argv === undefined) process.exitCode = code;
+    return code;
   },
 };

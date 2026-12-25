@@ -60,9 +60,21 @@ test("the kit has unique global definitions and no retired scanned words (R3)", 
   expect(nameCheck(kit)).toEqual([]);
 });
 
-test("the gate finds no placed violation in Kit, and Kit's only debt is modules not yet named for an export", () => {
+test("the gate finds no placed violation in Kit, and every finding is ratcheted legacy debt under Kit's strict rules", () => {
   const { findings } = gate(kit, config);
   const owed = findings.filter((item) => item.category !== "checker-limit");
-  expect(owed.filter((item) => !item.debtKey.startsWith("R3:export-name:")).map((item) => item.debtKey)).toEqual([]);
+  const allowed = [
+    "R3:export-name:",
+    "R4:import-groups:",
+    "R4:internal-islands:",
+    "R4:narrow-cohesion:",
+    "R4:topic-spread:",
+    "R1:pure-composition:",
+    "R1:pure-helper-in-composition:",
+    "R2:composition-edge:",
+  ];
+  expect(
+    owed.filter((item) => !allowed.some((prefix) => item.debtKey.startsWith(prefix))).map((item) => item.debtKey),
+  ).toEqual([]);
   expect(owed.every((item) => item.category === "legacy-debt")).toBe(true);
 });

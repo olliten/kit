@@ -59,16 +59,22 @@ export function nativeReading({ program, checker, local, workerTypes }: ProgramS
           ts.isGetAccessorDeclaration(node) ||
           ts.isSetAccessorDeclaration(node)),
     ) === true;
+  const nativeTypeCache = new Map<ts.Type, NativeType | null>();
   const nativeType = (type: ts.Type): NativeType | null => {
+    const cached = nativeTypeCache.get(type);
+    if (cached !== undefined) return cached;
     const symbol = type.symbol;
-    if (hostValue(symbol)) return null;
+    if (hostValue(symbol)) {
+      nativeTypeCache.set(type, null);
+      return null;
+    }
     const declaration = symbol?.declarations?.find(
       (node) =>
         nativeLibrary(node) && (ts.isInterfaceDeclaration(node) || ts.isClassDeclaration(node)),
     );
     const windowObject = symbol !== undefined && !workerTypes.has(symbol.name) &&
       symbol.declarations?.some((node) => nativeLibrary(node) && ts.isVariableDeclaration(node)) === true;
-    return declaration !== undefined &&
+    const computed = declaration !== undefined &&
       (windowObject || type
         .getProperties()
         .some((property) =>
@@ -83,6 +89,8 @@ export function nativeReading({ program, checker, local, workerTypes }: ProgramS
         ))
       ? { file: local(declaration.getSourceFile().fileName), name: symbol?.name ?? "" }
       : null;
+    nativeTypeCache.set(type, computed);
+    return computed;
   };
   const baseTypes = (type: ts.Type): readonly ts.BaseType[] => {
     const target = referenceType(type) ? type.target : type;

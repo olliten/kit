@@ -5,6 +5,7 @@ import type { Verdict } from "../../core/primitives/verdict.js";
 import { baselineFiles, mergedBaseline } from "../../core/readings/baseline-files.js";
 import { kitCheckPaths } from "../../core/readings/check-paths.js";
 import { debtPolicyFindings, debtPolicyOf } from "../../core/readings/debt-comparison.js";
+import { debtSummary } from "../../core/readings/debt-summary.js";
 import { invocationPasses } from "../../core/readings/invocation-passes.js";
 import { independentRuns } from "../../core/readings/independent-runs.js";
 import { claimRuns } from "../../core/readings/claim-runs.js";
@@ -135,7 +136,8 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
   const findings = [...checked.result.findings, ...measureFindings(passes)];
   const single = baselinePath.endsWith(".json");
   const report = args.includes("--report");
-  const kept = baselineTexts(baselinePath, report || !single);
+  const summary = args.includes("--summary");
+  const kept = baselineTexts(baselinePath, report || summary || !single);
   const recorded = mergedBaseline(kept);
   const ceilings = config.measures ?? {};
   const retired = snapshot.terms.flatMap((term) => term.retired);
@@ -153,7 +155,7 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
   } catch (error) {
     return { stdout, stderr: `Kit debt: ${error instanceof Error ? error.message : String(error)}\n`, exitCode: 2 };
   }
-  const left = !report && args.includes("--tighten") ? tightened : recorded;
+  const left = !report && !summary && args.includes("--tighten") ? tightened : recorded;
   try {
     if (referencePath !== undefined)
       compared = debtPolicyFindings(
@@ -162,6 +164,9 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
       );
   } catch (error) {
     return { stdout, stderr: `Kit debt: ${error instanceof Error ? error.message : String(error)}\n`, exitCode: 2 };
+  }
+  if (summary) {
+    return { stdout: stdout + debtSummary(findings, config.app), stderr, exitCode: 0 };
   }
   if (report) {
     const reasoned = findings.map((item) => {

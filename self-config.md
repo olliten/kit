@@ -11,6 +11,13 @@ roots:
 terms: spec/terms.md
 claim-separator: "·"
 legacy-areas: []
+cohesion:
+  importGroups: true
+  internalIslands: true
+  narrow: true
+  singleTopic: true
+compositions:
+  mode: strict
 escapes:
   scope: all
 comments:
@@ -30,6 +37,7 @@ exceptions:
   - oracle/code-structure/imports-have-no-cycles.test.ts
   - oracle/kit/source-fixtures-own-their-files.test.ts
   - oracle/code-structure/window-authority-stays-in-shell.test.ts
+  - scripts/kit.mts
   - scripts/kit-check.mts
   - scripts/kit-consumers.mts
   - scripts/kit-verify.mts
@@ -37,12 +45,14 @@ exceptions:
   - scripts/kit-proof.mts
   - scripts/kit-generate.mts
 bootstraps:
+  - scripts/kit.mts
   - scripts/kit-check.mts
   - scripts/kit-consumers.mts
   - scripts/kit-verify.mts
   - scripts/kit-refs.mts
   - scripts/kit-generate.mts
 stripped:
+  - scripts/kit.mts
   - scripts/kit-check.mts
   - scripts/kit-consumers.mts
   - scripts/kit-generate.mts
