@@ -86,6 +86,7 @@ export function compositionDiscipline(
   for (const project of snapshot.compiler?.projects ?? []) {
     const nodesByFile = new Map<string, Map<string, NonNullable<typeof project.internalNodes>[number]>>();
     for (const node of project.internalNodes ?? []) {
+      if (node.nested === true) continue;
       const map = nodesByFile.get(node.file) ?? new Map();
       if (!map.has(node.name)) map.set(node.name, node);
       nodesByFile.set(node.file, map);

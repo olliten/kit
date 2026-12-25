@@ -357,6 +357,88 @@ export function cohesionRecorder(
         };
         walk(entry.node);
         if (isPrivateRuntime) pendingInternals.push({ entry, calls, imports, externalEffect });
+        if (exportedValues.has(entry.name) && entry.kind === "function") {
+          const fnNode = ts.isFunctionDeclaration(entry.node)
+            ? entry.node
+            : ts.isVariableDeclaration(entry.node) && entry.node.initializer !== undefined
+              ? unwrapExpr(entry.node.initializer)
+              : undefined;
+          const body =
+            fnNode !== undefined &&
+            (ts.isFunctionDeclaration(fnNode) ||
+              ts.isArrowFunction(fnNode) ||
+              ts.isFunctionExpression(fnNode)) &&
+            fnNode.body !== undefined &&
+            ts.isBlock(fnNode.body)
+              ? fnNode.body
+              : undefined;
+          if (body !== undefined) {
+            const nestedMap = new Map<ts.Symbol, string>();
+            const nestedDecls: { readonly name: string; readonly node: ts.Node; readonly start: number; readonly end: number }[] = [];
+            for (const stmt of body.statements) {
+              if (ts.isFunctionDeclaration(stmt) && stmt.name !== undefined) {
+                const sym = checker.getSymbolAtLocation(stmt.name);
+                if (sym !== undefined) {
+                  const full = `${entry.name}.${stmt.name.text}`;
+                  nestedMap.set(sym, full);
+                  nestedDecls.push({ name: full, node: stmt, start: stmt.getStart(sf), end: stmt.getEnd() });
+                }
+              } else if (ts.isVariableStatement(stmt)) {
+                for (const decl of stmt.declarationList.declarations) {
+                  if (!ts.isIdentifier(decl.name) || decl.initializer === undefined) continue;
+                  const init = unwrapExpr(decl.initializer);
+                  if (!ts.isArrowFunction(init) && !ts.isFunctionExpression(init)) continue;
+                  const sym = checker.getSymbolAtLocation(decl.name);
+                  if (sym === undefined) continue;
+                  const full = `${entry.name}.${decl.name.text}`;
+                  nestedMap.set(sym, full);
+                  nestedDecls.push({ name: full, node: decl, start: decl.getStart(sf), end: decl.getEnd() });
+                }
+              }
+            }
+            for (const nested of nestedDecls) {
+              const nCalls = new Set<string>();
+              const nImports = new Set<string>();
+              let nExternal = authPos.some((pos) => pos >= nested.start && pos < nested.end);
+              const walkNested = (node: ts.Node): void => {
+                if (ts.isIdentifier(node)) {
+                  const symbol = checker.getSymbolAtLocation(node);
+                  if (symbol !== undefined) {
+                    const nestedRef = nestedMap.get(symbol);
+                    const topRef = declMap.get(symbol);
+                    if (nestedRef !== undefined && nestedRef !== nested.name) {
+                      nCalls.add(nestedRef);
+                    } else if (
+                      topRef !== undefined &&
+                      !exportedValues.has(topRef) &&
+                      !namespaceObjects.has(topRef) &&
+                      entries.get(topRef)?.kind !== "type"
+                    ) {
+                      nCalls.add(topRef);
+                    } else if (!isInTypePosition(node)) {
+                      const imp = importBindings.get(symbol);
+                      if (imp !== undefined) {
+                        if (imp !== null) nImports.add(imp);
+                        else nExternal = true;
+                      }
+                    }
+                  }
+                }
+                ts.forEachChild(node, walkNested);
+              };
+              walkNested(nested.node);
+              internalNodes.push({
+                file: path,
+                name: nested.name,
+                kind: "function",
+                nested: true,
+                calls: [...nCalls].sort(),
+                imports: [...nImports].sort(),
+                ...(nExternal ? { externalEffect: true as const } : {}),
+              });
+            }
+          }
+        }
       }
       for (const item of pendingInternals) {
         const isMutable = item.entry.mutable || mutatedDecls.has(item.entry.name);

@@ -16,6 +16,7 @@ export interface InternalNodeFact {
   readonly file: string;
   readonly name: string;
   readonly kind: "function" | "value";
+  readonly nested?: true;
   readonly mutable?: true;
   readonly calls: readonly string[];
   readonly imports: readonly string[];

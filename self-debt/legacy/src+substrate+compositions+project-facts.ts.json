@@ -19,5 +19,9 @@
   "R2:composition-edge:src/substrate/compositions/project-facts.ts:src/substrate/compositions/syntax-reading.ts": {},
   "R2:composition-edge:src/substrate/compositions/project-facts.ts:src/substrate/compositions/term-recorder.ts": {},
   "R2:composition-edge:src/substrate/compositions/project-facts.ts:src/substrate/compositions/test-reach.ts": {},
+  "R4:internal-islands:src/substrate/compositions/project-facts.ts:byExportReach": {},
+  "R4:internal-islands:src/substrate/compositions/project-facts.ts:declarationDigests": {},
+  "R4:internal-islands:src/substrate/compositions/project-facts.ts:projectFacts.importTarget": {},
+  "R4:internal-islands:src/substrate/compositions/project-facts.ts:projectFacts.stored": {},
   "R4:topic-spread:src/substrate/compositions/project-facts.ts": {}
 }

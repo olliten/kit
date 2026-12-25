@@ -47,7 +47,9 @@ export function narrowCohesion(snapshot: Snapshot): NarrowCohesionFinding[] {
         edge.target === null ||
         edge.namedImports === undefined ||
         edge.namedImports === null ||
-        excludedImporters.has(edge.file)
+        excludedImporters.has(edge.file) ||
+        edge.file.startsWith(proofPrefix) ||
+        /\.(test|spec)\.[cm]?[jt]sx?$/.test(edge.file)
       )
         continue;
       const byImporter = coImportsByFile.get(edge.target) ?? new Map<string, Set<string>>();

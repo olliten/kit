@@ -166,7 +166,16 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
     return { stdout, stderr: `Kit debt: ${error instanceof Error ? error.message : String(error)}\n`, exitCode: 2 };
   }
   if (summary) {
-    return { stdout: stdout + debtSummary(findings, config.app), stderr, exitCode: 0 };
+    return {
+      stdout:
+        stdout +
+        debtSummary(findings, config.app, {
+          waitingTests: waiting.length,
+          unrecorded: !records && engagedRules(config).length > 0,
+        }),
+      stderr,
+      exitCode: 0,
+    };
   }
   if (report) {
     const reasoned = findings.map((item) => {

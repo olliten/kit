@@ -1,3 +1,5 @@
 {
-  "R3:export-name:src/core/readings/verification-configuration.ts": {}
+  "R3:export-name:src/core/readings/verification-configuration.ts": {},
+  "R4:narrow-cohesion:src/core/readings/verification-configuration.ts:testLine": {},
+  "R4:narrow-cohesion:src/core/readings/verification-configuration.ts:verification": {}
 }

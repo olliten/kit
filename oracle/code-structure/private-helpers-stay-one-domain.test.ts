@@ -35,6 +35,44 @@ test("two disconnected private domain islands behind one exported dispatcher tri
     `R4:internal-islands:${file}:handleAuth`,
     `R4:internal-islands:${file}:handleSync`,
   ]);
+
+  const nestedFile = "src/shell/readings/nested-router.ts";
+  expect(
+    islandKeys({
+      [nestedFile]: [
+        'import { checkAuth } from "../../core/readings/auth-domain.js";',
+        'import { foldSync } from "../../core/readings/sync-domain.js";',
+        'export function dispatch(kind: "auth" | "sync", v: string): boolean | number {',
+        "  const handleAuth = (u: string): boolean => checkAuth(u);",
+        "  const handleSync = (n: number): number => foldSync(n);",
+        '  return kind === "auth" ? handleAuth(v) : handleSync(v.length);',
+        "}",
+        "",
+      ].join("\n"),
+    }),
+  ).toEqual([
+    `R4:internal-islands:${nestedFile}:dispatch.handleAuth`,
+    `R4:internal-islands:${nestedFile}:dispatch.handleSync`,
+  ]);
+
+  const pureSubsystemsFile = "src/core/readings/multi-engine.ts";
+  expect(
+    islandKeys({
+      [pureSubsystemsFile]: [
+        "function dist(a: string, b: string): number { return Math.abs(a.length - b.length); }",
+        "function closest(t: string, xs: readonly string[]): string { return xs.reduce((a, b) => (dist(t, a) <= dist(t, b) ? a : b)); }",
+        "function score(x: number): number { return x * 2; }",
+        "function rank(xs: readonly number[]): number { return xs.reduce((a, b) => a + score(b), 0); }",
+        "export function run(t: string, xs: readonly string[], ns: readonly number[]): string {",
+        "  return `${closest(t, xs)}:${rank(ns)}`;",
+        "}",
+        "",
+      ].join("\n"),
+    }),
+  ).toEqual([
+    `R4:internal-islands:${pureSubsystemsFile}:closest`,
+    `R4:internal-islands:${pureSubsystemsFile}:rank`,
+  ]);
 });
 
 test("private helpers sharing a private helper, a domain import, or using no domain imports stay one island", () => {
