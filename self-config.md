@@ -38,6 +38,7 @@ exceptions:
   - oracle/kit/source-fixtures-own-their-files.test.ts
   - oracle/code-structure/window-authority-stays-in-shell.test.ts
   - scripts/kit.mts
+  - scripts/kit-browser.mts
   - scripts/kit-check.mts
   - scripts/kit-consumers.mts
   - scripts/kit-verify.mts
@@ -53,15 +54,24 @@ bootstraps:
   - scripts/kit-generate.mts
 stripped:
   - scripts/kit.mts
+  - scripts/kit-browser.mts
   - scripts/kit-check.mts
   - scripts/kit-consumers.mts
   - scripts/kit-generate.mts
   - scripts/kit-proof.mts
   - scripts/kit-refs.mts
   - scripts/kit-verify.mts
+  - src/core/readings/browser-function-evidence.ts
+  - src/core/readings/browser-map.ts
+  - src/core/readings/config-values.ts
+  - src/core/readings/fact-keys.ts
+  - src/substrate/adapters/browser-capture.ts
   - src/substrate/adapters/coverage-provider.mts
+  - src/substrate/adapters/processes.ts
   - src/substrate/adapters/read-recorder.mts
   - src/substrate/adapters/source-loader.mts
+  - src/substrate/adapters/text-files.ts
+  - src/substrate/compositions/browser-proof.ts
   - src/substrate/compositions/configuration-runner.mts
 dependency-exclusions:
   - from: src

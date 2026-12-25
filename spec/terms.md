@@ -148,7 +148,7 @@
 - **browser-function-evidence** — Decodes supplied source maps and attributes invoked browser functions to the compiler's original function spans, retaining incomplete mappings.
   - Role: derived
   - Zone: core
-  - From: {{browser-execution}}
+  - From: {{browser-execution}}, {{config-values}}, {{fact-keys}}
 - **browser-map** — An app's map artifact as data: the served scripts it names by digest, the map and source base of each, and the URL prefixes it declares external.
   - Role: derived
   - Zone: core
@@ -643,7 +643,7 @@
 - **browser-proof** — the workflow behind `kit/browser` once a capture has started: take the pages' coverage, attribute their coverage through the app's map artifact, and write the test's browser runs and context into its report directory.
   - Role: composition
   - Zone: substrate
-  - Of: {{browser-capture}}, {{browser-execution}}, {{browser-function-evidence}}, {{browser-map}}, {{text-files}}
+  - Of: {{browser-capture}}, {{browser-execution}}, {{browser-function-evidence}}, {{browser-map}}, {{config-values}}, {{fact-keys}}, {{processes}}, {{text-files}}
 - **capability-check** — every authority rule over one snapshot, and what each checked file directly and transitively requires.
   - Role: composition
   - Zone: core

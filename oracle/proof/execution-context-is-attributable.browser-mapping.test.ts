@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import { expect, test } from "vitest";
 import type {
   BrowserFunction,
@@ -5,7 +6,9 @@ import type {
   MappedPosition,
 } from "../../src/core/primitives/browser-execution.js";
 import {
+  browserEvidenceOf,
   browserFunctionEvidence,
+  browserSourceMapOf,
   decodeMappings,
   mappedPositionAt,
 } from "../../src/core/readings/browser-function-evidence.js";
@@ -266,4 +269,101 @@ test("an invoked function without an original source function receives no credit
       [SOURCE],
     ).complete,
   ).toBe(false);
+});
+
+test("v3 source maps resolve app sources against their base, map node_modules to null and reject paths leaving the app", () => {
+  const parsed = browserSourceMapOf(
+    {
+      version: 3,
+      sources: ["../../src/core/readings/read.ts", "../../node_modules/pkg/index.js", null],
+      names: ["outer"],
+      mappings: "AAAA",
+    },
+    "public/generated",
+  );
+  expect(parsed).toEqual({
+    mappings: "AAAA",
+    names: ["outer"],
+    sources: ["src/core/readings/read.ts", null, null],
+    files: ["src/core/readings/read.ts"],
+    packages: ["node_modules/pkg/index.js"],
+  });
+  for (const invalid of [
+    null,
+    { version: 2, sources: [], mappings: "" },
+    { version: 3, sources: ["../../../outside.ts"], mappings: "" },
+    { version: 3, sources: ["/abs.ts"], mappings: "" },
+    { version: 3, sources: ["https://cdn.example/a.ts"], mappings: "" },
+    { version: 3, sources: ["a\\b.ts"], mappings: "" },
+    { version: 3, sources: ["src/a.ts"], names: [1], mappings: "" },
+  ]) {
+    expect(browserSourceMapOf(invalid, "public/generated"), JSON.stringify(invalid)).toBeUndefined();
+  }
+});
+
+test("multi-script browser evidence verifies source hashes and sums function hit counts across scripts", () => {
+  const sha = (text: string): string => createHash("sha256").update(text).digest("hex");
+  const scriptText = "export function outer() {}\nexport function read() {}\n";
+  const map = browserSourceMapOf(
+    {
+      version: 3,
+      sources: [FILE],
+      mappings: "AAAA;AAIA",
+    },
+    "",
+  );
+  if (map === undefined) throw new Error("expected valid v3 map");
+  const inventory = {
+    version: 1,
+    functions: SOURCE.functions,
+    sourceHashes: { [FILE]: sha(TEXT) },
+  };
+  const files = new Map([[FILE, TEXT]]);
+  const secondOffset = scriptText.indexOf("export function read");
+  const merged = browserEvidenceOf(
+    [
+      {
+        script: {
+          url: "http://app.test/a.js",
+          source: scriptText,
+          functions: [
+            { functionName: "", ranges: [{ startOffset: 0, endOffset: scriptText.length, count: 1 }] },
+            { functionName: "outer", ranges: [{ startOffset: 0, endOffset: secondOffset - 1, count: 2 }] },
+          ],
+        },
+        map,
+      },
+      {
+        script: {
+          url: "http://app.test/b.js",
+          source: scriptText,
+          functions: [
+            { functionName: "", ranges: [{ startOffset: 0, endOffset: scriptText.length, count: 1 }] },
+            { functionName: "outer", ranges: [{ startOffset: 0, endOffset: secondOffset - 1, count: 3 }] },
+            { functionName: "read", ranges: [{ startOffset: secondOffset, endOffset: scriptText.length - 1, count: 4 }] },
+          ],
+        },
+        map,
+      },
+    ],
+    inventory,
+    files,
+  );
+  expect(merged).toEqual({
+    complete: true,
+    loaded: [FILE],
+    lcov: [
+      `SF:${FILE}`,
+      "FN:1,outer",
+      "FN:2,read",
+      "FN:5,read",
+      "FNDA:5,outer",
+      "FNDA:0,read",
+      "FNDA:4,read",
+      "end_of_record",
+      "",
+    ].join("\n"),
+  });
+  expect(browserEvidenceOf([{ script: { url: "http://app.test/a.js", source: scriptText, functions: [] }, map }], inventory, new Map([[FILE, `${TEXT}\n`]])).complete).toBe(false);
+  expect(browserEvidenceOf([], { version: 2 }, files).complete).toBe(false);
 });

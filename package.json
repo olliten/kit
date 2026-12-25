@@ -8,6 +8,17 @@
   "bin": {
     "kit": "./scripts/kit.mjs"
   },
+  "exports": {
+    "./browser": {
+      "types": "./types/browser.d.mts",
+      "default": "./scripts/kit-browser.mjs"
+    },
+    "./scripts/*": "./scripts/*",
+    "./spec/*": "./spec/*",
+    "./spec": "./spec",
+    "./src/*": "./src/*",
+    "./package.json": "./package.json"
+  },
   "scripts": {
     "check": "node scripts/kit-check.mjs",
     "status": "node scripts/kit.mjs status",
