@@ -425,6 +425,10 @@
   - Role: derived
   - Zone: core
   - From: {{default-config}}, {{finding}}, {{measure-ceilings}}, {{measures}}
+- **reading-fanout** — findings for placed readings outside the proof root whose distinct non-primitive local runtime imports exceed `cohesion.readingFanOut`.
+  - Role: derived
+  - Zone: core
+  - From: {{finding}}, {{placement-of}}, {{snapshot}}
 - **refinement-check** — the type assertions a registered refinement constructor may hold, and the check that each registration names a constructor of a branded result whose assertion is reached only past a rejecting runtime check and which a test calls directly.
   - Role: derived
   - Zone: core
@@ -703,7 +707,7 @@
 - **gate** — the workflow that runs every rule on one snapshot and gathers what the ratchet judges.
   - Role: composition
   - Zone: core
-  - Of: {{capability-check}}, {{capability-context}}, {{claim-cohesion}}, {{claim-proof-binder}}, {{claim-states}}, {{comment-check}}, {{comment-debt}}, {{composition-discipline}}, {{export-groups}}, {{export-name-check}}, {{default-config}}, {{dependency-exclusions}}, {{entry-reach}}, {{stripped-check}}, {{finding}}, {{forwarder-check}}, {{function-size}}, {{generated-check}}, {{handover-check}}, {{internal-islands}}, {{layout-check}}, {{legacy-size}}, {{module-cohesion}}, {{module-references}}, {{name-check}}, {{narrow-cohesion}}, {{pending-claims}}, {{placement-of}}, {{proof-reach}}, {{proof-scope}}, {{property-proofs}}, {{excerpt-cohesion}}, {{function-governance}}, {{ratchet}}, {{rule-switch}}, {{semantic-references}}, {{snapshot}}, {{term-model}}, {{term-order}}, {{topic-shape}}, {{topic-spread}}
+  - Of: {{capability-check}}, {{capability-context}}, {{claim-cohesion}}, {{claim-proof-binder}}, {{claim-states}}, {{comment-check}}, {{comment-debt}}, {{composition-discipline}}, {{export-groups}}, {{export-name-check}}, {{default-config}}, {{dependency-exclusions}}, {{entry-reach}}, {{stripped-check}}, {{finding}}, {{forwarder-check}}, {{function-size}}, {{generated-check}}, {{handover-check}}, {{internal-islands}}, {{layout-check}}, {{legacy-size}}, {{module-cohesion}}, {{module-references}}, {{name-check}}, {{narrow-cohesion}}, {{pending-claims}}, {{placement-of}}, {{proof-reach}}, {{proof-scope}}, {{property-proofs}}, {{reading-fanout}}, {{excerpt-cohesion}}, {{function-governance}}, {{ratchet}}, {{rule-switch}}, {{semantic-references}}, {{snapshot}}, {{term-model}}, {{term-order}}, {{topic-shape}}, {{topic-spread}}
 - **generate-run** — the `kit generate` workflow: write each generated module from its claim's rows, rewriting only what differs, and name each module it cannot render.
   - Role: composition
   - Zone: substrate

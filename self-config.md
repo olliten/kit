@@ -16,6 +16,7 @@ cohesion:
   internalIslands: true
   narrow: true
   singleTopic: true
+  readingFanOut: 6
 compositions:
   mode: strict
 escapes:

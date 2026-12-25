@@ -15,6 +15,7 @@ export const ADOPTABLE_SCOPES = [
   "internal-islands",
   "narrow-cohesion",
   "single-topic",
+  "reading-fanout",
   "ungoverned-function",
   "excerpt-cohesion",
 ] as const;
@@ -33,6 +34,7 @@ export function scopeOf(key: string, config: KitConfig): string | undefined {
   if (rule === "R4" && check === "internal-islands") return "internal-islands";
   if (rule === "R4" && check === "narrow-cohesion") return "narrow-cohesion";
   if (rule === "R4" && check === "topic-spread") return "single-topic";
+  if (rule === "R4" && check === "reading-fanout") return "reading-fanout";
   if (rule === "R4" && check === "ungoverned-function") return "ungoverned-function";
   if (rule === "R4" && check === "excerpt-cohesion") return "excerpt-cohesion";
   if (rule === "R1" && check === "pure-helper-in-composition") return "pure-composition-helpers";
@@ -67,6 +69,7 @@ export function enforcedScopes(
         (scope !== "internal-islands" || config.cohesion?.internalIslands === true) &&
         (scope !== "narrow-cohesion" || config.cohesion?.narrow === true) &&
         (scope !== "single-topic" || config.cohesion?.singleTopic === true) &&
+        (scope !== "reading-fanout" || config.cohesion?.readingFanOut !== undefined) &&
         (scope !== "strict-compositions" || config.compositions?.mode === "strict") &&
         (scope !== "pure-composition-helpers" || config.compositions?.mode === "strict") &&
         (scope !== "ungoverned-function" ||

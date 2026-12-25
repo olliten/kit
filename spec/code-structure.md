@@ -105,6 +105,13 @@ compositions wire the others into behaviour.
   non-boolean value for `cohesion.singleTopic` is a configuration error. · {#non-core-modules-serve-one-topic}
   - Implementation: {{topic-spread}}, {{proof-reach}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{finding}}
   - Proof: {{source-fixture}}
+- When the config declares `cohesion: {readingFanOut: <N>}`, each placed reading outside the proof root imports at
+  most `N` distinct non-primitive local runtime modules; primitives, type-only imports, compositions and adapters
+  are exempt. A placed reading exceeding the limit is a ratcheted obligation keyed by its path
+  (`R4:reading-fanout`), adopted once under `reading-fanout`. Any value for `cohesion.readingFanOut` that is not a
+  whole number above zero is a configuration error. · {#readings-stay-within-fanout}
+  - Implementation: {{reading-fanout}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{finding}}
+  - Proof: {{source-fixture}}
 
 ## Size
 
