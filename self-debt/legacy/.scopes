@@ -1,1 +1,1 @@
-["comment-shape","escapes-in-tests","proof-scope-per-test","export-name","disconnected-exports","import-groups","strict-compositions","pure-composition-helpers","internal-islands","narrow-cohesion","single-topic"]
+["comment-shape","escapes-in-tests","proof-scope-per-test","export-name","disconnected-exports","import-groups","strict-compositions","pure-composition-helpers","internal-islands","narrow-cohesion","single-topic","ungoverned-function","excerpt-cohesion"]

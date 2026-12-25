@@ -15,6 +15,8 @@ export const ADOPTABLE_SCOPES = [
   "internal-islands",
   "narrow-cohesion",
   "single-topic",
+  "ungoverned-function",
+  "excerpt-cohesion",
 ] as const;
 
 const TEST = /\.test\.[mc]?[jt]sx?$/;
@@ -31,6 +33,8 @@ export function scopeOf(key: string, config: KitConfig): string | undefined {
   if (rule === "R4" && check === "internal-islands") return "internal-islands";
   if (rule === "R4" && check === "narrow-cohesion") return "narrow-cohesion";
   if (rule === "R4" && check === "topic-spread") return "single-topic";
+  if (rule === "R4" && check === "ungoverned-function") return "ungoverned-function";
+  if (rule === "R4" && check === "excerpt-cohesion") return "excerpt-cohesion";
   if (rule === "R1" && check === "pure-helper-in-composition") return "pure-composition-helpers";
   if (
     (rule === "R2" && check === "composition-edge") ||
@@ -64,7 +68,11 @@ export function enforcedScopes(
         (scope !== "narrow-cohesion" || config.cohesion?.narrow === true) &&
         (scope !== "single-topic" || config.cohesion?.singleTopic === true) &&
         (scope !== "strict-compositions" || config.compositions?.mode === "strict") &&
-        (scope !== "pure-composition-helpers" || config.compositions?.mode === "strict"),
+        (scope !== "pure-composition-helpers" || config.compositions?.mode === "strict") &&
+        (scope !== "ungoverned-function" ||
+          !(config.rules?.["ungoverned-function"] !== undefined && "off" in config.rules["ungoverned-function"])) &&
+        (scope !== "excerpt-cohesion" ||
+          !(config.rules?.["excerpt-cohesion"] !== undefined && "off" in config.rules["excerpt-cohesion"])),
     ),
     ...[...new Set(retired.map((word) => `retired-word:${word.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join("-")}`))].sort(),
     ...[...new Set(retiring.filter(Boolean).map((anchor) => `retiring-claim:${anchor}`))].sort(),
