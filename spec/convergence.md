@@ -97,7 +97,10 @@ and its size are debt that may only shrink, and placed code is held to every rul
   `compositions: {mode: strict}` (`pure-composition-helpers`), internal domain islands (`R4:internal-islands`),
   held only under `cohesion: {internalIslands: true}` (`internal-islands`), narrow cohesion (`R4:narrow-cohesion`),
   held only under `cohesion: {narrow: true}` (`narrow-cohesion`), single-topic non-core modules
-  (`R4:topic-spread`), held only under `cohesion: {singleTopic: true}` (`single-topic`), each word a term retires
+  (`R4:topic-spread`), held only under `cohesion: {singleTopic: true}` (`single-topic`), ungoverned functions
+  (`R4:ungoverned-function`), held when `ungoverned-function` is not switched `off` (`ungoverned-function`),
+  excerpt cohesion (`R4:excerpt-cohesion`), held when `excerpt-cohesion` is not switched `off`
+  (`excerpt-cohesion`), each word a term retires
   (`R3:retired-word`, one scope per word), and each retiring
   claim (`R3:retiring-citation` and `R3:retiring-proof`, one scope per retiring claim anchor). A
   baseline records the scopes it was tightened under beside its entries, in `.scopes` for a directory or

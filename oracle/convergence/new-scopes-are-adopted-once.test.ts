@@ -2,7 +2,7 @@ import { join } from "node:path";
 import { afterEach, expect, test } from "vitest";
 import { DEFAULT_CONFIG } from "../../src/core/primitives/default-config.js";
 import { debtPolicyFindings } from "../../src/core/readings/debt-comparison.js";
-import { scopeAdoption, recordedScopes, scopeOf } from "../../src/core/readings/scope-adoption.js";
+import { ADOPTABLE_SCOPES, enforcedScopes, scopeAdoption, recordedScopes, scopeOf } from "../../src/core/readings/scope-adoption.js";
 import { textFiles } from "../../src/substrate/adapters/text-files.js";
 import { runCheck } from "../../src/substrate/compositions/check-run.js";
 import { type TemporaryProject, temporaryProjects } from "../substrate/adapters/temporary-project.js";
@@ -27,6 +27,8 @@ test("a key's scope is read from the key and the config", () => {
   expect(scopeOf("R4:internal-islands:src/shell/compositions/a.ts:alpha", DEFAULT_CONFIG)).toBe("internal-islands");
   expect(scopeOf("R4:narrow-cohesion:src/shell/readings/a.ts:alpha", DEFAULT_CONFIG)).toBe("narrow-cohesion");
   expect(scopeOf("R4:topic-spread:src/shell/readings/a.ts", DEFAULT_CONFIG)).toBe("single-topic");
+  expect(scopeOf("R4:ungoverned-function:src/core/readings/a.ts:alpha", DEFAULT_CONFIG)).toBe("ungoverned-function");
+  expect(scopeOf("R4:excerpt-cohesion:src/core/readings/a.ts:spec%2Fa.md%3Aclaim:alpha", DEFAULT_CONFIG)).toBe("excerpt-cohesion");
   expect(scopeOf("R1:type-escape:oracle/topic/claim.test.ts:assertion:x", DEFAULT_CONFIG)).toBeUndefined();
   expect(scopeOf("R1:type-escape:src/legacy/kept.ts:assertion:x", DEFAULT_CONFIG)).toBeUndefined();
   expect(scopeOf(SIZE, DEFAULT_CONFIG)).toBeUndefined();
@@ -64,6 +66,43 @@ test("a scope the reference records stays growth, and so does a scope the head d
   const PURE_HELPER = "R1:pure-helper-in-composition:src/shell/compositions/a.ts:helper";
   expect(scopeAdoption([PURE_HELPER], DEFAULT_CONFIG, []).has(PURE_HELPER)).toBe(false);
   expect(scopeAdoption([PURE_HELPER], { ...DEFAULT_CONFIG, compositions: { mode: "strict" } }, []).has(PURE_HELPER)).toBe(true);
+
+  const UNGOVERNED = "R4:ungoverned-function:src/core/readings/a.ts:alpha";
+  const EXCERPT = "R4:excerpt-cohesion:src/core/readings/a.ts:spec%2Fa.md%3Aclaim:alpha";
+  expect(ADOPTABLE_SCOPES).toContain("ungoverned-function");
+  expect(ADOPTABLE_SCOPES).toContain("excerpt-cohesion");
+  const bothOff = {
+    ...DEFAULT_CONFIG,
+    rules: {
+      "ungoverned-function": { off: "Browser tests run outside Node coverage." },
+      "excerpt-cohesion": { off: "Browser tests run outside Node coverage." },
+    },
+  };
+  const browserOff = {
+    ...DEFAULT_CONFIG,
+    rules: {
+      "ungoverned-function": { browser: "off" as const, reason: "Browser modules use Playwright." },
+      "excerpt-cohesion": { browser: "off" as const, reason: "Browser modules use Playwright." },
+    },
+  };
+  expect(enforcedScopes(bothOff)).not.toContain("ungoverned-function");
+  expect(enforcedScopes(bothOff)).not.toContain("excerpt-cohesion");
+  expect(enforcedScopes(DEFAULT_CONFIG)).toContain("ungoverned-function");
+  expect(enforcedScopes(DEFAULT_CONFIG)).toContain("excerpt-cohesion");
+  expect(enforcedScopes(browserOff)).toContain("ungoverned-function");
+  expect(enforcedScopes(browserOff)).toContain("excerpt-cohesion");
+
+  expect(scopeAdoption([UNGOVERNED, EXCERPT], bothOff, []).size).toBe(0);
+  expect(scopeAdoption([UNGOVERNED], DEFAULT_CONFIG, []).has(UNGOVERNED)).toBe(true);
+  expect(scopeAdoption([EXCERPT], DEFAULT_CONFIG, []).has(EXCERPT)).toBe(true);
+  expect(scopeAdoption([UNGOVERNED], browserOff, []).has(UNGOVERNED)).toBe(true);
+  expect(scopeAdoption([EXCERPT], browserOff, []).has(EXCERPT)).toBe(true);
+  expect(scopeAdoption([UNGOVERNED], browserOff, ["ungoverned-function"]).has(UNGOVERNED)).toBe(false);
+  expect(scopeAdoption([EXCERPT], browserOff, ["excerpt-cohesion"]).has(EXCERPT)).toBe(false);
+  expect(debtPolicyFindings([], { [UNGOVERNED]: null }, {}, policy, [], {}, scopeAdoption([UNGOVERNED], browserOff, []))).toEqual([]);
+  expect(debtPolicyFindings([], { [EXCERPT]: null }, {}, policy, [], {}, scopeAdoption([EXCERPT], browserOff, []))).toEqual([]);
+  expect(debtPolicyFindings([], { [UNGOVERNED]: null }, {}, policy, [], {}, scopeAdoption([UNGOVERNED], browserOff, ["ungoverned-function"]))).toHaveLength(1);
+  expect(debtPolicyFindings([], { [EXCERPT]: null }, {}, policy, [], {}, scopeAdoption([EXCERPT], browserOff, ["excerpt-cohesion"]))).toHaveLength(1);
 });
 
 test("an adopted key's grown measure stays growth", () => {
@@ -74,6 +113,7 @@ test("an adopted key's grown measure stays growth", () => {
 test("a scopes file holds only known scopes", () => {
   expect(recordedScopes(undefined, "x")).toEqual([]);
   expect(recordedScopes('["comment-shape"]', "x")).toEqual(["comment-shape"]);
+  expect(recordedScopes('["ungoverned-function","excerpt-cohesion"]', "x")).toEqual(["ungoverned-function", "excerpt-cohesion"]);
   expect(recordedScopes('["retiring-claim:old-rule"]', "x")).toEqual(["retiring-claim:old-rule"]);
   expect(() => recordedScopes('["everything"]', "kit/debt/.scopes")).toThrow(/kit\/debt\/\.scopes/);
   expect(() => recordedScopes('["retiring-claim:"]', "kit/debt/.scopes")).toThrow(/kit\/debt\/\.scopes/);
@@ -203,3 +243,74 @@ test("tightening adopts a retiring claim's citations and proofs once, then block
   expect(newProof.exitCode).not.toBe(0);
   expect(newProof.stderr).toContain("R3:retiring-proof:oracle/text/old.more.test.ts:old");
 }, 60_000);
+
+test("tightening adopts ungoverned-function and excerpt-cohesion once when switched from off to browser: off, then blocks growth", async () => {
+  const project = temporaryProjects.open("kit-adopt-run-rules-");
+  projects.push(project);
+  const configWith = (rules: string) =>
+    "```yaml\nroots: {src: [src/, oracle/], spec: spec/, oracle: oracle/}\nterms: spec/terms.md\n" +
+    `rules:\n${rules}` +
+    "```\n";
+  project.write({
+    ".git/HEAD": "ref: refs/heads/main\n",
+    "package.json": JSON.stringify({ type: "module" }),
+    "tsconfig.json": JSON.stringify({ compilerOptions: {
+      target: "ES2022", module: "NodeNext", moduleResolution: "NodeNext", strict: true, skipLibCheck: true, types: [], noEmit: true, allowImportingTsExtensions: true,
+    }, include: ["src/**/*.ts", "oracle/**/*.ts"] }),
+    "kit/config.md": configWith(
+      '  ungoverned-function: {off: "Switched off before adoption."}\n' +
+      '  excerpt-cohesion: {off: "Switched off before adoption."}\n',
+    ),
+    "spec/terms.md":
+      "# Terms\n\n" +
+      "- **sum** — sums numbers.\n  - Role: derived\n  - Zone: core\n  - From: []\n",
+    "spec/math.md":
+      "# Math\n\nNumeric helpers.\n\n## Arithmetic\n\n" +
+      "- Numbers are summed. · {#sums}\n  - Implementation: {{sum}}\n",
+    "src/core/readings/sum.ts": "export function sum(a: number, b: number): number { return a + b; }\n",
+    "oracle/math/sums.test.ts":
+      'import { sum } from "../../src/core/readings/sum.ts";\n' +
+      "if (sum(1, 2) !== 3) throw new Error('sum');\n",
+  });
+  const debt = join(project.root, "debt");
+  const reference = join(project.root, "approved");
+  textFiles.directory(debt);
+  textFiles.directory(reference);
+  const check = (...flags: string[]) => runCheck({ engineRoot: project.root, cwd: project.root,
+    args: ["--root", project.root, "--config", join(project.root, "kit/config.md"), "--baseline", debt, ...flags] });
+
+  const before = await check("--tighten");
+  expect(before.stderr).toBe("");
+  expect(before.exitCode).toBe(0);
+  const beforeScopes: string[] = JSON.parse(textFiles.read(join(debt, ".scopes")));
+  expect(beforeScopes).not.toContain("ungoverned-function");
+  expect(beforeScopes).not.toContain("excerpt-cohesion");
+  textFiles.write(join(reference, ".scopes"), textFiles.read(join(debt, ".scopes")));
+
+  project.write({
+    "kit/config.md": configWith(
+      '  ungoverned-function: {browser: "off", reason: "Browser coverage runs under Playwright."}\n' +
+      '  excerpt-cohesion: {browser: "off", reason: "Browser coverage runs under Playwright."}\n',
+    ),
+  });
+  const adopting = await check("--tighten", "--baseline-reference", reference);
+  expect(adopting.stderr).toBe("");
+  expect(adopting.exitCode).toBe(0);
+  const adoptedScopes: string[] = JSON.parse(textFiles.read(join(debt, ".scopes")));
+  expect(adoptedScopes).toContain("ungoverned-function");
+  expect(adoptedScopes).toContain("excerpt-cohesion");
+  expect(textFiles.read(join(debt, "src+core+readings+sum.ts.json"))).toContain("R4:ungoverned-function:src/core/readings/sum.ts:sum");
+
+  for (const name of ["src+core+readings+sum.ts.json", ".scopes"])
+    textFiles.write(join(reference, name), textFiles.read(join(debt, name)));
+
+  project.write({
+    "src/core/readings/sum.ts":
+      "export function sum(a: number, b: number): number { return a + b; }\n" +
+      "export function extra(a: number): number { return a + 1; }\n",
+  });
+  const growing = await check("--tighten", "--baseline-reference", reference);
+  expect(growing.exitCode).not.toBe(0);
+  expect(growing.stderr).toContain("R4:ungoverned-function:src/core/readings/sum.ts:extra");
+}, 60_000);
+
