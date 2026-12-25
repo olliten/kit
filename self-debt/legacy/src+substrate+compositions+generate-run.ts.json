@@ -1,3 +1,7 @@
 {
-  "R3:export-name:src/substrate/compositions/generate-run.ts": {}
+  "R1:pure-helper-in-composition:src/substrate/compositions/generate-run.ts:refused": {},
+  "R2:composition-edge:src/substrate/compositions/generate-run.ts:src/substrate/compositions/read-config.ts": {},
+  "R2:composition-edge:src/substrate/compositions/generate-run.ts:src/substrate/compositions/read-snapshot.ts": {},
+  "R3:export-name:src/substrate/compositions/generate-run.ts": {},
+  "R4:topic-spread:src/substrate/compositions/generate-run.ts": {}
 }

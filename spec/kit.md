@@ -121,6 +121,20 @@ its config, and its debt in its own baseline.
   its own. · {#paths-from-the-caller}
   - Implementation: {{check-paths}}, {{config-values}}, {{source-loader}}
   - Proof: {{authored-example}}, {{temporary-project}}, {{processes}}, {{text-files}}, {{module-doubles}}
+- The unified `kit` CLI dispatches `check`, `status`, `init`, `verify`, `refs`, `generate`, `proof`, `consumers`,
+  and `help` from one binary, auto-defaulting `--root .`, `--config kit/config.md` and `--baseline kit/debt/legacy`
+  when run in a directory holding `kit/config.md` and those flags are omitted; `status` runs `check --summary`, and
+  unknown commands answer with exit code 2. · {#cli-dispatches-subcommands}
+  - Implementation: {{cli-dispatch}}, {{source-loader}}
+  - Proof: {{temporary-project}}, {{processes}}
+- `kit check --summary` (and `kit status`) prints a readable summary of findings grouped by rule and top offending
+  files, exiting 0 without mutating any baseline. · {#status-summarizes-findings}
+  - Implementation: {{debt-summary}}, {{check-run}}
+  - Proof: {{temporary-project}}
+- `kit init` scaffolds `kit/config.md`, `spec/terms.md`, and `kit/debt/legacy/.scopes` in an app without
+  overwriting existing files, naming the app from `package.json` when present. · {#init-scaffolds-an-app}
+  - Implementation: {{init-scaffold}}, {{init-run}}, {{text-files}}
+  - Proof: {{temporary-project}}
 
 ## Checking itself
 
@@ -136,8 +150,9 @@ its config, and its debt in its own baseline.
 - Kit's production source is placed and its imports obey the dependency rules; its claims, modules and
   tests bind with no finding, claims that share no code share no module, its placed modules bind to terms without supporting-word terms, its terms
   are defined once, its names and prose use no retired word, and its comments cite nothing, carry no
-  debt and each carry a headline, with no comment debt recorded. Its only debt is modules not yet named for an
-  export, recorded in `self-debt/legacy` and drained by renames. These checks use one snapshot of the actual configured repository. · {#kit-checks-itself}
+  debt and each carry a headline, with no comment debt recorded. It dogfoods its own strict cohesion and
+  composition rules, with zero placed violations and only ratcheted legacy debt recorded in `self-debt/legacy`.
+  These checks use one snapshot of the actual configured repository. · {#kit-checks-itself}
   - Implementation: {{claim-cohesion}}, {{comment-check}}, {{dependency-check}}, {{gate}}, {{kit-configuration}}, {{name-check}}, {{placement-of}}, {{proof-reach}}, {{read-snapshot}}, {{term-model}}
   - Proof: {{binding-findings}}
 - Each app under `examples/` is an example Kit governs like any other app: it declares its own `kit/config.md`

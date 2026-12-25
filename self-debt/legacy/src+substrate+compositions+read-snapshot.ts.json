@@ -1,0 +1,7 @@
+{
+  "R2:composition-edge:src/substrate/compositions/read-snapshot.ts:src/substrate/compositions/project-facts.ts": {},
+  "R2:composition-edge:src/substrate/compositions/read-snapshot.ts:src/substrate/compositions/source-size.ts": {},
+  "R4:internal-islands:src/substrate/compositions/read-snapshot.ts:SKIP_DIR": {},
+  "R4:internal-islands:src/substrate/compositions/read-snapshot.ts:STYLE": {},
+  "R4:topic-spread:src/substrate/compositions/read-snapshot.ts": {}
+}

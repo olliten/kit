@@ -16,12 +16,20 @@ A config's YAML fence declares only these keys. Any other key, at any level, is 
 | `claim-separator` | The text that separates a claim's promise from its anchor, such as `·`. |
 | `ignore` | Relative paths the walk never lists or reads; an import into one is an error. |
 | `exceptions` | Exact executable entrypoints outside every zone. |
+| `bootstraps` | Exact application bootstrap paths (such as `src/index.ts`, `src/client/app.ts`) that assemble outer zones at startup; excluded as co-importers under `cohesion.narrow`. |
+| `entries` | Exact runtime entrypoints whose transitive export reach governs `R1:unreachable-export` (scope `unreachable-exports`); also excluded as co-importers under `cohesion.narrow`. |
 | `escapes.scope` | `all` holds the type escapes of every test file under a code root or legacy location, as debt keyed by the file (a claim proof's as proof debt); without it, only an entrypoint test's are held. Only `R1:type-escape` widens. |
+| `proofs.mode` | `property` requires independent claim proofs (outside browser/integration tests) to quantify over inputs with property-based checks (`R4:property-proof`, scope `property-proofs`). |
 | `stripped` | Relative `.mts`, `.cts` or `.ts` modules, each with a committed `.mjs`, `.cjs` or `.js` twin that is the module with its types stripped as Node strips them; `kit generate` writes the twins, and a twin that differs fails as `R3:stripped-module`. The check reads the module in its twin's place. |
 | `engines` | Temporary: `root` (the code measured, such as `src/core`), `map` (the page `kit generate` writes, such as `docs/engine-map.md`) and `topics` (each topic, by its file name without `.md`, mapped to its engine). `kit check` prints the share of files in one engine, the share with a dominant engine and the imports across engines; it never fails on them. Removed when the code moves to engine folders. |
 | `comments.platforms` | The platform names a `platform:` comment may name, such as `[iOS, Safari, Node]`. |
 | `limits.functionLines` | The most lines a named function's body may span; without it no function is measured. |
 | `measures` | A ceiling for each named measure, as `<name>: {ceiling: <whole number from zero>}`; a measured finding the baseline records nothing for is admitted while each of its measures is within its ceiling. |
+| `cohesion.importGroups` | When `true`, flags placed modules whose exports partition into 2+ disjoint importer groups (`R4:import-groups`, scope `import-groups`). |
+| `cohesion.internalIslands` | When `true`, strips exported dispatchers and flags placed readings or compositions whose private helpers split into 2+ disconnected components referencing disjoint non-primitive local runtime modules (`R4:internal-islands`, scope `internal-islands`). |
+| `cohesion.narrow` | When `true`, hardens `R4:disconnected-exports` by ignoring `bootstraps`/`entries` as co-importers and requiring overlapping field accesses when a shared project type has recorded field accesses (`R4:narrow-cohesion`, scope `narrow-cohesion`). |
+| `cohesion.singleTopic` | When `true`, flags placed non-core (`shell` or `substrate`) readings or compositions outside the proof root that serve live claims from 2+ distinct spec topic files (`R4:topic-spread`, scope `single-topic`). |
+| `compositions.mode` | `strict` enforces flat, effectful compositions: no composition-to-composition runtime edges (`R2:composition-edge`), no pure composition modules (`R1:pure-composition`), no shell producers (`R1:shell-producer`, scope `strict-compositions`), and no pure private helper functions inside non-producer compositions (`R1:pure-helper-in-composition`, scope `pure-composition-helpers`). |
 | `rules` | Rules switched off, each the rule's name mapped to `off` and the reason, such as `excerpt-cohesion: {off: <reason>}`; only `ungoverned-function` and `excerpt-cohesion` may be, and a switched-off rule reports no finding. The authority rules `native-authority` and `ambient-global` may instead be scoped to production code, as `native-authority: {tests: off, reason: <reason>}`: the rule then reports nothing on a test file (`<name>.test.<extension>`) and everything else as before. |
 | `pending` | Rows each naming a `claim` awaiting its proof, as `<topic file>:<anchor>`, or a `test` awaiting its claim's new anchor, as its path, and a nonempty `reason`, such as `- {claim: spec/proof.md:claims-have-one-home, reason: <reason>}`; its missing proof or unknown claim is reported as `Kit pending <key>: <reason>` and never fails, and a row whose finding is gone fails as `R3:paid-pending` until removed. |
 | `refinements` | Refinement constructors: rows each naming a relative `module` and its `export`, such as `- {module: src/core/primitives/row-id.ts, export: rowIdOf}`; a type assertion is allowed only in a registered constructor, producing its branded result past a runtime check of the value, and a test calls the constructor directly. A row repeating an earlier one is a configuration error. |
@@ -33,11 +41,24 @@ A config's YAML fence declares only these keys. Any other key, at any level, is 
 | `legacy-zones` | Rows of `zone` with either a `root` or a list of `files`, never both. |
 | `legacy-areas` | Spec files in an older claim grammar. |
 | `legacy-test-roots` | Test directories discovery still includes beside the proof root. |
-| `verify.checks`, `verify.tests` | The gate `kit verify` runs: whole-tree checks, each an `id` and a `command`, and the tests: one group, or a list of groups each taking the tests whose imports reach a module it lists in `reaching` or a module an adapter registers with a capability it lists in `capabilities`, or with neither the tests no earlier group took; a group is the `command` that runs one test file `{test}`, optionally writing its coverage into `{dir}`, for every test `under` a directory or a list of them. |
+| `verify.checks`, `verify.tests` | The gate `kit verify` runs: whole-tree checks, each an `id`, a `command`, and optional `after: tests` or `needs`; and test groups with optional `id` (for `--defer-group`), `contexts`, `command` (`{test}` or `{tests}`, optionally `{dir}` and `{provider}`), `under`, `reaching`, and `capabilities`. |
 | `verify.capacity`, `verify.tests[].capacity`, `verify.checks[].needs` | How much `kit verify` runs at once (a positive whole number, the machine's parallelism by default; a check or a test run alone takes one, a `{tests}` chunk half), how many of one group's commands run at once, and the checks a check waits to see pass first. |
 | `verify.tests[].chunk` | How many of a `{tests}` group's due tests one invocation runs, 64 by default. Due tests start heaviest first by their last pass's seconds. |
 | `verify.share` | A ref prefix on `origin`, such as `refs/kit-passes`, under which `kit verify` shares kept passes with every other clone. |
 | `verify.env` | Names of the environment variables that shape what a run proves, such as property-test run counts. Every pass is kept under their values, so a pass kept under other values is never reused. |
+
+## Unified CLI
+
+Kit exposes a single binary (`npx kit <command>`) that auto-detects `kit/config.md` and `kit/debt/legacy` from the current working directory (override with `--root`, `--config`, `--baseline`):
+
+- `npx kit init [--root <path>]` — scaffolds `kit/config.md`, `spec/terms.md`, and `kit/debt/legacy/.scopes` without overwriting existing files.
+- `npx kit check [--tighten] [--report] [--summary] [--fresh]` — runs the structural gate against the baseline.
+- `npx kit status` — shorthand for `kit check --summary`: prints findings grouped by rule and top offending files.
+- `npx kit verify [--fresh] [--plan] [--defer-group <id>] [--no-share]` — runs configured checks and tests with live progress and read-observation reuse.
+- `npx kit refs <path> [--hook]` — lists every spec claim and test naming a module.
+- `npx kit generate` — renders `generated` claim-table modules and `stripped` JS twins.
+- `npx kit consumers <dir>...` — runs this Kit against downstream app checkouts.
+
 
 An app's plain-Node scripts read the config the way the commands do through
 `src/substrate/compositions/configuration-runner.mjs`: `await configuration()` answers `kitConfig`,

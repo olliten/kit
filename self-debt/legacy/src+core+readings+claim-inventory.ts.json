@@ -1,0 +1,4 @@
+{
+  "R4:import-groups:src/core/readings/claim-inventory.ts:claimInventory": {},
+  "R4:import-groups:src/core/readings/claim-inventory.ts:claimMarkdown": {}
+}

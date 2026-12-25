@@ -94,16 +94,21 @@ export function authorityRecorder(
         const raw = runtime ? rawAccess(node) : null;
         if (raw !== null) access(node, raw);
       }
-      if (runtime && (ts.isPropertyAccessExpression(node) || ts.isElementAccessExpression(node))) {
-        const receiver = checker.getTypeAtLocation(node.expression);
-        const key = ts.isElementAccessExpression(node) ? checker.getTypeAtLocation(node.argumentExpression) : null;
-        const member = ts.isPropertyAccessExpression(node)
-          ? checker.getSymbolAtLocation(node.name)
-          : key?.isStringLiteral()
-            ? receiver.getProperty(key.value)
-            : undefined;
-        const authority = member === undefined ? [] : nativeMemberAuthority(member, receiver, node);
-        if (member !== undefined && (nativeMember(member) || authority.length > 0)) native(node, authority);
+      if (runtime && ts.isPropertyAccessExpression(node)) {
+        const member = checker.getSymbolAtLocation(node.name);
+        if (member !== undefined) {
+          const receiver = checker.getTypeAtLocation(node.expression);
+          const authority = nativeMemberAuthority(member, receiver, node);
+          if (nativeMember(member) || authority.length > 0) native(node, authority);
+        }
+      } else if (runtime && ts.isElementAccessExpression(node)) {
+        const key = checker.getTypeAtLocation(node.argumentExpression);
+        if (key.isStringLiteral()) {
+          const receiver = checker.getTypeAtLocation(node.expression);
+          const member = receiver.getProperty(key.value);
+          const authority = member === undefined ? [] : nativeMemberAuthority(member, receiver, node);
+          if (member !== undefined && (nativeMember(member) || authority.length > 0)) native(node, authority);
+        }
       }
       if (ts.isBindingElement(node) && ts.isIdentifier(node.name)) {
         const raw = rawAccess(node.name);

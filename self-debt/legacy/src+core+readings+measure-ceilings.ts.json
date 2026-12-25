@@ -1,3 +1,5 @@
 {
-  "R3:export-name:src/core/readings/measure-ceilings.ts": {}
+  "R3:export-name:src/core/readings/measure-ceilings.ts": {},
+  "R4:import-groups:src/core/readings/measure-ceilings.ts:aboveCeilings": {},
+  "R4:import-groups:src/core/readings/measure-ceilings.ts:configuredCeilings": {}
 }

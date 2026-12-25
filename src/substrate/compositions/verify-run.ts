@@ -272,9 +272,12 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
       if (text !== undefined) passes.push({ path: sharedPath(kindOf(check), heldKey(kept)), text });
       keptPasses.set(check.id, { kind: kindOf(check), key: heldKey(kept), text: text ?? JSON.stringify(kept), seconds: kept.seconds });
     }
-    reused += planned.filter((item) => item.reused !== undefined).length;
+    const reusedHere = planned.filter((item) => item.reused !== undefined).length;
+    reused += reusedHere;
     const due = planned.filter((item) => item.reused === undefined).map((item) => item.check);
     ran += due.length;
+    let settledHere = 0;
+    if (due.length > 0) processes.progress(`verify: ${reusedHere} reused, running ${due.length}...`);
     const namedIn = (directory: string): { name: string; text: string }[] =>
       textFiles.exists(directory)
         ? textFiles
@@ -525,6 +528,11 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
         }
       }
       textFiles.remove(scratch);
+      settledHere += checks.length - again.length;
+      if (due.length > 0 && checks.length - again.length > 0) {
+        const label = batch ? `${checks.length - again.length} tests` : (check?.id ?? "check");
+        processes.progress(`verify: ${settledHere}/${due.length} done (${label}${failures.size > 0 ? `, ${failures.size} failed` : ""})`);
+      }
       return again;
     };
     let used = 0;

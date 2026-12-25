@@ -1,0 +1,23 @@
+{
+  "R1:pure-helper-in-composition:src/substrate/compositions/project-facts.ts:byExportReach": {},
+  "R1:pure-helper-in-composition:src/substrate/compositions/project-facts.ts:byIdentity": {},
+  "R1:pure-helper-in-composition:src/substrate/compositions/project-facts.ts:byText": {},
+  "R1:pure-helper-in-composition:src/substrate/compositions/project-facts.ts:compareDiagnostics": {},
+  "R2:composition-edge:src/substrate/compositions/project-facts.ts:src/substrate/compositions/authority-recorder.ts": {},
+  "R2:composition-edge:src/substrate/compositions/project-facts.ts:src/substrate/compositions/behaviour-reading.ts": {},
+  "R2:composition-edge:src/substrate/compositions/project-facts.ts:src/substrate/compositions/cohesion-recorder.ts": {},
+  "R2:composition-edge:src/substrate/compositions/project-facts.ts:src/substrate/compositions/contract-reading.ts": {},
+  "R2:composition-edge:src/substrate/compositions/project-facts.ts:src/substrate/compositions/contract-recorder.ts": {},
+  "R2:composition-edge:src/substrate/compositions/project-facts.ts:src/substrate/compositions/escape-recorder.ts": {},
+  "R2:composition-edge:src/substrate/compositions/project-facts.ts:src/substrate/compositions/export-reach-recorder.ts": {},
+  "R2:composition-edge:src/substrate/compositions/project-facts.ts:src/substrate/compositions/fact-walk.ts": {},
+  "R2:composition-edge:src/substrate/compositions/project-facts.ts:src/substrate/compositions/function-recorder.ts": {},
+  "R2:composition-edge:src/substrate/compositions/project-facts.ts:src/substrate/compositions/import-recorder.ts": {},
+  "R2:composition-edge:src/substrate/compositions/project-facts.ts:src/substrate/compositions/native-reading.ts": {},
+  "R2:composition-edge:src/substrate/compositions/project-facts.ts:src/substrate/compositions/property-recorder.ts": {},
+  "R2:composition-edge:src/substrate/compositions/project-facts.ts:src/substrate/compositions/source-size.ts": {},
+  "R2:composition-edge:src/substrate/compositions/project-facts.ts:src/substrate/compositions/syntax-reading.ts": {},
+  "R2:composition-edge:src/substrate/compositions/project-facts.ts:src/substrate/compositions/term-recorder.ts": {},
+  "R2:composition-edge:src/substrate/compositions/project-facts.ts:src/substrate/compositions/test-reach.ts": {},
+  "R4:topic-spread:src/substrate/compositions/project-facts.ts": {}
+}

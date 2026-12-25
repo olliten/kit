@@ -5,8 +5,12 @@
   "type": "module",
   "engines": { "node": ">=22.18" },
   "description": "Checks how a TypeScript app's code is structured and proved against its spec.",
+  "bin": {
+    "kit": "./scripts/kit.mjs"
+  },
   "scripts": {
     "check": "node scripts/kit-check.mjs",
+    "status": "node scripts/kit.mjs status",
     "refs": "node scripts/kit-refs.mjs",
     "generate": "node scripts/kit-generate.mjs",
     "consumers": "node scripts/kit-consumers.mjs",
