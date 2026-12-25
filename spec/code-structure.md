@@ -160,7 +160,9 @@ compositions wire the others into behaviour.
   the package root owns every subpath. Other imports keep their own package contracts. A package an adapter
   declares in its `packages` is that adapter's to import: there the import grants the
   adapter's capability, and anywhere else, the core included, a runtime import of it is a finding even where a
-  package row declares it; a package no row declares stays a limit ({{import-authority}}). · {#declared-packages-stay-in-their-adapter}
+  package row declares it; a package no row declares stays a limit. Local non-code static asset imports whose
+  specifier ends with a suffix declared in `assets` (such as `.css`, `.json`, or `.lego?raw`; executable JS/TS
+  suffixes are rejected) carry zero capability ({{import-authority}}). · {#declared-packages-stay-in-their-adapter}
   - Implementation: {{package-contract}}, {{access-authority}}, {{global-authority}}, {{capability-context}}, {{authority-graph}}, {{zone-authority-check}}, {{zone-permission}}, {{finding}}, {{authority-recorder}}, {{import-recorder}}, {{fact-walk}}, {{compiler}}
   - Proof: {{recorded-authority}}, {{recorded-imports}}, {{project-snapshot}}
 - An effectful package contract may restrict runtime imports to selected named exports in actual declared
@@ -182,7 +184,8 @@ compositions wire the others into behaviour.
 - The core decides and a reading derives, so neither takes behaviour. An export of a core module or of a
   reading that takes a callable, an accessor or an object with operations, through a parameter, a writable
   property or a mutable collection, is a finding, unless that position is typed as a registered adapter's
-  contract or a port its operations return, whose capability the zone rules then check. Behaviour moves
+  contract or a port its operations return, whose capability the zone rules then check, or the module is a JSX
+  view projection in `shell/readings/*.tsx` or `*.jsx` accepting declarative UI callbacks. Behaviour moves
   freely only between the compositions and adapters of one zone, which share its permissions
   ({{behaviour-check}}, {{behaviour-reading}}). · {#core-and-readings-take-data}
   - Implementation: {{authority-graph}}, {{zone-authority-check}}, {{zone-permission}}, {{capability-context}}, {{finding}}, {{import-recorder}}, {{authority-recorder}}, {{contract-recorder}}, {{syntax-reading}}, {{contract-reading}}, {{fact-walk}}, {{compiler}}
@@ -194,7 +197,7 @@ compositions wire the others into behaviour.
   {{compiler}}). · {#only-adapters-construct-contracts}
   - Proof: {{recorded-contracts}}, {{project-snapshot}}, {{capability-context}}, {{zone-permission}}
 - A native handle or event handler stays authority: a reading or a core composition taking one is a finding. A host value type (`URL`, `URLSearchParams`, `TextEncoder`, `TextDecoder`) is data, and the
-  host function it is handed to, such as `fetch`, stays authority ({{authority-graph}}, {{zone-authority-check}}). · {#native-handles-stay-in-adapters}
+  host function it is handed to, such as `fetch`, stays authority; in JSX files, read-only data property reads on a React `SyntheticEvent`'s `target` or `currentTarget` turn user input into data without granting DOM mutation or method authority ({{authority-graph}}, {{zone-authority-check}}). · {#native-handles-stay-in-adapters}
   - Implementation: {{package-contract}}, {{access-authority}}, {{global-authority}}, {{import-authority}}, {{capability-context}}, {{edge-check}}, {{dependency-check}}, {{behaviour-check}}, {{zone-permission}}, {{finding}}, {{authority-recorder}}, {{import-recorder}}, {{contract-recorder}}, {{fact-walk}}, {{compiler}}
   - Proof: {{recorded-authority}}, {{recorded-imports}}, {{recorded-contracts}}, {{project-snapshot}}
 - A native capability contract is usable in an outer zone only when both its host boundary and its

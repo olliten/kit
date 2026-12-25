@@ -224,7 +224,7 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
         if (ts.isSourceFile(declaration) && !declaration.isDeclarationFile) targets.add(local(declaration.fileName));
     for (const reference of sf.referencedFiles) {
       const named = resolve(dirname(sf.fileName), reference.fileName);
-      const target = [named, `${named}.ts`, `${named}.d.ts`].map((path) => program.getSourceFile(path)).find((each) => each !== undefined);
+      const target = [named, `${named}.ts`, `${named}.tsx`, `${named}.d.ts`].map((path) => program.getSourceFile(path)).find((each) => each !== undefined);
       if (target !== undefined && !target.isDeclarationFile) targets.add(local(target.fileName));
     }
     edges.set(local(sf.fileName), [...targets]);

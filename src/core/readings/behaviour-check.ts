@@ -14,7 +14,13 @@ export function behaviourCheck(snapshot: Snapshot): BehaviourFinding[] {
   const findings = new Map<string, BehaviourFinding>();
   for (const symbol of (snapshot.compiler?.projects ?? []).flatMap((project) => project.exports)) {
     const at = placementOf(symbol.file, srcRoot, layerNames);
-    if (symbol.acceptsBehaviour !== true || !at.placed || (at.zone !== "core" && at.layer !== "readings")) continue;
+    if (
+      symbol.acceptsBehaviour !== true ||
+      !at.placed ||
+      (at.zone !== "core" && at.layer !== "readings") ||
+      (at.zone === "shell" && at.layer === "readings" && /\.[jt]sx$/.test(symbol.file))
+    )
+      continue;
     const item = {
       ...finding(
         "R1",

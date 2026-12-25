@@ -94,9 +94,34 @@ export function authorityRecorder(
         const raw = runtime ? rawAccess(node) : null;
         if (raw !== null) access(node, raw);
       }
+      const isReactEventDataRead = (expr: ts.PropertyAccessExpression, member: ts.Symbol): boolean => {
+        if (!/\.[jt]sx$/.test(sf.fileName) || nativeMember(member)) return false;
+        const parent = expr.parent;
+        if (
+          (ts.isBinaryExpression(parent) &&
+            parent.left === expr &&
+            parent.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+            parent.operatorToken.kind <= ts.SyntaxKind.LastAssignment) ||
+          ((ts.isPrefixUnaryExpression(parent) || ts.isPostfixUnaryExpression(parent)) &&
+            (parent.operator === ts.SyntaxKind.PlusPlusToken || parent.operator === ts.SyntaxKind.MinusMinusToken))
+        )
+          return false;
+        if (
+          !ts.isPropertyAccessExpression(expr.expression) ||
+          (expr.expression.name.text !== "target" && expr.expression.name.text !== "currentTarget")
+        )
+          return false;
+        const eventType = checker.getTypeAtLocation(expr.expression.expression);
+        const eventSymbol = eventType.aliasSymbol ?? eventType.symbol;
+        return (
+          eventSymbol?.declarations?.some((decl) =>
+            /(?:^|\/)node_modules\/@types\/react\//.test(decl.getSourceFile().fileName),
+          ) === true
+        );
+      };
       if (runtime && ts.isPropertyAccessExpression(node)) {
         const member = checker.getSymbolAtLocation(node.name);
-        if (member !== undefined) {
+        if (member !== undefined && !isReactEventDataRead(node, member)) {
           const receiver = checker.getTypeAtLocation(node.expression);
           const authority = nativeMemberAuthority(member, receiver, node);
           if (nativeMember(member) || authority.length > 0) native(node, authority);
@@ -142,6 +167,15 @@ export function authorityRecorder(
           ["Date", "Math", "Reflect"].includes(globalName(node.expression) ?? ""))
       )
         access(node, "dynamic");
+      const nonGlobalIdentifier = (id: ts.Identifier): boolean =>
+        (ts.isPropertyAccessExpression(id.parent) && id.parent.name === id) ||
+        (ts.isPropertyAssignment(id.parent) && id.parent.name === id) ||
+        (ts.isBindingElement(id.parent) && id.parent.propertyName === id) ||
+        (ts.isJsxAttribute(id.parent) && id.parent.name === id) ||
+        (ts.isJsxClosingElement(id.parent) && id.parent.tagName === id) ||
+        ((ts.isJsxOpeningElement(id.parent) || ts.isJsxSelfClosingElement(id.parent)) &&
+          id.parent.tagName === id &&
+          /^[a-z]/.test(id.text));
       if (ts.isIdentifier(node)) {
         if (
           runtime &&
@@ -149,44 +183,42 @@ export function authorityRecorder(
           rawAccess(node) === "dynamic"
         )
           access(node, "dynamic");
-        const symbol = checker.getSymbolAtLocation(node);
-        const declaration = symbol?.declarations?.find((d) => d.getSourceFile().isDeclarationFile);
-        if (
-          declaration !== undefined &&
-          !(ts.isPropertyAccessExpression(node.parent) && node.parent.name === node) &&
-          !(ts.isPropertyAssignment(node.parent) && node.parent.name === node)
-        ) {
-          const type = checker.getTypeAtLocation(node);
-          const returned =
-            ts.isFunctionDeclaration(declaration) && nativeLibrary(declaration)
-              ? type
-                  .getCallSignatures()
-                  .flatMap((signature) => nativeAuthorityOf(checker.getReturnTypeOfSignature(signature)))
-              : [];
-          const reached =
-            ts.isPropertyAccessExpression(node.parent) && node.parent.expression === node ? node.parent.name.text : null;
-          const windowAuthority =
-            nativeLibrary(declaration) && !workerGlobals.has(node.text) ? [windowRoot(declaration)] : [];
-          const selection = selectionOf(node);
-          globals.push({
-            file: path,
-            name: node.text,
-            start: node.getStart(sf),
-            declarationFile: local(declaration.getSourceFile().fileName),
-            runtime,
-            ...(selection === undefined ? {} : { selection }),
-            nativeAuthority: [
-              ...new Map(
-                [...nativeAuthorityOf(type), ...returned, ...windowAuthority].map((authority) => [
-                  `${authority.root.file}:${authority.root.name}`,
-                  authority,
-                ]),
-              ).values(),
-            ],
-            ...(hostValue(symbol) && (reached === null || reached === "prototype" || VALUE_STATICS.includes(reached))
-              ? { value: true }
-              : {}),
-          });
+        if (!nonGlobalIdentifier(node)) {
+          const symbol = checker.getSymbolAtLocation(node);
+          const declaration = symbol?.declarations?.find((d) => d.getSourceFile().isDeclarationFile);
+          if (declaration !== undefined) {
+            const type = checker.getTypeAtLocation(node);
+            const returned =
+              ts.isFunctionDeclaration(declaration) && nativeLibrary(declaration)
+                ? type
+                    .getCallSignatures()
+                    .flatMap((signature) => nativeAuthorityOf(checker.getReturnTypeOfSignature(signature)))
+                : [];
+            const reached =
+              ts.isPropertyAccessExpression(node.parent) && node.parent.expression === node ? node.parent.name.text : null;
+            const windowAuthority =
+              nativeLibrary(declaration) && !workerGlobals.has(node.text) ? [windowRoot(declaration)] : [];
+            const selection = selectionOf(node);
+            globals.push({
+              file: path,
+              name: node.text,
+              start: node.getStart(sf),
+              declarationFile: local(declaration.getSourceFile().fileName),
+              runtime,
+              ...(selection === undefined ? {} : { selection }),
+              nativeAuthority: [
+                ...new Map(
+                  [...nativeAuthorityOf(type), ...returned, ...windowAuthority].map((authority) => [
+                    `${authority.root.file}:${authority.root.name}`,
+                    authority,
+                  ]),
+                ).values(),
+              ],
+              ...(hostValue(symbol) && (reached === null || reached === "prototype" || VALUE_STATICS.includes(reached))
+                ? { value: true }
+                : {}),
+            });
+          }
         }
       }
       if (ts.isPropertyAccessExpression(node)) {

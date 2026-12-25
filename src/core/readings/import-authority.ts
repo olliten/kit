@@ -64,6 +64,7 @@ export function importAuthority(snapshot: Snapshot, context: CapabilityContext):
           ),
         );
     } else if (declaration !== undefined && !local) grant(edge.file, declaration.capabilities);
+    else if (local && snapshot.config.assets?.some((suffix) => edge.specifier.endsWith(suffix)) === true) continue;
     else
       findings.push(
         capabilityLimit(
