@@ -145,15 +145,37 @@ test("branchGovernance flags unhit and incidentally-hit branches as R4:ungoverne
   expect(branchGovernance(snapshot(false), runs)).toEqual([]);
   const staticFindings = branchGovernance(snapshot(true), runs);
   expect(staticFindings.map((item) => item.debtKey)).toEqual([
-    `R4:ungoverned-branch:${module}:2:0:1`,
-    `R4:ungoverned-branch:${module}:2:1:0`,
+    `R4:ungoverned-branch:${module}:allow+1:0:1`,
+    `R4:ungoverned-branch:${module}:allow+1:1:0`,
   ]);
   expect(staticFindings[0]?.fix).toContain("don't name this module");
 
   const runtimeFindings = branchGovernance(snapshot(true, "runtime"), runs);
   expect(runtimeFindings.map((item) => item.debtKey)).toEqual([
-    `R4:ungoverned-branch:${module}:2:1:0`,
+    `R4:ungoverned-branch:${module}:allow+1:1:0`,
   ]);
+
+  const shiftedSource = "\n\n\n\n\n" + source;
+  const shiftedFacts = recordedFunctions({ [module]: shiftedSource });
+  const shiftedBase = projectSnapshot(shiftedFacts);
+  const shiftedSnap: Snapshot = {
+    ...snapshot(true, "runtime"),
+    ...(shiftedBase.compiler === undefined ? {} : { compiler: shiftedBase.compiler }),
+  };
+  const shiftedRuns: Runs = {
+    tests: {
+      "oracle/auth/guard-checks.test.ts": { [module]: ["allow@6"] },
+      "oracle/auth/other-claim.test.ts": { [module]: ["allow@6"] },
+    },
+    branches: {
+      "oracle/auth/guard-checks.test.ts": { [module]: { hit: ["7:0:0"], missed: ["7:0:1", "7:1:0"] } },
+      "oracle/auth/other-claim.test.ts": { [module]: { hit: ["7:0:1"], missed: ["7:0:0", "7:1:0"] } },
+    },
+    ...(runs.contexts === undefined ? {} : { contexts: runs.contexts }),
+  };
+  expect(branchGovernance(shiftedSnap, shiftedRuns).map((item) => item.debtKey)).toEqual(
+    runtimeFindings.map((item) => item.debtKey),
+  );
 });
 
 test("proofs.branches and rules.ungoverned-branch configure scope adoption and gate checks", () => {
@@ -163,7 +185,7 @@ test("proofs.branches and rules.ungoverned-branch configure scope adoption and g
   );
   expect(cfg.proofs?.branches).toBe(true);
   expect(enforcedScopes(cfg)).toContain("ungoverned-branch");
-  expect(scopeOf(`R4:ungoverned-branch:${module}:2:0:1`, cfg)).toBe("ungoverned-branch");
+  expect(scopeOf(`R4:ungoverned-branch:${module}:allow+1:0:1`, cfg)).toBe("ungoverned-branch");
 
   const offCfg = configuredKit(
     DEFAULT_CONFIG,
@@ -186,5 +208,5 @@ test("proofs.branches and rules.ungoverned-branch configure scope adoption and g
     },
     snap.config,
   );
-  expect(gated.findings.some((f) => f.debtKey === `R4:ungoverned-branch:${module}:2:0:1`)).toBe(true);
+  expect(gated.findings.some((f) => f.debtKey === `R4:ungoverned-branch:${module}:allow+1:0:1`)).toBe(true);
 });

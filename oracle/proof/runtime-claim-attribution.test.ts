@@ -73,7 +73,7 @@ test("runtime attribution omits manual Implementation checks while enforcing fun
   expect(keys.some((k) => k.startsWith("R4:unreached-module:"))).toBe(false);
   expect(keys.some((k) => k.startsWith("R4:proof-scope:"))).toBe(false);
   expect(keys).toContain(`R4:ungoverned-function:${module}:unused`);
-  expect(keys).toContain(`R4:ungoverned-branch:${module}:2:0:1`);
+  expect(keys).toContain(`R4:ungoverned-branch:${module}:price+1:0:1`);
 
   const withEntry: Snapshot = {
     ...snap,
