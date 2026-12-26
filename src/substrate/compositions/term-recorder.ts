@@ -120,8 +120,7 @@ export function termRecorder({ checker, config }: ProgramScope, { literal, annot
         if (
           collectParameters &&
           ts.isVariableStatement(statement) &&
-          (statement.declarationList.flags & ts.NodeFlags.Const) !== 0 &&
-          (ts.getModifiers(statement)?.some((modifier) => modifier.kind === ts.SyntaxKind.ExportKeyword) ?? false)
+          (statement.declarationList.flags & ts.NodeFlags.Const) !== 0
         ) {
           for (const declaration of statement.declarationList.declarations) {
             if (ts.isIdentifier(declaration.name) && declaration.initializer !== undefined)

@@ -32,7 +32,7 @@ test("proofs.parameters configures schema, kitConfig, and undocumented-parameter
   ).toThrow("Declare proofs.parameters as true or false.");
 });
 
-test("documented primitives parameters pass via literal, separator, and SI/IEC unit equivalences", () => {
+test("documented parameters pass across all placed layers via literal, separator, and SI/IEC unit equivalences", () => {
   const snapshot = sourceFixture(
     {
       "src/core/primitives/limits.ts": [
@@ -40,7 +40,7 @@ test("documented primitives parameters pass via literal, separator, and SI/IEC u
         "export const TRIVIAL_ONE = 1;",
         "export const TRIVIAL_NEG_ONE = -1;",
         "export const TRIVIAL_TWO = 2;",
-        "const PRIVATE_NUMBER = 9999;",
+        "const UNEXPORTED_TRIVIAL = 2;",
         "export const MAX_RETRIES = 7;",
         "export const MIN_SCORE = -15;",
         "export const SCALE_FACTOR = 0.75;",
@@ -57,18 +57,33 @@ test("documented primitives parameters pass via literal, separator, and SI/IEC u
         "export const REFRESH_INTERVAL_SEC = 300;",
         "export const TOKEN_LIFETIME_SEC = 7200;",
         "export const ARCHIVE_RETENTION_SEC = 259200;",
-        "export const LIMITS = {",
+        "export const LIMITS = Object.freeze({",
         "  minHeaderBytes: 512,",
         "  decimalChunkBytes: 4_000,",
         "  binaryChunkBytes: 4_096,",
         "  decimalUploadBytes: 2_000_000,",
         "  binaryUploadBytes: 2 * 1024 * 1024,",
-        "} as const;",
-        "export function helper(): number { return PRIVATE_NUMBER; }",
+        "});",
+        "export function helper(base: number): number {",
+        "  const LOCAL_STEP = 9999;",
+        "  for (let i = 0; i < 42; i++) {",
+        "    const LOOP_LOCAL = 8888;",
+        "    base += LOOP_LOCAL;",
+        "  }",
+        "  return base + LOCAL_STEP + UNEXPORTED_TRIVIAL;",
+        "}",
+        "const COMPUTED_AT_RUNTIME = helper(3) + 1234;",
+        "export const USED_COMPUTED = COMPUTED_AT_RUNTIME;",
         "",
       ].join("\n"),
       "src/core/readings/internal.ts": [
-        "export const READING_MAGIC = 424242;",
+        "const COOLDOWN_MS = 300_000;",
+        "export function cooldown(): number { return COOLDOWN_MS; }",
+        "",
+      ].join("\n"),
+      "src/core/compositions/port.ts": [
+        "const PORT_ONLY_INTERNAL = 54321;",
+        "export function portValue(): number { return PORT_ONLY_INTERNAL; }",
         "",
       ].join("\n"),
       "oracle/core/primitives/fixture-limits.ts": [
@@ -89,7 +104,7 @@ test("documented primitives parameters pass via literal, separator, and SI/IEC u
     },
     {
       srcRoot: ["src", "oracle"],
-      proofs: { parameters: true },
+      proofs: { parameters: true, ports: ["src/core/compositions/port.ts"] },
     },
   );
 
@@ -145,6 +160,8 @@ test("undocumented primitives parameters emit R4:undocumented-parameter and igno
     expect(item.status).toBe("violation");
     expect(item.blocking).toBe(true);
     expect(item.limit).toBe("");
+    expect(item.fix).toContain("is not documented in any topic under spec:");
+    expect(item.fix).not.toContain("hardcoded outside primitives");
   }
 
   const gated = gate(snapshot, snapshot.config);
@@ -159,4 +176,94 @@ test("undocumented primitives parameters emit R4:undocumented-parameter and igno
       item.debtKey.startsWith("R4:undocumented-parameter:"),
     ),
   ).toEqual([]);
+});
+
+test("unexported top-level numeric constants outside primitives are flagged until documented while locals and trivial values are ignored", () => {
+  const files = {
+    "src/core/readings/retry-policy.ts": [
+      "const TRIVIAL_A = 0;",
+      "const TRIVIAL_B = 1;",
+      "const TRIVIAL_C = -1;",
+      "const TRIVIAL_D = 2;",
+      "const COOLDOWN_MS = 300_000;",
+      "export function nextAttempt(attempt: number): number {",
+      "  const LOCAL_BIAS = 42;",
+      "  return attempt + LOCAL_BIAS + COOLDOWN_MS + TRIVIAL_A + TRIVIAL_B + TRIVIAL_C + TRIVIAL_D;",
+      "}",
+      "",
+    ].join("\n"),
+    "src/core/compositions/scheduler.ts": [
+      "const WINDOW_MS = 5 * 60 * 1000;",
+      "const WEIGHTS = Object.freeze({ burst: 15 });",
+      "export function budget(): number { return WINDOW_MS + WEIGHTS.burst; }",
+      "",
+    ].join("\n"),
+    "src/substrate/adapters/transport.ts": [
+      "const MAX_PAYLOAD_BYTES = 65_536;",
+      "export function maxPayload(): number { return MAX_PAYLOAD_BYTES; }",
+      "",
+    ].join("\n"),
+  };
+
+  const undocumented = sourceFixture(
+    {
+      ...files,
+      "spec/runtime.md": "# Runtime\n\nNo timing or size values listed yet.\n\n- Scheduling runs predictably. · {#scheduling}\n",
+    },
+    {
+      srcRoot: "src",
+      proofs: { parameters: true },
+    },
+  );
+
+  const findings = parameterGovernance(undocumented);
+  expect(findings.map((item) => item.debtKey)).toEqual([
+    "R4:undocumented-parameter:src/core/compositions/scheduler.ts:WEIGHTS.burst",
+    "R4:undocumented-parameter:src/core/compositions/scheduler.ts:WINDOW_MS",
+    "R4:undocumented-parameter:src/core/readings/retry-policy.ts:COOLDOWN_MS",
+    "R4:undocumented-parameter:src/substrate/adapters/transport.ts:MAX_PAYLOAD_BYTES",
+  ]);
+  for (const item of findings) {
+    expect(item.fix).toContain(
+      "is hardcoded outside primitives and not documented in any topic under spec: move behavioral parameters to primitives as data and document its value (or unit-equivalent) in a topic spec, or remove the constant.",
+    );
+  }
+
+  const documentedByUnit = sourceFixture(
+    {
+      ...files,
+      "spec/runtime.md": [
+        "# Runtime",
+        "",
+        "Runtime parameters are explicit.",
+        "",
+        "- Cooldown and scheduling window last 5 min, burst weight is 15, and max payload is 64 KiB. · {#scheduling}",
+        "",
+      ].join("\n"),
+    },
+    {
+      srcRoot: "src",
+      proofs: { parameters: true },
+    },
+  );
+  expect(parameterGovernance(documentedByUnit)).toEqual([]);
+
+  const documentedByLiteral = sourceFixture(
+    {
+      ...files,
+      "spec/runtime.md": [
+        "# Runtime",
+        "",
+        "Runtime parameters are explicit.",
+        "",
+        "- Cooldown is 300_000, burst weight is 15, and max payload is 65,536. · {#scheduling}",
+        "",
+      ].join("\n"),
+    },
+    {
+      srcRoot: "src",
+      proofs: { parameters: true },
+    },
+  );
+  expect(parameterGovernance(documentedByLiteral)).toEqual([]);
 });

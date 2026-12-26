@@ -397,7 +397,7 @@
   - Role: derived
   - Zone: core
   - From: {{default-config}}
-- **parameter-governance** — debt from non-trivial exported numeric parameter constants in placed primitives modules whose value or SI/IEC unit equivalent does not appear in any topic specification.
+- **parameter-governance** — debt from non-trivial top-level numeric parameter constants in placed non-proof modules outside declared `proofs.ports` whose value or SI/IEC unit equivalent does not appear in any topic specification.
   - Role: derived
   - Zone: core
   - From: {{finding}}, {{placement-of}}, {{snapshot}}
