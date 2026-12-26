@@ -1,7 +1,8 @@
 import type { CompilerFacts } from "../primitives/compiler-facts.js";
 import type { KitConfig } from "../primitives/default-config.js";
 import type { SnapshotFile } from "../primitives/file.js";
-import { coverageReport } from "./coverage-report.js";
+import type { BranchHits } from "../primitives/runs.js";
+import { coverageBranches, coverageReport } from "./coverage-report.js";
 import { placementOf } from "./placement-of.js";
 import { twinOf } from "./stripped-check.js";
 
@@ -53,7 +54,11 @@ export function testRuns(
   { srcRoot, layerNames, stripped = [] }: Pick<KitConfig, "srcRoot" | "layerNames" | "stripped">,
   functions: readonly NamedFunction[] = [],
   texts: ReadonlyMap<string, string> = new Map(),
-): { readonly test: string; readonly ran: Readonly<Record<string, readonly string[]>> }[] {
+): {
+  readonly test: string;
+  readonly ran: Readonly<Record<string, readonly string[]>>;
+  readonly branches?: Readonly<Record<string, BranchHits>>;
+}[] {
   const placed = new Set(
     files.filter((file) => file.type === "source" && placementOf(file.path, srcRoot, layerNames).placed).map((file) => file.path),
   );
@@ -73,10 +78,35 @@ export function testRuns(
       const add = (module: string, key: string): void => {
         if (placed.has(module)) modules.set(module, new Set([...(modules.get(module) ?? []), key]));
       };
+      const branchMap = new Map<string, { readonly hit: Set<string>; readonly missed: Set<string> }>();
       for (const report of lcov.flatMap(coverageReport))
         for (const fn of report.functions) if (fn.count > 0) add(local(report.file), `${fn.name}@${fn.line}`);
+      for (const report of lcov.flatMap(coverageBranches)) {
+        const module = local(report.file);
+        if (!placed.has(module)) continue;
+        const entry = branchMap.get(module) ?? { hit: new Set<string>(), missed: new Set<string>() };
+        for (const key of report.hit) {
+          entry.hit.add(key);
+          entry.missed.delete(key);
+        }
+        for (const key of report.missed) if (!entry.hit.has(key)) entry.missed.add(key);
+        branchMap.set(module, entry);
+      }
       for (const text of v8) for (const [module, keys] of rawRuns(text, local, texts, named)) for (const key of keys) add(module, key);
       const ran = [...modules].filter(([, keys]) => keys.size > 0).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-      return { test, ran: Object.fromEntries(ran.map(([module, keys]) => [module, [...keys].sort()])) };
+      const branches = [...branchMap]
+        .filter(([, entry]) => entry.hit.size > 0 || entry.missed.size > 0)
+        .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
+      return {
+        test,
+        ran: Object.fromEntries(ran.map(([module, keys]) => [module, [...keys].sort()])),
+        ...(branches.length === 0
+          ? {}
+          : {
+              branches: Object.fromEntries(
+                branches.map(([module, entry]) => [module, { hit: [...entry.hit].sort(), missed: [...entry.missed].sort() }]),
+              ),
+            }),
+      };
     });
 }

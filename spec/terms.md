@@ -145,6 +145,10 @@
   - Role: derived
   - Zone: core
   - From: {{claim-proof-binder}}, {{finding}}, {{module-references}}, {{snapshot}}
+- **branch-governance** — debt from the recorded LCOV branches of a placed module that no qualifying independent claim proof runs.
+  - Role: derived
+  - Zone: core
+  - From: {{finding}}, {{independent-runs}}, {{placement-of}}, {{proof-reach}}, {{runs}}, {{snapshot}}
 - **browser-function-evidence** — Decodes supplied source maps and attributes invoked browser functions to the compiler's original function spans, retaining incomplete mappings.
   - Role: derived
   - Zone: core
@@ -401,6 +405,10 @@
   - Role: derived
   - Zone: core
   - From: {{layer}}, {{zone}}
+- **port-boundary** — debt from proof code importing internal non-proof code outside declared `proofs.ports`.
+  - Role: derived
+  - Zone: core
+  - From: {{finding}}, {{placement-of}}, {{snapshot}}
 - **project-snapshot** — a snapshot of one strict compiler project holding only the given facts, for a check proved on what it reads.
   - Role: derived
   - Zone: core
@@ -520,7 +528,7 @@
 - **test-runs** — what each test ran, from its coverage reports: the named functions of each placed module.
   - Role: derived
   - Zone: core
-  - From: {{compiler-facts}}, {{coverage-report}}, {{default-config}}, {{file}}, {{placement-of}}, {{stripped-check}}
+  - From: {{compiler-facts}}, {{coverage-report}}, {{default-config}}, {{file}}, {{placement-of}}, {{runs}}, {{stripped-check}}
 - **topic-shape** — the check that a topic is a title, a short intro, then only section headings and claims with optional module relationships.
   - Role: derived
   - Zone: core
@@ -707,7 +715,7 @@
 - **gate** — the workflow that runs every rule on one snapshot and gathers what the ratchet judges.
   - Role: composition
   - Zone: core
-  - Of: {{capability-check}}, {{capability-context}}, {{claim-cohesion}}, {{claim-proof-binder}}, {{claim-states}}, {{comment-check}}, {{comment-debt}}, {{composition-discipline}}, {{export-groups}}, {{export-name-check}}, {{default-config}}, {{dependency-exclusions}}, {{entry-reach}}, {{stripped-check}}, {{finding}}, {{forwarder-check}}, {{function-size}}, {{generated-check}}, {{handover-check}}, {{internal-islands}}, {{layout-check}}, {{legacy-size}}, {{module-cohesion}}, {{module-references}}, {{name-check}}, {{narrow-cohesion}}, {{pending-claims}}, {{placement-of}}, {{proof-reach}}, {{proof-scope}}, {{property-proofs}}, {{reading-fanout}}, {{excerpt-cohesion}}, {{function-governance}}, {{ratchet}}, {{rule-switch}}, {{semantic-references}}, {{snapshot}}, {{term-model}}, {{term-order}}, {{topic-shape}}, {{topic-spread}}
+  - Of: {{branch-governance}}, {{capability-check}}, {{capability-context}}, {{claim-cohesion}}, {{claim-proof-binder}}, {{claim-states}}, {{comment-check}}, {{comment-debt}}, {{composition-discipline}}, {{export-groups}}, {{export-name-check}}, {{default-config}}, {{dependency-exclusions}}, {{entry-reach}}, {{stripped-check}}, {{finding}}, {{forwarder-check}}, {{function-size}}, {{generated-check}}, {{handover-check}}, {{internal-islands}}, {{layout-check}}, {{legacy-size}}, {{module-cohesion}}, {{module-references}}, {{name-check}}, {{narrow-cohesion}}, {{pending-claims}}, {{placement-of}}, {{port-boundary}}, {{proof-reach}}, {{proof-scope}}, {{property-proofs}}, {{reading-fanout}}, {{excerpt-cohesion}}, {{function-governance}}, {{ratchet}}, {{rule-switch}}, {{semantic-references}}, {{snapshot}}, {{term-model}}, {{term-order}}, {{topic-shape}}, {{topic-spread}}
 - **generate-run** — the `kit generate` workflow: write each generated module from its claim's rows, rewriting only what differs, and name each module it cannot render.
   - Role: composition
   - Zone: substrate

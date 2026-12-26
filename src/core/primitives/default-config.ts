@@ -44,7 +44,12 @@ export interface KitConfig {
   readonly comments?: { readonly platforms: readonly string[] };
   readonly engines?: { readonly root: string; readonly map: string; readonly topics: Readonly<Record<string, string>> };
   readonly escapes?: { readonly scope: "all" };
-  readonly proofs?: { readonly mode: "property" };
+  readonly proofs?: {
+    readonly mode?: "property";
+    readonly branches?: boolean;
+    readonly attribution?: "runtime";
+    readonly ports?: readonly string[];
+  };
   readonly stripped?: readonly string[];
   readonly verify?: {
     readonly checks: readonly {
@@ -105,7 +110,7 @@ export interface TestGroup {
   readonly chunk?: number;
 }
 
-export type RunRule = "ungoverned-function" | "excerpt-cohesion";
+export type RunRule = "ungoverned-function" | "ungoverned-branch" | "excerpt-cohesion";
 
 export type RunRuleSetting =
   | { readonly off: string }

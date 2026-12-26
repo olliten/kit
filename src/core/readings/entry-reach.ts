@@ -192,6 +192,7 @@ export function entryReach(snapshot: Snapshot): EntryReachFinding[] {
   const pendingClaims = new Set(
     (pending ?? []).flatMap((row) => ("claim" in row ? [row.claim] : [])),
   );
+  const runtimeAttribution = snapshot.config.proofs?.attribution === "runtime";
   const homes = moduleHomes(snapshot);
   const liveModules = new Set<string>();
   for (const claim of snapshot.claims ?? []) {
@@ -204,7 +205,7 @@ export function entryReach(snapshot: Snapshot): EntryReachFinding[] {
     const at = placementOf(file.path, srcRoot, layerNames);
     if (!at.placed) continue;
     if (isProof(file.path)) continue;
-    if (!liveModules.has(file.path)) continue;
+    if (!runtimeAttribution && !liveModules.has(file.path)) continue;
     const canonFile = canonical(file.path);
     if (compiled.has(canonFile) && !runtimeFiles.has(canonFile)) continue;
     if (!reached.has(canonFile)) {
