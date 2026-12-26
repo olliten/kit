@@ -23,6 +23,7 @@ export interface FileFacts {
   readonly exportReach?: Project["exportReach"];
   readonly propertyTests?: Project["propertyTests"];
   readonly portTypes?: Project["portTypes"];
+  readonly parameterConstants?: Project["parameterConstants"];
   readonly size: SourceSize | null;
 }
 

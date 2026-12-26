@@ -30,6 +30,12 @@ export interface ExportTypeFieldFact {
   readonly field: string;
 }
 
+export interface ParameterConstantFact {
+  readonly file: string;
+  readonly name: string;
+  readonly value: number;
+}
+
 export interface CompilerFacts {
   readonly version: string;
   readonly projects: readonly {
@@ -180,5 +186,6 @@ export interface CompilerFacts {
       readonly singleRun: boolean;
     }[];
     readonly portTypes?: readonly { readonly file: string; readonly name: string }[];
+    readonly parameterConstants?: readonly ParameterConstantFact[];
   }[];
 }

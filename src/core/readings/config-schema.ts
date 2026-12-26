@@ -19,7 +19,7 @@ const CONFIG_KEYS: Keys = {
   comments: { keys: { platforms: null } },
   engines: { keys: { root: null, map: null, topics: null } },
   escapes: { keys: { scope: null } },
-  proofs: { keys: { mode: null, branches: null, attribution: null, ports: null } },
+  proofs: { keys: { mode: null, branches: null, attribution: null, ports: null, parameters: null } },
   stripped: null,
   "legacy-zones": { rows: { zone: null, root: null, files: null } },
   "legacy-test-roots": null,
