@@ -41,3 +41,33 @@ export function coverageReport(text: string): CoveredFile[] {
 export function ranLines(text: string): { readonly file: string; readonly lines: readonly number[] }[] {
   return lcovFunctions(text).map(({ file, functions }) => ({ file, lines: functions.filter((fn) => fn.count > 0).map((fn) => fn.line) }));
 }
+
+export function coverageBranches(text: string): { readonly file: string; readonly hit: readonly string[]; readonly missed: readonly string[] }[] {
+  const files: { file: string; hit: string[]; missed: string[] }[] = [];
+  let file: string | null = null;
+  let hit = new Set<string>();
+  let missed = new Set<string>();
+  for (const line of text.split(/\r?\n/)) {
+    if (line.startsWith("SF:")) {
+      file = line.slice(3).trim();
+      hit = new Set();
+      missed = new Set();
+    } else if (line.startsWith("BRDA:") && file !== null) {
+      const match = /^BRDA:(\d+),(\d+),([^,]+),(.+)$/.exec(line);
+      if (match?.[1] !== undefined && match[2] !== undefined && match[3] !== undefined && match[4] !== undefined) {
+        const key = `${match[1]}:${match[2]}:${match[3]}`;
+        const hits = Number(match[4]);
+        if (Number.isFinite(hits) && hits > 0) {
+          hit.add(key);
+          missed.delete(key);
+        } else if (!hit.has(key)) {
+          missed.add(key);
+        }
+      }
+    } else if (line === "end_of_record" && file !== null) {
+      if (hit.size > 0 || missed.size > 0) files.push({ file, hit: [...hit].sort(), missed: [...missed].sort() });
+      file = null;
+    }
+  }
+  return files;
+}

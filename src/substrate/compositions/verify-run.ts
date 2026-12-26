@@ -415,7 +415,15 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
           check.test !== undefined && check.records === true && code !== undefined
             ? testRuns([{ test: check.test, lcov, v8: ownV8 }], code.files, root, loaded.config, code.functions, code.texts)[0]
             : undefined;
-        const kept: Verdict = report === undefined ? verdict : { ...verdict, ran: report.ran, execution: executionContext(uses, ownV8, root, runtimeOf(check.line, runtime, scripts), supplemental) };
+        const kept: Verdict =
+          report === undefined
+            ? verdict
+            : {
+                ...verdict,
+                ran: report.ran,
+                ...(report.branches === undefined ? {} : { branches: report.branches }),
+                execution: executionContext(uses, ownV8, root, runtimeOf(check.line, runtime, scripts), supplemental),
+              };
         if (check.test !== undefined) invocation[check.test] = { command: check.line, verdict: kept };
         if (!keep) {
           if (!fresh) {

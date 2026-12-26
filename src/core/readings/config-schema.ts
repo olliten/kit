@@ -19,7 +19,7 @@ const CONFIG_KEYS: Keys = {
   comments: { keys: { platforms: null } },
   engines: { keys: { root: null, map: null, topics: null } },
   escapes: { keys: { scope: null } },
-  proofs: { keys: { mode: null } },
+  proofs: { keys: { mode: null, branches: null, attribution: null, ports: null } },
   stripped: null,
   "legacy-zones": { rows: { zone: null, root: null, files: null } },
   "legacy-test-roots": null,
@@ -34,6 +34,7 @@ const CONFIG_KEYS: Keys = {
   rules: {
     keys: {
       "ungoverned-function": { keys: { off: null, browser: null, reason: null } },
+      "ungoverned-branch": { keys: { off: null, browser: null, reason: null } },
       "excerpt-cohesion": { keys: { off: null, browser: null, reason: null } },
       "native-authority": { keys: { tests: null, reason: null } },
       "ambient-global": { keys: { tests: null, reason: null } },

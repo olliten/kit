@@ -12,10 +12,17 @@ export interface GovernanceFinding extends Finding {
 }
 
 export function functionGovernance(snapshot: Snapshot, runs: Runs): GovernanceFinding[] {
+  const runtimeAttribution = snapshot.config.proofs?.attribution === "runtime";
   const findings: GovernanceFinding[] = [];
   for (const { module, functions, naming, ran } of claimRuns(snapshot, independentRuns(snapshot, runs))) {
-    const governed = new Set([...ran].filter(([claim]) => naming.has(claim)).flatMap(([, ids]) => [...ids]));
-    const incidental = new Set([...ran].filter(([claim]) => !naming.has(claim)).flatMap(([, ids]) => [...ids]));
+    const governed = new Set(
+      [...ran]
+        .filter(([claim]) => runtimeAttribution || naming.has(claim))
+        .flatMap(([, ids]) => [...ids]),
+    );
+    const incidental = runtimeAttribution
+      ? new Set<string>()
+      : new Set([...ran].filter(([claim]) => !naming.has(claim)).flatMap(([, ids]) => [...ids]));
     for (const fact of functions)
       if (!governed.has(fact.id))
         findings.push({
@@ -23,9 +30,11 @@ export function functionGovernance(snapshot: Snapshot, runs: Runs): GovernanceFi
             "R4",
             "ungoverned-function",
             module,
-            incidental.has(fact.id)
-              ? `Only independent proofs of claims that don't name this module run ${fact.name}: prove it from a claim that names the module.`
-              : `No independent claim proof runs ${fact.name}: prove it from a claim that names this module, or delete it.`,
+            runtimeAttribution
+              ? `No independent claim proof runs ${fact.name}: prove it from a claim test, or delete it.`
+              : incidental.has(fact.id)
+                ? `Only independent proofs of claims that don't name this module run ${fact.name}: prove it from a claim that names the module.`
+                : `No independent claim proof runs ${fact.name}: prove it from a claim that names this module, or delete it.`,
             fact.id,
           ),
           category: "legacy-debt",

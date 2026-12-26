@@ -102,6 +102,10 @@ export function verdictOf(text: string): Verdict | null {
   const ran = parsed["ran"];
   const listed = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === "string");
   if (ran !== undefined && !(isRecord(ran) && Object.values(ran).every(listed))) return null;
+  const rawBranches = parsed["branches"];
+  const isBranchHits = (value: unknown): value is { readonly hit: string[]; readonly missed: string[] } =>
+    isRecord(value) && listed(value["hit"]) && listed(value["missed"]) && Object.keys(value).every((k) => k === "hit" || k === "missed");
+  if (rawBranches !== undefined && !(isRecord(rawBranches) && Object.values(rawBranches).every(isBranchHits))) return null;
   const execution = parsed["execution"] === undefined ? undefined : executionContextOf(parsed["execution"]);
   if (parsed["execution"] !== undefined && execution === undefined) return null;
   const measures = parsed["measures"];
@@ -111,12 +115,21 @@ export function verdictOf(text: string): Verdict | null {
     seconds: parsed["seconds"],
     states: Object.fromEntries(Object.entries(states).map(([path, state]) => [path, String(state)])),
     ...(isRecord(ran) ? { ran: Object.fromEntries(Object.entries(ran).flatMap(([module, keys]) => (listed(keys) ? [[module, keys]] : []))) } : {}),
+    ...(isRecord(rawBranches)
+      ? {
+          branches: Object.fromEntries(
+            Object.entries(rawBranches).flatMap(([module, hits]) =>
+              isBranchHits(hits) ? [[module, { hit: hits.hit, missed: hits.missed }]] : [],
+            ),
+          ),
+        }
+      : {}),
     ...(execution === undefined ? {} : { execution }),
     ...(measures === undefined ? {} : { measures }),
   };
 }
 
-export const RECORDING_FORMAT = 7;
+export const RECORDING_FORMAT = 8;
 
 export const KIT_KEY = "#kit";
 
@@ -135,9 +148,11 @@ export const verdictKind = (id: string, line: string, runtime: string, format: n
 
 export function keptRuns(passes: ReadonlyMap<string, Verdict | undefined>): { readonly runs: Runs; readonly waiting: readonly string[] } {
   const waiting = [...passes].filter(([, pass]) => pass?.ran === undefined).map(([test]) => test).sort();
+  const branchEntries = [...passes].flatMap(([test, pass]) => (pass?.branches === undefined ? [] : [[test, pass.branches] as const]));
   return {
     runs: {
       tests: Object.fromEntries([...passes].flatMap(([test, pass]) => pass?.ran === undefined ? [] : [[test, pass.ran]])),
+      ...(branchEntries.length === 0 ? {} : { branches: Object.fromEntries(branchEntries) }),
       contexts: Object.fromEntries([...passes].flatMap(([test, pass]) => pass?.execution === undefined ? [] : [[test, pass.execution]])),
     },
     waiting,

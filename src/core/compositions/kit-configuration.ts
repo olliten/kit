@@ -55,10 +55,7 @@ export function configuredKit(defaults: KitConfig, declaration: Declaration): Ki
   const compositionsMode = isRecord(compositions) ? compositions["mode"] : undefined;
   if (compositions !== undefined && compositionsMode !== "strict")
     throw new Error("Declare compositions.mode as strict, to enforce flat and effectful compositions.");
-  const proofs = declaration["proofs"];
-  const proofsMode = isRecord(proofs) ? proofs["mode"] : undefined;
-  if (proofs !== undefined && proofsMode !== "property")
-    throw new Error("Declare proofs.mode as property, to require fast-check property proofs across test cases.");
+  const proofs = declaration["proofs"] === undefined ? undefined : configuredProofs(declaration["proofs"]);
   const registered = adapters(declaration["adapters"]);
   return {
     ...defaults,
@@ -79,7 +76,7 @@ export function configuredKit(defaults: KitConfig, declaration: Declaration): Ki
     ...(declaration["comments"] === undefined ? {} : { comments: configuredComments(declaration["comments"]) }),
     ...(declaration["engines"] === undefined ? {} : { engines: configuredEngines(declaration["engines"]) }),
     ...(declaration["escapes"] === undefined ? {} : { escapes: configuredEscapes(declaration["escapes"]) }),
-    ...(proofsMode === "property" ? { proofs: { mode: "property" } } : {}),
+    ...(proofs === undefined ? {} : { proofs }),
     ...(declaration["stripped"] === undefined ? {} : { stripped: configuredStripped(declaration["stripped"]) }),
     ...(declaration["measures"] === undefined ? {} : { measures: configuredCeilings(declaration["measures"]) }),
     ...(declaration["rules"] === undefined ? {} : { rules: configuredRules(declaration["rules"]) }),
@@ -107,6 +104,41 @@ export function configuredKit(defaults: KitConfig, declaration: Declaration): Ki
     adapters: registered,
     packages: packages(declaration["packages"]),
   };
+}
+
+function configuredProofs(declared: unknown): NonNullable<KitConfig["proofs"]> {
+  if (!isRecord(declared))
+    throw new Error("Declare proofs.mode as property, proofs.branches as true or false, proofs.attribution as runtime, or proofs.ports as source paths.");
+  const out: { mode?: "property"; branches?: boolean; attribution?: "runtime"; ports?: readonly string[] } = {};
+  let count = 0;
+  if (declared["mode"] !== undefined) {
+    if (declared["mode"] !== "property")
+      throw new Error("Declare proofs.mode as property, to require fast-check property proofs across test cases.");
+    out.mode = "property";
+    count += 1;
+  }
+  if (declared["branches"] !== undefined) {
+    if (typeof declared["branches"] !== "boolean")
+      throw new Error("Declare proofs.branches as true or false.");
+    out.branches = declared["branches"];
+    count += 1;
+  }
+  if (declared["attribution"] !== undefined) {
+    if (declared["attribution"] !== "runtime")
+      throw new Error("Declare proofs.attribution as runtime, to derive claim attribution from V8 runs.");
+    out.attribution = "runtime";
+    count += 1;
+  }
+  if (declared["ports"] !== undefined) {
+    const ports = sourcePathList(declared["ports"], "ports");
+    if (ports.length === 0)
+      throw new Error("Declare proofs.ports as a nonempty list of exact relative port module paths.");
+    out.ports = ports;
+    count += 1;
+  }
+  if (count === 0)
+    throw new Error("Declare proofs.mode as property, proofs.branches as true or false, proofs.attribution as runtime, or proofs.ports as source paths.");
+  return out;
 }
 
 function configuredCohesion(declared: unknown): NonNullable<KitConfig["cohesion"]> {
@@ -176,7 +208,7 @@ function configuredComments(declared: unknown): NonNullable<KitConfig["comments"
   return { platforms };
 }
 
-function sourcePathList(declared: unknown, key: "bootstraps" | "entries"): readonly string[] {
+function sourcePathList(declared: unknown, key: "bootstraps" | "entries" | "ports"): readonly string[] {
   if (declared === undefined) return [];
   if (!isTexts(declared)) throw new Error(`The Kit configuration's ${key} must list exact application source paths.`);
   for (const path of declared)
@@ -190,7 +222,7 @@ function sourcePathList(declared: unknown, key: "bootstraps" | "entries"): reado
       /[*?\[\]{}\\]/.test(path)
     )
       throw new Error(
-        `The Kit configuration's ${key === "bootstraps" ? "bootstrap" : "entry"} ${JSON.stringify(path)} must be an exact relative source path inside the app.`,
+        `The Kit configuration's ${key === "bootstraps" ? "bootstrap" : key === "ports" ? "port" : "entry"} ${JSON.stringify(path)} must be an exact relative source path inside the app.`,
       );
   if (new Set(declared).size !== declared.length)
     throw new Error(`The Kit configuration's ${key} must not repeat a source path.`);

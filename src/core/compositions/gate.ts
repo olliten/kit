@@ -26,10 +26,12 @@ import { nameCheck } from "../readings/name-check.js";
 import { narrowCohesion } from "../readings/narrow-cohesion.js";
 import { withPending } from "../readings/pending-claims.js";
 import { placementOf, proofOf } from "../readings/placement-of.js";
+import { portBoundary } from "../readings/port-boundary.js";
 import { proofReach } from "../readings/proof-reach.js";
 import { proofScope } from "../readings/proof-scope.js";
 import { propertyProofs } from "../readings/property-proofs.js";
 import { readingFanout } from "../readings/reading-fanout.js";
+import { branchGovernance } from "../readings/branch-governance.js";
 import { excerptCohesion } from "../readings/excerpt-cohesion.js";
 import { functionGovernance } from "../readings/function-governance.js";
 import { type GateFinding, startupCheckRoots, withProofDebt } from "../readings/ratchet.js";
@@ -67,6 +69,7 @@ const limit = (item: Finding): GateFinding => ({
 export function gate(snapshot: Snapshot, config: KitConfig): GateResult {
   const exclusions = dependencyExclusions(snapshot);
   const concepts = termModel(snapshot);
+  const runtimeAttribution = config.proofs?.attribution === "runtime";
   const topicSnapshot = {
     ...snapshot,
     claims: (snapshot.claims ?? []).filter(
@@ -84,10 +87,10 @@ export function gate(snapshot: Snapshot, config: KitConfig): GateResult {
   const structural = [
     ...exclusions.findings,
     ...[
-      ...moduleReferences(liveSnapshot),
+      ...(runtimeAttribution ? [] : moduleReferences(liveSnapshot)),
       ...claimProofBinder(topicSnapshot),
-      ...proofReach(liveSnapshot),
-      ...claimCohesion(liveSnapshot),
+      ...(runtimeAttribution ? [] : proofReach(liveSnapshot)),
+      ...(runtimeAttribution ? [] : claimCohesion(liveSnapshot)),
     ].sort(byDebtKey),
     ...nameCheck(snapshot).filter((item) => !item.debtKey.startsWith("R3:retired-word:")),
     ...commentCheck(snapshot),
@@ -116,6 +119,7 @@ export function gate(snapshot: Snapshot, config: KitConfig): GateResult {
       : scopedRunFindings(
           [
             ...(engaged.includes("ungoverned-function") ? functionGovernance(liveSnapshot, snapshot.runs) : []),
+            ...(engaged.includes("ungoverned-branch") ? branchGovernance(liveSnapshot, snapshot.runs) : []),
             ...(engaged.includes("excerpt-cohesion") ? excerptCohesion(liveSnapshot, snapshot.runs) : []),
           ],
           config,
@@ -154,7 +158,8 @@ export function gate(snapshot: Snapshot, config: KitConfig): GateResult {
     ...functionSize(snapshot),
     ...layoutCheck(snapshot),
     ...handoverCheck(snapshot),
-    ...proofScope(liveSnapshot),
+    ...(runtimeAttribution ? [] : proofScope(liveSnapshot)),
+    ...portBoundary(snapshot),
     ...propertyProofs(snapshot),
     ...runs,
     ...structural,

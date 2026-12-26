@@ -123,7 +123,7 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
     ...claimRuns(liveSnapshot, runs).filter(({ module, naming }) =>
       [...uncertain].some((claim) => naming.has(claim) || reached.get(claim)?.files.has(module)),
     ).map(({ module }) => `R4:excerpt-cohesion:${module}:`),
-    ...(["ungoverned-function", "excerpt-cohesion"] as const).flatMap((rule) => {
+    ...(["ungoverned-function", "ungoverned-branch", "excerpt-cohesion"] as const).flatMap((rule) => {
       const setting = config.rules?.[rule];
       if (setting === undefined) return [];
       return "off" in setting

@@ -51,6 +51,13 @@ export function independentRuns(snapshot: Snapshot, runs: Runs): Runs {
   );
   return {
     tests,
+    ...(runs.branches === undefined
+      ? {}
+      : {
+          branches: Object.fromEntries(
+            Object.entries(runs.branches).filter(([test]) => Object.hasOwn(tests, test)),
+          ),
+        }),
     contexts: Object.fromEntries(Object.entries(runs.contexts ?? {}).filter(([test]) => Object.hasOwn(tests, test))),
   };
 }

@@ -1,7 +1,7 @@
 import type { KitConfig, RunRule, RunRuleSetting, ScopedRule } from "../primitives/default-config.js";
 import { isRecord, isText } from "./config-values.js";
 
-const RUN_RULES: readonly RunRule[] = ["ungoverned-function", "excerpt-cohesion"];
+const RUN_RULES: readonly RunRule[] = ["ungoverned-function", "ungoverned-branch", "excerpt-cohesion"];
 const SCOPED_RULES: readonly ScopedRule[] = ["native-authority", "ambient-global"];
 
 type Rules = { [rule in RunRule]?: RunRuleSetting } & { [rule in ScopedRule]?: { readonly tests: "off"; readonly reason: string } };
@@ -49,6 +49,7 @@ export function configuredRules(declared: unknown): NonNullable<KitConfig["rules
 
 export function engagedRules(config: KitConfig): RunRule[] {
   return RUN_RULES.filter((rule) => {
+    if (rule === "ungoverned-branch" && config.proofs?.branches !== true) return false;
     const setting = config.rules?.[rule];
     return setting === undefined || !("off" in setting);
   });

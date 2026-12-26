@@ -105,7 +105,7 @@ export function invocationPasses(
         if (!record(entry) || entry["command"] !== command || Object.keys(entry).some((key) => !["command", "verdict"].includes(key)))
           throw new Error(`Invocation evidence for ${test} does not describe its current test command.`);
         const supplied = entry["verdict"];
-        if (!record(supplied) || Object.keys(supplied).some((key) => !["check", "states", "ran", "execution", "measures"].includes(key)))
+        if (!record(supplied) || Object.keys(supplied).some((key) => !["check", "states", "ran", "branches", "execution", "measures"].includes(key)))
           throw new Error(`Invocation evidence for ${test} holds unsupported verdict fields.`);
         const execution = supplied["execution"];
         if (execution !== undefined && (!record(execution) || Object.keys(execution).some((key) => !["complete", "runtime", "loaded"].includes(key))))
@@ -144,6 +144,14 @@ export function* invocationChunks({ version, root, runtime, scripts, tests }: In
         states: Object.fromEntries(Object.entries(verdict.states).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)),
         ...(verdict.ran === undefined ? {} : { ran: Object.fromEntries(Object.entries(verdict.ran).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0)
           .map(([module, functions]) => [module, [...new Set(functions)].sort()])) }),
+        ...(verdict.branches === undefined
+          ? {}
+          : {
+              branches: sortedRecord(verdict.branches, (hits) => ({
+                hit: [...new Set(hits.hit)].sort(),
+                missed: [...new Set(hits.missed)].sort(),
+              })),
+            }),
         ...(verdict.execution === undefined ? {} : { execution: {
           complete: verdict.execution.complete, runtime: verdict.execution.runtime, loaded: [...new Set(verdict.execution.loaded)].sort(),
         } }),

@@ -184,4 +184,12 @@ application code a browser journey runs, is not. · {#proofs-reach-only-named-mo
   its runs reach, but grant no independent credit. · {#execution-context-is-attributable}
   - Implementation: {{browser-execution}}, {{browser-function-evidence}}, {{browser-runtime}}, {{execution-context}}, {{independent-runs}}, {{runs}}, {{verdict}}, {{test-runs}}, {{function-recorder}}, {{compiler-facts}}, {{verify-run}}, {{read-recorder}}, {{coverage-provider}}
   - Proof: {{temporary-project}}, {{recorded-functions}}, {{proof-runner}}, {{module-doubles}}
-
+- When the config declares `proofs: {branches: true}`, every recorded LCOV `BRDA` branch of a placed module must be executed by a qualifying independent claim proof; unhit branches are ratcheted debt keyed by module and branch coordinate (`R4:ungoverned-branch`), adoptable once under `ungoverned-branch` and switchable via `rules.ungoverned-branch`. · {#every-branch-is-governed}
+  - Implementation: {{branch-governance}}, {{coverage-report}}, {{test-runs}}, {{verdict-reuse}}, {{invocation-passes}}, {{independent-runs}}, {{execution-context}}, {{fact-keys}}, {{test-measures}}, {{gate}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{rule-switch}}, {{scope-adoption}}, {{runs}}, {{verdict}}
+  - Proof: {{project-snapshot}}, {{recorded-functions}}
+- When the config declares `proofs: {attribution: "runtime"}`, claim-to-module attribution is derived from independent V8 runs instead of manual `Implementation:` rows: static `Implementation:` checks (`R4:unreferenced-module`, `R4:unreached-module`, `R4:proof-scope`, `R4:claim-cohesion`) are skipped while claim-to-test binding, function governance, branch governance and excerpt cohesion remain enforced from runtime runs. · {#runtime-claim-attribution}
+  - Implementation: {{gate}}, {{function-governance}}, {{branch-governance}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}
+  - Proof: {{project-snapshot}}, {{recorded-functions}}
+- When the config declares `proofs: {ports: [...]}`, proof code under the proof root outside declared ports may import into non-proof code roots only through those declared port modules; any direct import into an internal module is ratcheted debt (`R4:port-boundary`, adoptable once under `port-boundary`). · {#proofs-cross-declared-ports}
+  - Implementation: {{port-boundary}}, {{gate}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{scope-adoption}}
+  - Proof: {{project-snapshot}}

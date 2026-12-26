@@ -17,6 +17,8 @@ export const ADOPTABLE_SCOPES = [
   "single-topic",
   "reading-fanout",
   "ungoverned-function",
+  "ungoverned-branch",
+  "port-boundary",
   "excerpt-cohesion",
 ] as const;
 
@@ -36,6 +38,8 @@ export function scopeOf(key: string, config: KitConfig): string | undefined {
   if (rule === "R4" && check === "topic-spread") return "single-topic";
   if (rule === "R4" && check === "reading-fanout") return "reading-fanout";
   if (rule === "R4" && check === "ungoverned-function") return "ungoverned-function";
+  if (rule === "R4" && check === "ungoverned-branch") return "ungoverned-branch";
+  if (rule === "R4" && check === "port-boundary") return "port-boundary";
   if (rule === "R4" && check === "excerpt-cohesion") return "excerpt-cohesion";
   if (rule === "R1" && check === "pure-helper-in-composition") return "pure-composition-helpers";
   if (
@@ -74,6 +78,10 @@ export function enforcedScopes(
         (scope !== "pure-composition-helpers" || config.compositions?.mode === "strict") &&
         (scope !== "ungoverned-function" ||
           !(config.rules?.["ungoverned-function"] !== undefined && "off" in config.rules["ungoverned-function"])) &&
+        (scope !== "ungoverned-branch" ||
+          (config.proofs?.branches === true &&
+            !(config.rules?.["ungoverned-branch"] !== undefined && "off" in config.rules["ungoverned-branch"]))) &&
+        (scope !== "port-boundary" || (config.proofs?.ports?.length ?? 0) > 0) &&
         (scope !== "excerpt-cohesion" ||
           !(config.rules?.["excerpt-cohesion"] !== undefined && "off" in config.rules["excerpt-cohesion"])),
     ),
