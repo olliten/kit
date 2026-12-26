@@ -24,6 +24,7 @@ import { moduleCohesion } from "../readings/module-cohesion.js";
 import { moduleReferences } from "../readings/module-references.js";
 import { nameCheck } from "../readings/name-check.js";
 import { narrowCohesion } from "../readings/narrow-cohesion.js";
+import { parameterGovernance } from "../readings/parameter-governance.js";
 import { withPending } from "../readings/pending-claims.js";
 import { placementOf, proofOf } from "../readings/placement-of.js";
 import { portBoundary } from "../readings/port-boundary.js";
@@ -162,6 +163,7 @@ export function gate(snapshot: Snapshot, config: KitConfig): GateResult {
     ...(runtimeAttribution ? [] : proofScope(liveSnapshot)),
     ...portBoundary(snapshot),
     ...specTypeBoundary(snapshot),
+    ...parameterGovernance(snapshot),
     ...propertyProofs(snapshot),
     ...runs,
     ...structural,

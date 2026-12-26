@@ -14,7 +14,7 @@ export interface HeldStates {
   readonly receipt: { readonly read: number; readonly reused: number };
 }
 
-export function heldStates(root: string, kit = ""): HeldStates {
+export function heldStates(root: string, kit = "", withLines = false): HeldStates {
   let packages: ((path: string) => string) | undefined | null = null;
   let mark = -Infinity;
   const receipt = { read: 0, reused: 0 };
@@ -35,7 +35,7 @@ export function heldStates(root: string, kit = ""): HeldStates {
   const code = (path: string, id: string | undefined, ran: readonly number[]): string => {
     if (!textFiles.exists(at(path))) return "absent";
     const read = text(path, id);
-    return ranState(path, compilerWorkspace.code(path, read), compilerWorkspace.outermostFunctions(path, read), ran);
+    return ranState(path, compilerWorkspace.code(path, read), compilerWorkspace.outermostFunctions(path, read), ran, withLines ? read : undefined);
   };
   return {
     state(key) {

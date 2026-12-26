@@ -73,7 +73,7 @@ export async function runCheck({ engineRoot, args, cwd }: CommandRequest): Promi
   const scripts = toolchain.scripts(root);
   const kit = toolchain.kit(engineRoot, root);
   const states = new Map<string, string>();
-  const held = heldStates(root, kit);
+  const held = heldStates(root, kit, config.proofs?.branches === true);
   const tests = snapshot.files.filter((file) => file.type === "test").map((file) => file.path);
   const chosen = testGroups(tests, groups, groups.some((group) => group.reaching !== undefined || group.capabilities !== undefined) ? snapshot.imports : [], capabilityModules(config));
   const commands = new Map(tests.flatMap((test): [string, string][] => {

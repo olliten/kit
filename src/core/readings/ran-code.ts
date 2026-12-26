@@ -28,5 +28,27 @@ export function ranCode(path: string, tokens: readonly CodeToken[], spans: reado
   return out;
 }
 
-export const ranState = (path: string, tokens: readonly CodeToken[], spans: readonly FunctionSpan[], kept: readonly number[]): string =>
-  `ran:${digest(JSON.stringify(ranCode(path, tokens, spans, kept).map((token) => [token.line, token.text])))}`;
+export const ranState = (
+  path: string,
+  tokens: readonly CodeToken[],
+  spans: readonly FunctionSpan[],
+  kept: readonly number[],
+  source?: string,
+): string => {
+  const code = ranCode(path, tokens, spans, kept);
+  if (source === undefined) return `ran:${digest(JSON.stringify(code.map((token) => [token.line, token.text])))}`;
+  let line = 1;
+  let at = 0;
+  const lineAt = (offset: number): number => {
+    for (; at < offset; at++) {
+      const ch = source.charCodeAt(at);
+      if (ch === 10 || ch === 0x2028 || ch === 0x2029) line++;
+      else if (ch === 13) {
+        line++;
+        if (at + 1 < offset && source.charCodeAt(at + 1) === 10) at++;
+      }
+    }
+    return line;
+  };
+  return `ran-lines:${digest(JSON.stringify(code.map((token) => [lineAt(token.at[0]), token.text])))}`;
+};

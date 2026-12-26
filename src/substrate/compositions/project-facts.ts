@@ -185,6 +185,13 @@ function canonical(facts: FileFacts): FileFacts {
         }),
     ...(facts.exportReach === undefined ? {} : { exportReach: [...facts.exportReach].sort(byExportReach) }),
     ...(facts.portTypes === undefined ? {} : { portTypes: [...facts.portTypes].sort(byIdentity) }),
+    ...(facts.parameterConstants === undefined
+      ? {}
+      : {
+          parameterConstants: [...facts.parameterConstants].sort(
+            (a, b) => byText(a.file, b.file) || byText(a.name, b.name) || a.value - b.value,
+          ),
+        }),
   };
 }
 
@@ -247,6 +254,7 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
     ignore: config.ignore,
     escapes: config.escapes,
     ...(config.proofs?.ports === undefined ? {} : { ports: config.proofs.ports }),
+    ...(config.proofs?.parameters === true ? { parameters: true } : {}),
   };
   const project = projectKey({
     engine: context.engine,
@@ -562,6 +570,7 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
         exportReach: of(exportReachFacts.exportReach, path),
         propertyTests: of(propertyFacts.propertyTests, path),
         ...(portSet.has(path) && sf !== undefined && !sf.isDeclarationFile ? { portTypes: collectPortTypes(sf) } : {}),
+        ...(config.proofs?.parameters === true ? { parameterConstants: of(termFacts.parameterConstants, path) } : {}),
         size: text === undefined ? null : sourceSize(path, text, program, appRoot, context.known),
       });
       facts.set(path, read);
@@ -672,6 +681,9 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
               ).values(),
             ].sort(byIdentity),
           }),
+      ...(config.proofs?.parameters === true
+        ? { parameterConstants: inOrder.flatMap((each) => each.parameterConstants ?? []) }
+        : {}),
     },
     scope: { directory: posix.dirname(file), file, options: parsed.options, compiled, sizes },
     files: { reused: fileKeys.size - computedFiles, computed: computedFiles },

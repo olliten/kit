@@ -148,7 +148,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   const kindOf = (check: Check): string => verdictKind(check.id, check.line, check.afterTests === true
     ? digest(JSON.stringify(["after-tests/1", runtimeOf(check.line, runtime, scripts), invocationInput]))
     : runtimeOf(check.line, runtime, scripts));
-  const held = heldStates(root, kit);
+  const held = heldStates(root, kit, loaded.config.proofs?.branches === true);
   const stateOf = (key: string): string => held.state(key);
   const fileTime = (): number => {
     const marker = `${store}/scratch/${digest(`${root}\u0000${stopwatch.now()}\u0000plan`)}`;
