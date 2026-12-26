@@ -37,6 +37,7 @@ import { functionGovernance } from "../readings/function-governance.js";
 import { type GateFinding, startupCheckRoots, withProofDebt } from "../readings/ratchet.js";
 import { engagedRules, scopedFindings, scopedRunFindings } from "../readings/rule-switch.js";
 import { referenceCheck } from "../readings/semantic-references.js";
+import { specTypeBoundary } from "../readings/spec-type-boundary.js";
 import { strippedCheck } from "../readings/stripped-check.js";
 import { termModel } from "../readings/term-model.js";
 import { termOrder } from "../readings/term-order.js";
@@ -160,6 +161,7 @@ export function gate(snapshot: Snapshot, config: KitConfig): GateResult {
     ...handoverCheck(snapshot),
     ...(runtimeAttribution ? [] : proofScope(liveSnapshot)),
     ...portBoundary(snapshot),
+    ...specTypeBoundary(snapshot),
     ...propertyProofs(snapshot),
     ...runs,
     ...structural,

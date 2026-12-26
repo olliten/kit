@@ -179,5 +179,6 @@ export interface CompilerFacts {
       readonly trivialArbitrary: boolean;
       readonly singleRun: boolean;
     }[];
+    readonly portTypes?: readonly { readonly file: string; readonly name: string }[];
   }[];
 }

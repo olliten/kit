@@ -184,6 +184,7 @@ function canonical(facts: FileFacts): FileFacts {
           ),
         }),
     ...(facts.exportReach === undefined ? {} : { exportReach: [...facts.exportReach].sort(byExportReach) }),
+    ...(facts.portTypes === undefined ? {} : { portTypes: [...facts.portTypes].sort(byIdentity) }),
   };
 }
 
@@ -238,12 +239,14 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
   const adapterFiles = (config.adapters ?? []).flatMap((adapter) =>
     [...closures.keys()].filter((path) => path === adapter.module || path.replace(/\.[^./]+$/, "") === adapter.module),
   );
+  const portSet = new Set(config.proofs?.ports ?? []);
   const extracted = {
     srcRoot: config.srcRoot,
     layerNames: config.layerNames,
     adapters: config.adapters,
     ignore: config.ignore,
     escapes: config.escapes,
+    ...(config.proofs?.ports === undefined ? {} : { ports: config.proofs.ports }),
   };
   const project = projectKey({
     engine: context.engine,
@@ -342,6 +345,191 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
     const testOnly = new Set([...(context.escaped ?? [])].filter((path) => !source.has(path)));
     if (testOnly.size > 0) factWalk({ ...scope, source: testOnly }, [escapeFacts], dirty);
     if (tests.size > 0) factWalk({ ...scope, source: tests }, [propertyFacts], dirty);
+    const collectPortTypes = (entrySf: ts.SourceFile): { readonly file: string; readonly name: string }[] => {
+      const moduleSymbol = checker.getSymbolAtLocation(entrySf);
+      if (moduleSymbol === undefined) return [];
+      const found = new Map<string, { readonly file: string; readonly name: string }>();
+      const visitedTypes = new Set<ts.Type>();
+      const visitedSymbols = new Set<ts.Symbol>();
+      const visitedNodes = new Set<ts.Node>();
+
+      const isProjectFile = (file: ts.SourceFile): boolean => {
+        if (file.isDeclarationFile) return false;
+        const rel = local(file.fileName);
+        return !rel.startsWith("../") && !rel.includes("node_modules/");
+      };
+      const isTypeRef = (type: ts.Type): type is ts.TypeReference =>
+        "objectFlags" in type &&
+        typeof type.objectFlags === "number" &&
+        (type.objectFlags & ts.ObjectFlags.Reference) !== 0;
+      const isIndexType = (type: ts.Type): type is ts.IndexType =>
+        (type.flags & ts.TypeFlags.Index) !== 0 && "type" in type;
+      const isIndexedAccess = (type: ts.Type): type is ts.IndexedAccessType =>
+        (type.flags & ts.TypeFlags.IndexedAccess) !== 0 && "objectType" in type && "indexType" in type;
+      const isConditional = (type: ts.Type): type is ts.ConditionalType =>
+        (type.flags & ts.TypeFlags.Conditional) !== 0 && "checkType" in type && "extendsType" in type;
+      const isMappedOrAnonymous = (type: ts.Type): boolean =>
+        "objectFlags" in type &&
+        typeof type.objectFlags === "number" &&
+        (type.objectFlags & (ts.ObjectFlags.Mapped | ts.ObjectFlags.Anonymous)) !== 0;
+
+      const recordDeclaration = (decl: ts.Declaration): void => {
+        const target = ts.isEnumMember(decl) && ts.isEnumDeclaration(decl.parent) ? decl.parent : decl;
+        if (!ts.isInterfaceDeclaration(target) && !ts.isTypeAliasDeclaration(target) && !ts.isEnumDeclaration(target)) return;
+        const declSf = target.getSourceFile();
+        if (!isProjectFile(declSf)) return;
+        const rel = local(declSf.fileName);
+        const name = target.name.text;
+        found.set(`${rel}\u0000${name}`, { file: rel, name });
+      };
+
+      const visitTypeNode = (node: ts.Node | undefined): void => {
+        if (node === undefined || visitedNodes.has(node)) return;
+        visitedNodes.add(node);
+        if (ts.isTypeReferenceNode(node)) {
+          const sym = checker.getSymbolAtLocation(node.typeName);
+          if (sym !== undefined) visitSymbol(sym, node);
+        } else if (ts.isExpressionWithTypeArguments(node)) {
+          const sym = checker.getSymbolAtLocation(node.expression);
+          if (sym !== undefined) visitSymbol(sym, node);
+        } else if (ts.isTypeQueryNode(node)) {
+          const sym = checker.getSymbolAtLocation(node.exprName);
+          if (sym !== undefined) visitSymbol(sym, node);
+        } else if (ts.isImportTypeNode(node)) {
+          visitType(checker.getTypeFromTypeNode(node), node);
+        }
+        ts.forEachChild(node, visitTypeNode);
+      };
+
+      const visitSignatureAst = (decl: ts.Declaration): void => {
+        if (ts.isInterfaceDeclaration(decl) || ts.isTypeAliasDeclaration(decl)) {
+          visitTypeNode(decl);
+          return;
+        }
+        if (visitedNodes.has(decl)) return;
+        visitedNodes.add(decl);
+        if (ts.isFunctionLike(decl)) {
+          for (const tp of decl.typeParameters ?? []) visitTypeNode(tp);
+          for (const param of decl.parameters) visitTypeNode(param.type);
+          visitTypeNode(decl.type);
+          return;
+        }
+        if (
+          ts.isVariableDeclaration(decl) ||
+          ts.isPropertySignature(decl) ||
+          ts.isPropertyDeclaration(decl) ||
+          ts.isParameter(decl)
+        ) {
+          visitTypeNode(decl.type);
+          return;
+        }
+        if (ts.isClassDeclaration(decl)) {
+          for (const tp of decl.typeParameters ?? []) visitTypeNode(tp);
+          for (const clause of decl.heritageClauses ?? []) visitTypeNode(clause);
+          for (const member of decl.members) {
+            const mods = ts.canHaveModifiers(member) ? ts.getModifiers(member) : undefined;
+            const hidden =
+              mods?.some((m) => m.kind === ts.SyntaxKind.PrivateKeyword || m.kind === ts.SyntaxKind.ProtectedKeyword) ?? false;
+            if (!hidden) visitSignatureAst(member);
+          }
+        }
+      };
+
+      const visitSymbol = (rawSymbol: ts.Symbol, location?: ts.Node): void => {
+        const symbol =
+          (rawSymbol.flags & ts.SymbolFlags.Alias) !== 0 ? checker.getAliasedSymbol(rawSymbol) : rawSymbol;
+        if (symbol.flags === 0 || visitedSymbols.has(symbol)) return;
+        visitedSymbols.add(symbol);
+        const decls = symbol.declarations ?? [];
+        for (const decl of decls) {
+          recordDeclaration(decl);
+          if (isProjectFile(decl.getSourceFile())) visitSignatureAst(decl);
+        }
+        if ((symbol.flags & ts.SymbolFlags.Module) !== 0) {
+          for (const member of checker.getExportsOfModule(symbol)) visitSymbol(member, location);
+        }
+        const isTypeDecl = decls.some(
+          (d) =>
+            ts.isInterfaceDeclaration(d) ||
+            ts.isTypeAliasDeclaration(d) ||
+            ts.isEnumDeclaration(d) ||
+            ts.isClassDeclaration(d),
+        );
+        if (isTypeDecl) visitType(checker.getDeclaredTypeOfSymbol(symbol), decls[0] ?? location);
+        const anchor = symbol.valueDeclaration ?? decls[0] ?? location;
+        if (anchor !== undefined && (symbol.flags & (ts.SymbolFlags.Value | ts.SymbolFlags.Property | ts.SymbolFlags.Method)) !== 0) {
+          visitType(checker.getTypeOfSymbolAtLocation(symbol, anchor), anchor);
+        }
+      };
+
+      const visitType = (type: ts.Type | undefined, location?: ts.Node): void => {
+        if (type === undefined || visitedTypes.has(type)) return;
+        visitedTypes.add(type);
+        if (type.aliasSymbol !== undefined) visitSymbol(type.aliasSymbol, location);
+        for (const arg of type.aliasTypeArguments ?? []) visitType(arg, location);
+        const symbolDecls = type.symbol?.declarations ?? [];
+        if (type.symbol !== undefined) {
+          for (const decl of symbolDecls) recordDeclaration(decl);
+          if (symbolDecls.some((d) => isProjectFile(d.getSourceFile()))) visitSymbol(type.symbol, location);
+        }
+        if (type.isUnionOrIntersection()) {
+          for (const member of type.types) visitType(member, location);
+        }
+        if (isTypeRef(type)) {
+          for (const arg of checker.getTypeArguments(type)) visitType(arg, location);
+        }
+        if (isIndexType(type)) visitType(type.type, location);
+        if (isIndexedAccess(type)) {
+          visitType(type.objectType, location);
+          visitType(type.indexType, location);
+        }
+        if (isConditional(type)) {
+          visitType(type.checkType, location);
+          visitType(type.extendsType, location);
+          visitType(type.resolvedTrueType, location);
+          visitType(type.resolvedFalseType, location);
+        }
+        if ((type.flags & ts.TypeFlags.TypeParameter) !== 0) {
+          visitType(checker.getBaseConstraintOfType(type), location);
+          const paramDecl = type.symbol?.declarations?.[0];
+          if (paramDecl !== undefined && ts.isTypeParameterDeclaration(paramDecl) && paramDecl.default !== undefined) {
+            visitType(checker.getTypeFromTypeNode(paramDecl.default), paramDecl.default);
+          }
+        }
+        const isExternalLib =
+          symbolDecls.length > 0 &&
+          !isMappedOrAnonymous(type) &&
+          symbolDecls.every((d) => !isProjectFile(d.getSourceFile()) && !ts.isMappedTypeNode(d) && !ts.isTypeLiteralNode(d));
+        if (isExternalLib) return;
+        for (const base of type.getBaseTypes() ?? []) visitType(base, location);
+        for (const prop of checker.getPropertiesOfType(type)) {
+          const decl = prop.valueDeclaration ?? prop.declarations?.[0];
+          if (decl !== undefined && isProjectFile(decl.getSourceFile())) visitSignatureAst(decl);
+          const propLoc = decl ?? location;
+          if (propLoc !== undefined) visitType(checker.getTypeOfSymbolAtLocation(prop, propLoc), propLoc);
+        }
+        for (const sig of [
+          ...checker.getSignaturesOfType(type, ts.SignatureKind.Call),
+          ...checker.getSignaturesOfType(type, ts.SignatureKind.Construct),
+        ]) {
+          for (const tp of sig.getTypeParameters() ?? []) visitType(tp, location);
+          for (const param of sig.getParameters()) {
+            const decl = param.valueDeclaration ?? param.declarations?.[0];
+            if (decl !== undefined && isProjectFile(decl.getSourceFile())) visitSignatureAst(decl);
+            const paramLoc = decl ?? location;
+            if (paramLoc !== undefined) visitType(checker.getTypeOfSymbolAtLocation(param, paramLoc), paramLoc);
+          }
+          visitType(checker.getReturnTypeOfSignature(sig), location);
+        }
+        for (const info of checker.getIndexInfosOfType(type)) {
+          visitType(info.keyType, location);
+          visitType(info.type, location);
+        }
+      };
+
+      for (const exported of checker.getExportsOfModule(moduleSymbol)) visitSymbol(exported, entrySf);
+      return [...found.values()].sort(byIdentity);
+    };
     const of = <T extends { readonly file: string }>(entries: Iterable<T>, path: string): T[] =>
       [...entries].filter((entry) => entry.file === path);
     for (const path of dirty) {
@@ -373,6 +561,7 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
         internalNodes: of(cohesionFacts.internalNodes, path),
         exportReach: of(exportReachFacts.exportReach, path),
         propertyTests: of(propertyFacts.propertyTests, path),
+        ...(portSet.has(path) && sf !== undefined && !sf.isDeclarationFile ? { portTypes: collectPortTypes(sf) } : {}),
         size: text === undefined ? null : sourceSize(path, text, program, appRoot, context.known),
       });
       facts.set(path, read);
@@ -471,6 +660,18 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
       internalNodes: inOrder.flatMap((each) => each.internalNodes ?? []),
       exportReach: inOrder.flatMap((each) => each.exportReach ?? []),
       propertyTests: proofFiles.flatMap((sf) => facts.get(local(sf.fileName))?.propertyTests ?? []),
+      ...(portSet.size === 0
+        ? {}
+        : {
+            portTypes: [
+              ...new Map(
+                own
+                  .filter((sf) => portSet.has(local(sf.fileName)))
+                  .flatMap((sf) => facts.get(local(sf.fileName))?.portTypes ?? [])
+                  .map((entry) => [`${entry.file}\u0000${entry.name}`, entry] as const),
+              ).values(),
+            ].sort(byIdentity),
+          }),
     },
     scope: { directory: posix.dirname(file), file, options: parsed.options, compiled, sizes },
     files: { reused: fileKeys.size - computedFiles, computed: computedFiles },

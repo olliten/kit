@@ -29,6 +29,10 @@ export function termRecorder({ checker }: ProgramScope, { literal, annotation }:
         ),
       });
       for (const statement of sf.statements) {
+        if (ts.isEnumDeclaration(statement)) {
+          types.push({ file: path, name: statement.name.text, properties: [] });
+          continue;
+        }
         if (!ts.isInterfaceDeclaration(statement) && !ts.isTypeAliasDeclaration(statement)) continue;
         const type = checker.getTypeAtLocation(statement);
         const properties = checker.getPropertiesOfType(type).map((property) => {
