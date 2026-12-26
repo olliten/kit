@@ -129,7 +129,7 @@ export function verdictOf(text: string): Verdict | null {
   };
 }
 
-export const RECORDING_FORMAT = 8;
+export const RECORDING_FORMAT = 9;
 
 export const KIT_KEY = "#kit";
 

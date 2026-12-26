@@ -14,10 +14,11 @@ export interface ExcerptFinding extends Finding {
 
 export function excerptCohesion(snapshot: Snapshot, runs: Runs): ExcerptFinding[] {
   const { srcRoot, layerNames } = snapshot.config;
+  const ports = new Set(snapshot.config.proofs?.ports ?? []);
   const findings: ExcerptFinding[] = [];
   for (const { module, functions, ran } of claimRuns(snapshot, independentRuns(snapshot, runs))) {
     const at = placementOf(module, srcRoot, layerNames);
-    if (at.placed && at.layer === "adapters") continue;
+    if (ports.has(module) || (at.placed && at.layer === "adapters")) continue;
     const owners = new Map<string, string[]>();
     for (const [claim, ids] of ran) for (const id of ids) owners.set(id, [...(owners.get(id) ?? []), claim]);
     const holderOf = new Map(functions.map((fact) => [fact.id, fact.holder]));

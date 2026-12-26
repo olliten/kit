@@ -13,8 +13,10 @@ export interface GovernanceFinding extends Finding {
 
 export function functionGovernance(snapshot: Snapshot, runs: Runs): GovernanceFinding[] {
   const runtimeAttribution = snapshot.config.proofs?.attribution === "runtime";
+  const ports = new Set(snapshot.config.proofs?.ports ?? []);
   const findings: GovernanceFinding[] = [];
   for (const { module, functions, naming, ran } of claimRuns(snapshot, independentRuns(snapshot, runs))) {
+    if (ports.has(module)) continue;
     const governed = new Set(
       [...ran]
         .filter(([claim]) => runtimeAttribution || naming.has(claim))
