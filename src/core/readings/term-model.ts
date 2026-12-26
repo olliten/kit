@@ -7,13 +7,18 @@ export function termModel(snapshot: Snapshot): {
   readonly findings: readonly Finding[];
   readonly limits: readonly Finding[];
 } {
+  const termsFilePresent = snapshot.files.some((file) => file.path === snapshot.config.termsFile);
+  if (
+    snapshot.config.proofs?.attribution === "runtime" &&
+    !termsFilePresent &&
+    snapshot.terms.length === 0
+  ) {
+    return { findings: [], limits: [] };
+  }
   const findings: Finding[] = (snapshot.termSyntax ?? []).map(({ term, line, detail }) =>
     finding("R3", "term-declaration", term, detail, String(line)),
   );
-  if (
-    snapshot.terms.length === 0 &&
-    !snapshot.files.some((file) => file.path === snapshot.config.termsFile)
-  )
+  if (snapshot.terms.length === 0 && !termsFilePresent)
     findings.push(
       finding(
         "R3",

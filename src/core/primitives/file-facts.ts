@@ -22,6 +22,7 @@ export interface FileFacts {
   readonly internalNodes?: Project["internalNodes"];
   readonly exportReach?: Project["exportReach"];
   readonly propertyTests?: Project["propertyTests"];
+  readonly portTypes?: Project["portTypes"];
   readonly size: SourceSize | null;
 }
 

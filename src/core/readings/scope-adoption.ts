@@ -39,7 +39,7 @@ export function scopeOf(key: string, config: KitConfig): string | undefined {
   if (rule === "R4" && check === "reading-fanout") return "reading-fanout";
   if (rule === "R4" && check === "ungoverned-function") return "ungoverned-function";
   if (rule === "R4" && check === "ungoverned-branch") return "ungoverned-branch";
-  if (rule === "R4" && check === "port-boundary") return "port-boundary";
+  if (rule === "R4" && (check === "port-boundary" || check === "spec-internal-type")) return "port-boundary";
   if (rule === "R4" && check === "excerpt-cohesion") return "excerpt-cohesion";
   if (rule === "R1" && check === "pure-helper-in-composition") return "pure-composition-helpers";
   if (

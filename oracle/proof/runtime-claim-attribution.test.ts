@@ -4,6 +4,8 @@ import { configuredKit, kitConfig } from "../../src/core/compositions/kit-config
 import { DEFAULT_CONFIG } from "../../src/core/primitives/default-config.js";
 import type { Snapshot } from "../../src/core/primitives/snapshot.js";
 import { functionGovernance } from "../../src/core/readings/function-governance.js";
+import { termModel } from "../../src/core/readings/term-model.js";
+import { termOrder } from "../../src/core/readings/term-order.js";
 import { projectSnapshot } from "../core/readings/project-snapshot.js";
 import { recordedFunctions } from "../substrate/compositions/recorded-functions.js";
 
@@ -110,3 +112,43 @@ test("runtime attribution omits manual Implementation checks while enforcing fun
   const entryKeys = gate(withEntry, withEntry.config).findings.map((f) => f.debtKey);
   expect(entryKeys).toContain(`R1:unreachable-module:${module}`);
 });
+
+test("omitting termsFile under runtime attribution skips R3:term-* checks while preserving them when termsFile exists or attribution is not runtime", () => {
+  const snap = runtimeSnapshot();
+  expect(termModel(snap)).toEqual({ findings: [], limits: [] });
+  expect(termOrder({ ...snap, termOrder: [{ term: "alpha", line: 2, detail: "Place alpha before beta." }] })).toEqual([]);
+
+  const gatedWithoutTerms = gate(snap, snap.config);
+  const termKeysWithout = gatedWithoutTerms.findings
+    .map((f) => f.debtKey)
+    .filter((k) => k.startsWith("R3:terms-file:") || k.startsWith("R3:term-"));
+  expect(termKeysWithout).toEqual([]);
+
+  const withoutRuntime: Snapshot = {
+    ...snap,
+    config: { ...snap.config, proofs: { mode: "property", branches: true } },
+  };
+  const nonRuntimeKeys = termModel(withoutRuntime).findings.map((f) => f.debtKey);
+  expect(nonRuntimeKeys).toContain("R3:terms-file:spec/terms.md");
+  expect(nonRuntimeKeys).toContain(`R3:term-module:${module}:missing-owner`);
+
+  const withTermsFile: Snapshot = {
+    ...snap,
+    files: [...snap.files, { path: "spec/terms.md", type: "spec" }],
+    terms: [
+      {
+        term: "orphan",
+        meaning: "has no matching source file",
+        retired: [],
+        line: 3,
+        metadata: { kind: "module", role: "derived", zone: "core", references: [] },
+      },
+    ],
+    termOrder: [{ term: "alpha", line: 5, detail: "Place alpha before orphan." }],
+  };
+  const withTermsKeys = gate(withTermsFile, withTermsFile.config).findings.map((f) => f.debtKey);
+  expect(withTermsKeys).toContain(`R3:term-module:${module}:missing-owner`);
+  expect(withTermsKeys).toContain("R3:term-home:orphan:0");
+  expect(withTermsKeys).toContain("R3:term-order:alpha:5");
+});
+
