@@ -11,6 +11,7 @@ export interface HandoverFinding extends Finding {
 
 export function handoverCheck(snapshot: Snapshot): HandoverFinding[] {
   const { srcRoot, exceptions = [], layout, oracleRoot } = snapshot.config;
+  const ports = new Set(snapshot.config.proofs?.ports ?? []);
   const outside = (file: string): boolean =>
     (rootOf(file, srcRoot) !== undefined || legacyCodeOf(file, layout?.legacy)) &&
     !placementOf(file, srcRoot).placed;
@@ -21,7 +22,7 @@ export function handoverCheck(snapshot: Snapshot): HandoverFinding[] {
   const findings = new Map<string, HandoverFinding>();
   for (const edge of projects.flatMap((project) => project.imports)) {
     const target = edge.target;
-    if (edge.typeOnly || target === null || !outside(edge.file) || !placementOf(target, srcRoot).placed) continue;
+    if (edge.typeOnly || target === null || ports.has(target) || !outside(edge.file) || !placementOf(target, srcRoot).placed) continue;
     const accepting = behaviour.get(target) ?? [];
     for (const name of edge.namedImports?.filter((named) => accepting.includes(named)) ?? accepting) {
       const item = {

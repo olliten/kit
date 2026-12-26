@@ -66,6 +66,25 @@ test("coverageBranches and testRuns parse BRDA hits and misses per placed module
   expect(ran[0]?.branches).toEqual({
     [module]: { hit: ["2:0:0"], missed: ["2:0:1", "2:1:0"] },
   });
+
+  const shiftedLcov = [
+    `SF:/repo/${module}`,
+    "BRDA:2,55,0,1",
+    "BRDA:2,55,1,0",
+    "BRDA:2,56,0,-",
+    "end_of_record",
+  ].join("\n");
+  const shiftedOtherIsolate = [
+    `SF:/repo/${module}`,
+    "BRDA:2,78,0,1",
+    "BRDA:2,78,1,0",
+    "BRDA:2,79,0,-",
+    "end_of_record",
+  ].join("\n");
+  expect(coverageBranches(shiftedLcov)).toEqual(coverageBranches(shiftedOtherIsolate));
+  expect(coverageBranches(shiftedLcov)).toEqual([
+    { file: `/repo/${module}`, hit: ["2:0:0"], missed: ["2:0:1", "2:1:0"] },
+  ]);
 });
 
 test("verdicts and invocation evidence round-trip recorded branch hits", () => {

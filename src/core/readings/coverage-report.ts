@@ -47,15 +47,27 @@ export function coverageBranches(text: string): { readonly file: string; readonl
   let file: string | null = null;
   let hit = new Set<string>();
   let missed = new Set<string>();
+  let lineBlocks = new Map<string, Map<string, number>>();
   for (const line of text.split(/\r?\n/)) {
     if (line.startsWith("SF:")) {
       file = line.slice(3).trim();
       hit = new Set();
       missed = new Set();
+      lineBlocks = new Map();
     } else if (line.startsWith("BRDA:") && file !== null) {
       const match = /^BRDA:(\d+),(\d+),([^,]+),(.+)$/.exec(line);
       if (match?.[1] !== undefined && match[2] !== undefined && match[3] !== undefined && match[4] !== undefined) {
-        const key = `${match[1]}:${match[2]}:${match[3]}`;
+        let blocks = lineBlocks.get(match[1]);
+        if (blocks === undefined) {
+          blocks = new Map();
+          lineBlocks.set(match[1], blocks);
+        }
+        let localBlock = blocks.get(match[2]);
+        if (localBlock === undefined) {
+          localBlock = blocks.size;
+          blocks.set(match[2], localBlock);
+        }
+        const key = `${match[1]}:${localBlock}:${match[3]}`;
         const hits = Number(match[4]);
         if (Number.isFinite(hits) && hits > 0) {
           hit.add(key);
