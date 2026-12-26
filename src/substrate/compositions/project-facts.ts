@@ -254,7 +254,7 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
     ignore: config.ignore,
     escapes: config.escapes,
     ...(config.proofs?.ports === undefined ? {} : { ports: config.proofs.ports }),
-    ...(config.proofs?.parameters === true ? { parameters: true } : {}),
+    ...(config.proofs?.parameters === true ? { parameters: "all-layers" } : {}),
   };
   const project = projectKey({
     engine: context.engine,

@@ -152,6 +152,7 @@ function parameterMatcher(texts: readonly string[]): (name: string, value: numbe
 export function parameterGovernance(snapshot: Snapshot): ParameterFinding[] {
   if (snapshot.config.proofs?.parameters !== true) return [];
   const { srcRoot, layerNames, oracleRoot, specRoot, termsFile, legacyAreas } = snapshot.config;
+  const ports = new Set(snapshot.config.proofs?.ports ?? []);
   const proofPrefix = oracleRoot.endsWith("/") ? oracleRoot : `${oracleRoot}/`;
   const specPrefix = specRoot.endsWith("/") ? specRoot : `${specRoot}/`;
   const topicTexts = snapshot.prose
@@ -170,21 +171,19 @@ export function parameterGovernance(snapshot: Snapshot): ParameterFinding[] {
   const seen = new Set<string>();
   for (const project of snapshot.compiler?.projects ?? []) {
     for (const entry of project.parameterConstants ?? []) {
-      if (entry.file.startsWith(proofPrefix)) continue;
+      if (entry.file.startsWith(proofPrefix) || ports.has(entry.file)) continue;
       const at = placementOf(entry.file, srcRoot, layerNames);
-      if (!at.placed || at.layer !== "primitives") continue;
+      if (!at.placed) continue;
       const key = `${entry.file}\u0000${entry.name}`;
       if (seen.has(key)) continue;
       seen.add(key);
       if (documented(entry.name, entry.value)) continue;
+      const fix =
+        at.layer === "primitives"
+          ? `Numeric parameter ${entry.name} = ${entry.value} is not documented in any topic under ${specRoot}: document its value (or unit-equivalent) in a topic spec, or remove the constant.`
+          : `Numeric parameter ${entry.name} = ${entry.value} is hardcoded outside primitives and not documented in any topic under ${specRoot}: move behavioral parameters to primitives as data and document its value (or unit-equivalent) in a topic spec, or remove the constant.`;
       findings.push({
-        ...finding(
-          "R4",
-          "undocumented-parameter",
-          entry.file,
-          `Exported numeric parameter ${entry.name} = ${entry.value} is not documented in any topic under ${specRoot}: document its value (or unit-equivalent) in a topic spec, or remove the constant.`,
-          entry.name,
-        ),
+        ...finding("R4", "undocumented-parameter", entry.file, fix, entry.name),
         category: "legacy-debt",
         status: "violation",
         blocking: true,
