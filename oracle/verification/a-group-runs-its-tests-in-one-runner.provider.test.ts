@@ -11,7 +11,7 @@ test("the provider writes each test file's result, coverage and executed scripts
   const project = temporaryProjects.open("kit-provider-");
   projects.push(project);
   const text = "export function f() {\n  return 1;\n}\nexport function g() {\n  return 2;\n}\n";
-  project.write({ "lib/m.mjs": text, "tests/a.test.mjs": "", "tests/b.test.mjs": "", "tests/c.test.mjs": "" });
+  project.write({ "lib/m.mjs": text, "tests/a.test.mjs": "", "tests/b.test.mjs": "", "tests/c.test.mjs": "", "tests/d.test.mjs": "" });
   const root = project.root;
   const url = (path: string) => `file://${root}/${path}`;
   const at = (name: string) => text.indexOf(`function ${name}`);
@@ -41,6 +41,7 @@ test("the provider writes each test file's result, coverage and executed scripts
         { filepath: `${root}/tests/a.test.mjs`, result: { state: "pass" } },
         { filepath: `${root}/tests/b.test.mjs`, result: { state: "fail" } },
         { filepath: `${root}/tests/c.test.mjs` },
+        { filepath: `${root}/tests/d.test.mjs`, result: { state: "pass" } },
       ],
       getUnhandledErrors: () => [],
     },
@@ -51,6 +52,7 @@ test("the provider writes each test file's result, coverage and executed scripts
   provider.onAfterSuiteRun({ coverage: blob("f", "tests/a.test.mjs"), transformMode: "ssr", projectName: "" });
   provider.onAfterSuiteRun({ coverage: blob("g", "tests/b.test.mjs"), transformMode: "ssr", projectName: "" });
   provider.onAfterSuiteRun({ coverage: blob("f", "tests/c.test.mjs", "tests/a.test.mjs"), transformMode: "ssr", projectName: "" });
+  provider.onAfterSuiteRun({ coverage: blob("f", "tests/d.test.mjs"), transformMode: "ssr", projectName: "" });
   await provider.reportCoverage({ allTestsRun: true });
   const written = (test: string, file: string) => {
     const path = join(reports, encodeURIComponent(test), file);
@@ -68,4 +70,5 @@ test("the provider writes each test file's result, coverage and executed scripts
   expect(written("tests/b.test.mjs", "lcov.info")).toMatch(/FNDA:0,f\nFNDA:1,g\n/);
   expect(JSON.parse(written("tests/c.test.mjs", "run.json") ?? "")).toEqual({ test: "tests/c.test.mjs", state: null, seconds: 0, scripts: null });
   expect(written("tests/c.test.mjs", "lcov.info")).toBeUndefined();
+  expect(written("tests/d.test.mjs", "lcov.info")).toMatch(/SF:lib\/m\.mjs[\s\S]*FNDA:1,f\nFNDA:0,g\n/);
 });

@@ -30,7 +30,7 @@ export function functionRecorder() {
   let seen = new Map<string, number>();
   return {
     functions,
-    visit({ sf, path }: FileScope, node: ts.Node): void {
+    visit({ sf, path }: Pick<FileScope, "sf" | "path">, node: ts.Node): void {
       const name = nameOf(node);
       if (name === null) return;
       let holder: string | null = null;

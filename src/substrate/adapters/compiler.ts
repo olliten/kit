@@ -11,6 +11,12 @@ interface WorkerHost {
 
 export interface CompilerWorkspace {
   workerHost(): WorkerHost;
+  parse(path: string): {
+    readonly parsed: ts.ParsedCommandLine;
+    readonly readError: ts.Diagnostic | undefined;
+    readonly configs: readonly (readonly [string, string])[];
+    readonly compiled: ReadonlyMap<string, ts.ResolutionMode>;
+  };
   load(path: string): {
     readonly parsed: ts.ParsedCommandLine;
     readonly readError: ts.Diagnostic | undefined;
@@ -147,7 +153,7 @@ export const compilerWorkspace: CompilerWorkspace = {
     workerHostCache = { text, host };
     return host;
   },
-  load(path) {
+  parse(path) {
     const configs: [string, string][] = [];
     const readConfig = (file: string): string | undefined => {
       const text = ts.sys.readFile(file);
@@ -156,6 +162,15 @@ export const compilerWorkspace: CompilerWorkspace = {
     };
     const read = ts.readConfigFile(path, readConfig);
     const parsed = ts.parseJsonConfigFileContent(read.config ?? {}, { ...ts.sys, readFile: readConfig }, dirname(path), undefined, path);
+    const compiled = new Map<string, ts.ResolutionMode>();
+    for (const fileName of parsed.fileNames) {
+      if (/\.d\.[mc]?ts$/.test(fileName)) continue;
+      compiled.set(fileName, ts.getImpliedNodeFormatForFile(fileName, undefined, ts.sys, parsed.options));
+    }
+    return { parsed, readError: read.error, configs, compiled };
+  },
+  load(path) {
+    const { parsed, readError, configs } = compilerWorkspace.parse(path);
     const host = {
       ...ts.createCompilerHost(parsed.options),
       getSourceFile: (
@@ -180,7 +195,7 @@ export const compilerWorkspace: CompilerWorkspace = {
       host,
       ...(parsed.projectReferences === undefined ? {} : { projectReferences: parsed.projectReferences }),
     });
-    return { parsed, readError: read.error, program, configs };
+    return { parsed, readError, program, configs };
   },
   resolve: (specifier, containingFile, options, mode) =>
     ts.resolveModuleName(specifier, containingFile, options, ts.sys, undefined, undefined, mode)
