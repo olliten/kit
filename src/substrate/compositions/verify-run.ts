@@ -58,9 +58,6 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   const groups = policy.tests ?? [];
   const tests = testDiscovery(root, groups.flatMap((group) => group.under));
   const store = evidenceStore.directory(root);
-  let read: ReturnType<typeof readStoredSnapshot>["snapshot"] | undefined;
-  const snapshot = () =>
-    (read ??= readStoredSnapshot(root, loaded.config, { reuse: evidenceStore.at(store), engine: toolchain.extraction(engineRoot) }).snapshot);
   const found = [...new Set(tests)].sort();
   let selection: ReturnType<typeof verificationSelection>;
   let deferredGroup: string | undefined;
@@ -109,7 +106,14 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   } catch (error) {
     return { stdout: "", stderr: `${String(error)}\n`, exitCode: 2 };
   }
-  const chosen = testGroups(found, groups, groups.some((group) => group.reaching !== undefined || group.capabilities !== undefined) ? snapshot().imports : [], capabilityModules(loaded.config));
+  const chosen = testGroups(
+    found,
+    groups,
+    groups.some((group) => group.reaching !== undefined || group.capabilities !== undefined)
+      ? readStoredSnapshot(root, loaded.config, undefined, undefined, "imports").snapshot.imports
+      : [],
+    capabilityModules(loaded.config),
+  );
   if (deferredGroup !== undefined) selection = deferredGroupSelection(deferredGroup, found, groups, chosen);
   const discovery = discoveryIdentity(found);
   const split = shard === undefined ? undefined : splitIdentity(discovery, shard.count, weights);
@@ -136,7 +140,6 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
     }),
   ];
   const last: Check[] = policy.checks.filter((check) => check.after === "tests" && shard === undefined).map((check) => ({ id: check.id, line: check.command, afterTests: true }));
-  if (!first.some((check) => check.records === true)) read = undefined;
 
   const runtime = runtimeUnder(toolchain.runtime(root), Object.fromEntries((policy.env ?? []).map((name) => [name, processes.environment(name)])));
   const kit = toolchain.kit(engineRoot, root);
@@ -150,14 +153,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
     : runtimeOf(check.line, runtime, scripts));
   const held = heldStates(root, kit, loaded.config.proofs?.branches === true);
   const stateOf = (key: string): string => held.state(key);
-  const fileTime = (): number => {
-    const marker = `${store}/scratch/${digest(`${root}\u0000${stopwatch.now()}\u0000plan`)}`;
-    textFiles.directory(marker);
-    textFiles.write(`${marker}/now`, "");
-    const time = filesystem.version(`${marker}/now`)?.changed ?? -Infinity;
-    textFiles.remove(marker);
-    return time;
-  };
+  const fileTime = (): void => held.mark(`${store}/scratch/${digest(`${root}\u0000${stopwatch.now()}\u0000plan`)}`);
   const share = fresh || args.includes("--no-share") ? undefined : policy.share;
   const refs = share === undefined ? undefined : sharedRefs(share, runtime, calendar.now());
   const shared = refs === undefined ? undefined : readSharedPasses(root, refs);
@@ -195,7 +191,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
   let unfetched: string | undefined;
   const plan = (checks: readonly Check[]) => {
     const states = new Map<string, string>();
-    if (!fresh) held.since(fileTime());
+    if (!fresh) fileTime();
     const firstHolding = (verdicts: Iterable<Verdict>): Verdict | undefined => {
       for (const verdict of verdicts) {
         for (const path of Object.keys(verdict.states)) if (!states.has(path)) states.set(path, stateOf(path));
@@ -291,8 +287,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
     const filesIn = (directory: string): string[] => namedIn(directory).map((each) => each.text);
     const code = due.some((check) => check.records === true)
       ? (() => {
-          const { files, compiler } = snapshot();
-          read = undefined;
+          const { files, compiler } = readStoredSnapshot(root, loaded.config, undefined, undefined, "functions").snapshot;
           const functions = (compiler?.projects ?? []).flatMap((project) => project.functions ?? []);
           const texts = new Map(files.filter((file) => file.type === "source" || file.type === "test")
             .map(({ path }) => [path, textFiles.read(`${root}/${path}`)]));
@@ -606,7 +601,7 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
     const judged = shardMerge(records, { ...head, discovery, env, tests: found, checks: first.flatMap((check) => (check.test === undefined ? [check.id] : [])) });
     problems.push(...judged.problems, ...unassigned.map((test) => `unassigned test:${test}: no group takes it.`));
     const byId = new Map(first.map((check) => [check.id, check]));
-    if (!fresh) held.since(fileTime());
+    if (!fresh) fileTime();
     const holdingHere: [Check, ShardEntry, NonNullable<ShardEntry["pass"]>, Verdict][] = [];
     for (const entry of judged.entries) {
       const check = byId.get(entry.id);

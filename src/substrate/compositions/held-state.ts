@@ -11,6 +11,7 @@ export interface HeldStates {
   functions(path: string): readonly FunctionSpan[] | undefined;
   // order: read the file system's own time before every read that follows
   since(time: number): void;
+  mark(directory: string): void;
   readonly receipt: { readonly read: number; readonly reused: number };
 }
 
@@ -19,23 +20,37 @@ export function heldStates(root: string, kit = "", withLines = false): HeldState
   let mark = -Infinity;
   const receipt = { read: 0, reused: 0 };
   const states = new Map<string, { readonly id: string; readonly state: string }>();
-  const spans = new Map<string, { readonly id: string; readonly spans: readonly FunctionSpan[] }>();
-  let last: { readonly path: string; readonly id: string; readonly text: string } | undefined;
+  type Parsed = {
+    readonly id: string;
+    readonly text: string;
+    tokens?: ReturnType<typeof compilerWorkspace.code>;
+    spans?: readonly FunctionSpan[];
+  };
+  const files = new Map<string, Parsed>();
   const at = (path: string): string => appPath(root, path);
   const trusted = (path: string): string | undefined => {
     const version = filesystem.version(at(path));
     return version !== undefined && version.changed < mark ? version.id : undefined;
   };
-  const text = (path: string, id: string | undefined): string => {
-    if (id !== undefined && last?.path === path && last.id === id) return last.text;
-    const read = textFiles.read(at(path));
-    last = id === undefined ? undefined : { path, id, text: read };
-    return read;
+  const read = (path: string, id: string | undefined): Parsed | { readonly text: string } => {
+    if (id === undefined) return { text: textFiles.read(at(path)) };
+    const known = files.get(path);
+    if (known !== undefined && known.id === id) return known;
+    const entry: Parsed = { id, text: textFiles.read(at(path)) };
+    files.set(path, entry);
+    return entry;
+  };
+  const spansOf = (path: string, entry: Parsed | { readonly text: string }): readonly FunctionSpan[] => {
+    if ("id" in entry) return (entry.spans ??= compilerWorkspace.outermostFunctions(path, entry.text));
+    return compilerWorkspace.outermostFunctions(path, entry.text);
   };
   const code = (path: string, id: string | undefined, ran: readonly number[]): string => {
     if (!textFiles.exists(at(path))) return "absent";
-    const read = text(path, id);
-    return ranState(path, compilerWorkspace.code(path, read), compilerWorkspace.outermostFunctions(path, read), ran, withLines ? read : undefined);
+    const entry = read(path, id);
+    const tokens = "id" in entry
+      ? (entry.tokens ??= compilerWorkspace.code(path, entry.text))
+      : compilerWorkspace.code(path, entry.text);
+    return ranState(path, tokens, spansOf(path, entry), ran, withLines ? entry.text : undefined);
   };
   return {
     state(key) {
@@ -59,14 +74,16 @@ export function heldStates(root: string, kit = "", withLines = false): HeldState
     },
     functions(path) {
       if (!textFiles.exists(at(path))) return undefined;
-      const id = trusted(path);
-      const known = id === undefined ? undefined : spans.get(path);
-      if (known !== undefined && known.id === id) return known.spans;
-      const found = compilerWorkspace.outermostFunctions(path, text(path, id));
-      if (id !== undefined) spans.set(path, { id, spans: found });
-      return found;
+      return spansOf(path, read(path, trusted(path)));
     },
     since(time) {
+      mark = time;
+    },
+    mark(directory) {
+      textFiles.directory(directory);
+      textFiles.write(`${directory}/now`, "");
+      const time = filesystem.version(`${directory}/now`)?.changed ?? -Infinity;
+      textFiles.remove(directory);
       mark = time;
     },
     receipt,

@@ -51,6 +51,7 @@ export function readStoredSnapshot(
   config: KitConfig,
   store: StoredFacts | undefined,
   trace: { readonly filesystem: FilesystemRead[] } = { filesystem: [] },
+  syntaxOnly?: "imports" | "functions",
 ): { readonly snapshot: Snapshot; readonly receipt: ExtractionReceipt } {
   rootOf("", config.srcRoot);
   const ignored = (path: string): boolean =>
@@ -79,6 +80,19 @@ export function readStoredSnapshot(
   const digests = new Map<string, string>();
   const stripped = new Map<string, string>();
   for (const { path, type } of files) {
+    if (syntaxOnly !== undefined) {
+      if (type === "other" || type === "spec") continue;
+      const text = filesystem.readText(join(appRoot, path), trace.filesystem);
+      sources.set(path, text);
+      specifiers.push({
+        path,
+        found: [...text.matchAll(IMPORT)].map((m) => ({
+          specifier: m[1] ?? "",
+          dynamic: /^import\s*\(/.test(m[0]),
+        })),
+      });
+      continue;
+    }
     if (type === "other") {
       if (STYLE.test(path)) comments.push(...commentsOf(path, filesystem.readText(join(appRoot, path), trace.filesystem)));
       if (twins.has(path)) {
@@ -144,27 +158,33 @@ export function readStoredSnapshot(
     sources,
     known,
     store,
+    syntaxOnly,
+    syntaxOnly === undefined ? undefined : new Map(specifiers.map((item) => [item.path, item.found])),
   );
-  for (const { path, found } of specifiers) {
-    const seen = new Set<string>();
-    const scope = scopeOf(path, scopes, appRoot);
-    for (const { specifier, dynamic } of found) {
-      if (specifier.startsWith(".")) {
-        const target = posix.normalize(posix.join(posix.dirname(path), specifier));
-        if (ignored(target)) throw ignoredImport(path, target);
-      }
-      const to = scope === undefined && specifier.startsWith(".")
-        ? relativeImport(path, specifier, known)
-        : aliasTarget(appRoot, path, specifier, dynamic, scope, ignored, known);
-      if (to !== undefined && !seen.has(to)) {
-        seen.add(to);
-        imports.push({ from: path, to });
+  if (syntaxOnly !== "functions") {
+    for (const { path, found } of specifiers) {
+      const seen = new Set<string>();
+      const scope = scopeOf(path, scopes, appRoot);
+      for (const { specifier, dynamic } of found) {
+        if (specifier.startsWith(".")) {
+          const target = posix.normalize(posix.join(posix.dirname(path), specifier));
+          if (ignored(target)) throw ignoredImport(path, target);
+        }
+        const to = scope === undefined && specifier.startsWith(".")
+          ? relativeImport(path, specifier, known)
+          : aliasTarget(appRoot, path, specifier, dynamic, scope, ignored, known);
+        if (to !== undefined && !seen.has(to)) {
+          seen.add(to);
+          imports.push({ from: path, to });
+        }
       }
     }
   }
-  const sizes = [...sources].map(
-    ([path, text]) => scopeOf(path, scopes, appRoot)?.sizes.get(path) ?? sourceSize(path, text, undefined, appRoot, known),
-  );
+  const sizes = syntaxOnly !== undefined
+    ? []
+    : [...sources].map(
+        ([path, text]) => scopeOf(path, scopes, appRoot)?.sizes.get(path) ?? sourceSize(path, text, undefined, appRoot, known),
+      );
   const snapshot: Snapshot = {
     files: files.map((file) => {
       const digest = digests.get(file.path);
@@ -230,8 +250,10 @@ function readCompiler(
   sources: ReadonlyMap<string, string>,
   known: ReadonlySet<string>,
   store: StoredFacts | undefined,
+  syntaxOnly?: "imports" | "functions",
+  specifiers?: ReadonlyMap<string, readonly { readonly specifier: string; readonly dynamic: boolean }[]>,
 ): { readonly facts: CompilerFacts; readonly scopes: readonly Scope[]; readonly receipt: ExtractionReceipt } {
-  const workerHost = compilerWorkspace.workerHost();
+  const workerHost = syntaxOnly === undefined ? compilerWorkspace.workerHost() : { types: [], globals: [] };
   const source = new Set(
     files
       .filter(
@@ -267,10 +289,11 @@ function readCompiler(
     local,
     workerTypes: new Set(workerHost.types),
     workerGlobals: new Set(workerHost.globals),
+    ...(specifiers === undefined ? {} : { specifiers }),
   };
   const reads = paths
     .filter((path) => /^tsconfig(?:\.[\w-]+)*\.json$/.test(basename(path)))
-    .map((file) => projectFacts(context, file, store?.reuse));
+    .map((file) => projectFacts(context, file, store?.reuse, syntaxOnly));
   const sum = (pick: (read: (typeof reads)[number]) => { readonly reused: number; readonly computed: number }) => ({
     reused: reads.reduce((total, read) => total + pick(read).reused, 0),
     computed: reads.reduce((total, read) => total + pick(read).computed, 0),

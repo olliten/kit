@@ -51,6 +51,7 @@ export interface AppContext {
   readonly local: (file: string) => string;
   readonly workerTypes: ReadonlySet<string>;
   readonly workerGlobals: ReadonlySet<string>;
+  readonly specifiers?: ReadonlyMap<string, readonly { readonly specifier: string; readonly dynamic: boolean }[]>;
 }
 
 export interface FactReuse {
@@ -212,9 +213,82 @@ function compareDiagnostics(a: Diagnostic, b: Diagnostic): number {
   return 0;
 }
 
-export function projectFacts(context: AppContext, file: string, reuse?: FactReuse): ProjectRead {
+export function projectFacts(context: AppContext, file: string, reuse?: FactReuse, syntaxOnly?: "imports" | "functions"): ProjectRead {
   const { appRoot, config, source, tests, local, ignored } = context;
   const absolute = join(appRoot, file);
+  if (syntaxOnly !== undefined) {
+    const { parsed, compiled: initial } = compilerWorkspace.parse(absolute);
+    const compiled = new Map<string, ts.ResolutionMode>(initial);
+    const queue = [...compiled.keys()];
+    for (let at = 0; at < queue.length; at++) {
+      const containing = queue[at];
+      if (containing === undefined) continue;
+      const found = context.specifiers?.get(local(containing));
+      if (found === undefined) continue;
+      const mode = compiled.get(containing);
+      for (const { specifier, dynamic } of found) {
+        const resolved = compilerWorkspace.resolve(specifier, containing, parsed.options, dynamic ? ts.ModuleKind.ESNext : mode);
+        if (resolved === undefined || /\.d\.[mc]?ts$/.test(resolved.resolvedFileName)) continue;
+        const target = local(resolved.resolvedFileName);
+        if (target.startsWith("../") || ignored(target) || !context.known.has(target)) continue;
+        if (!compiled.has(resolved.resolvedFileName)) {
+          compiled.set(resolved.resolvedFileName, mode);
+          queue.push(resolved.resolvedFileName);
+        }
+      }
+    }
+    const functions: NonNullable<Project["functions"]>[number][] = [];
+    if (syntaxOnly === "functions") {
+      const recorder = functionRecorder();
+      for (const fileName of compiled.keys()) {
+        const path = local(fileName);
+        if (!source.has(path)) continue;
+        const text = context.sources.get(path);
+        if (text === undefined) continue;
+        const sf = ts.createSourceFile(fileName, text, ts.ScriptTarget.Latest, true);
+        const stack: ts.Node[] = [sf];
+        while (stack.length > 0) {
+          const node = stack.pop();
+          if (node === undefined) continue;
+          recorder.visit({ sf, path }, node);
+          const children: ts.Node[] = [];
+          ts.forEachChild(node, (child) => {
+            children.push(child);
+          });
+          for (let index = children.length - 1; index >= 0; index--) {
+            const child = children[index];
+            if (child !== undefined) stack.push(child);
+          }
+        }
+        recorder.end();
+      }
+      functions.push(...recorder.functions);
+    }
+    return {
+      project: {
+        file,
+        zone: null,
+        settings: { lib: [], types: null, strict: false, noImplicitAny: false, strictNullChecks: false, isolatedDeclarations: false },
+        files: [...compiled.keys()].map(local),
+        ambientFiles: [],
+        diagnostics: [],
+        imports: [],
+        exports: [],
+        globals: [],
+        escapes: [],
+        parameters: [],
+        contracts: [],
+        accesses: [],
+        constructions: [],
+        proofs: [],
+        termFacts: { sources: [], types: [] },
+        functions,
+      },
+      scope: { directory: posix.dirname(file), file, options: parsed.options, compiled, sizes: new Map() },
+      files: { reused: 0, computed: 0 },
+      proofs: { reused: 0, computed: 0 },
+    };
+  }
   const { parsed, readError, program, configs } = compilerWorkspace.load(absolute);
   const checker = program.getTypeChecker();
   const programFiles = program.getSourceFiles();
