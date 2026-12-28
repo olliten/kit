@@ -31,12 +31,15 @@ export function exportGroups(snapshot: Snapshot): ExportGroups[] {
       .map((file) => file.path),
   );
   const projects = snapshot.compiler?.projects ?? [];
-  const typesByFile = new Map<string, Map<string, string[]>>();
+  const typesByFile = new Map<string, Map<string, { readonly names: string[]; hasParam: boolean }>>();
   const fieldsByFile = new Map<string, ExportTypeFieldFact[]>();
   for (const project of projects) {
     for (const entry of project.exportTypes ?? []) {
-      const byType = typesByFile.get(entry.file) ?? new Map<string, string[]>();
-      byType.set(entry.type, [...(byType.get(entry.type) ?? []), entry.export]);
+      const byType = typesByFile.get(entry.file) ?? new Map<string, { readonly names: string[]; hasParam: boolean }>();
+      const rec = byType.get(entry.type) ?? { names: [], hasParam: false };
+      rec.names.push(entry.export);
+      if (entry.role === undefined || entry.role === "param" || entry.role === "both") rec.hasParam = true;
+      byType.set(entry.type, rec);
       typesByFile.set(entry.file, byType);
     }
     for (const entry of project.exportTypeFields ?? [])
@@ -46,26 +49,9 @@ export function exportGroups(snapshot: Snapshot): ExportGroups[] {
   const imported = [...byTarget].filter(([module]) => placed.has(module));
   return imported
     .flatMap(([module, byImporter]) => {
-      const parent = new Map<string, string>();
-      const find = (name: string): string => {
-        const up = parent.get(name) ?? name;
-        if (up === name) return name;
-        const top = find(up);
-        parent.set(name, top);
-        return top;
-      };
-      const union = (a: string, b: string): void => {
-        if (!parent.has(a) || !parent.has(b)) return;
-        parent.set(find(a), find(b));
-      };
+      const importerCountByExport = new Map<string, number>();
       for (const names of byImporter.values()) {
-        const [first, ...rest] = [...names];
-        if (first === undefined) continue;
-        if (!parent.has(first)) parent.set(first, first);
-        for (const name of rest) {
-          if (!parent.has(name)) parent.set(name, name);
-          parent.set(find(name), find(first));
-        }
+        for (const name of names) importerCountByExport.set(name, (importerCountByExport.get(name) ?? 0) + 1);
       }
       const fileFields = fieldsByFile.get(module) ?? [];
       const fieldAccessedTypes = new Set(fileFields.map((entry) => entry.type));
@@ -74,25 +60,62 @@ export function exportGroups(snapshot: Snapshot): ExportGroups[] {
         const key = `${entry.type}\u0000${entry.field}`;
         byTypeField.set(key, [...(byTypeField.get(key) ?? []), entry.export]);
       }
-      for (const names of byTypeField.values()) {
-        const [first, ...rest] = names.filter((name) => parent.has(name));
-        if (first !== undefined) for (const next of rest) union(first, next);
-      }
-      for (const [typeKey, names] of typesByFile.get(module) ?? []) {
-        const isOwnType = typeKey.startsWith(`${module}:`);
-        if (!isOwnType && fieldAccessedTypes.has(typeKey)) continue;
-        const [first, ...rest] = names.filter((name) => parent.has(name));
-        if (first !== undefined) for (const next of rest) union(first, next);
-      }
-      const groups = new Map<string, Set<string>>();
-      for (const name of parent.keys()) groups.set(find(name), new Set([...(groups.get(find(name)) ?? []), name]));
       const importersOf = (group: ReadonlySet<string>): number =>
         [...byImporter.values()].filter((names) => [...names].some((name) => group.has(name))).length;
-      const substantial = [...groups.values()].filter((group) =>
-        group.size >= SUBSTANTIAL_EXPORTS || importersOf(group) >= SUBSTANTIAL_IMPORTERS);
-      if (substantial.length < 2) return [];
-      const sorted = [...groups.values()].map((group) => [...group].sort()).sort((a, b) => ((a[0] ?? "") < (b[0] ?? "") ? -1 : 1));
-      return [{ module, groups: sorted }];
+      const computeGroups = (peelHubs: boolean): readonly (readonly string[])[] => {
+        const parent = new Map<string, string>();
+        const find = (name: string): string => {
+          const up = parent.get(name) ?? name;
+          if (up === name) return name;
+          const top = find(up);
+          parent.set(name, top);
+          return top;
+        };
+        const union = (a: string, b: string): void => {
+          if (!parent.has(a) || !parent.has(b)) return;
+          parent.set(find(a), find(b));
+        };
+        for (const name of importerCountByExport.keys()) parent.set(name, name);
+        for (const names of byImporter.values()) {
+          if (!peelHubs) {
+            const [first, ...rest] = names;
+            if (first !== undefined) for (const next of rest) union(first, next);
+          } else {
+            const exclusive = [...names].filter((name) => (importerCountByExport.get(name) ?? 0) === 1);
+            const shared = [...names].filter((name) => (importerCountByExport.get(name) ?? 0) > 1);
+            const [firstExcl, ...restExcl] = exclusive;
+            if (firstExcl !== undefined) for (const next of restExcl) union(firstExcl, next);
+            const [firstShared, ...restShared] = shared;
+            if (firstShared !== undefined) for (const next of restShared) union(firstShared, next);
+          }
+        }
+        for (const names of byTypeField.values()) {
+          const [first, ...rest] = names.filter((name) => parent.has(name));
+          if (first !== undefined) for (const next of rest) union(first, next);
+        }
+        for (const [typeKey, rec] of typesByFile.get(module) ?? []) {
+          if (!rec.hasParam) continue;
+          const isOwnType = typeKey.startsWith(`${module}:`);
+          if (!isOwnType && fieldAccessedTypes.has(typeKey)) continue;
+          const [first, ...rest] = rec.names.filter((name) => parent.has(name));
+          if (first !== undefined) for (const next of rest) union(first, next);
+        }
+        const groups = new Map<string, Set<string>>();
+        for (const name of parent.keys()) groups.set(find(name), new Set([...(groups.get(find(name)) ?? []), name]));
+        const substantial = [...groups.values()].filter((group) =>
+          peelHubs
+            ? [...group].filter((name) => (importerCountByExport.get(name) ?? 0) === 1).length >= SUBSTANTIAL_EXPORTS
+            : group.size >= SUBSTANTIAL_EXPORTS || importersOf(group) >= SUBSTANTIAL_IMPORTERS,
+        );
+        if (substantial.length < 2) return [];
+        return [...groups.values()]
+          .map((group) => [...group].sort())
+          .sort((a, b) => ((a[0] ?? "") < (b[0] ?? "") ? -1 : 1));
+      };
+      const standard = computeGroups(false);
+      const groups = standard.length >= 2 ? standard : computeGroups(true);
+      if (groups.length < 2) return [];
+      return [{ module, groups }];
     })
     .sort((a, b) => (a.module < b.module ? -1 : 1));
 }

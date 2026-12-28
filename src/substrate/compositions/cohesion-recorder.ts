@@ -77,6 +77,28 @@ function isInTypePosition(node: ts.Node): boolean {
   return false;
 }
 
+function typeRefRole(node: ts.TypeReferenceNode, entryNode: ts.Node): "param" | "return" | "body" {
+  const fnNode = ts.isFunctionDeclaration(entryNode)
+    ? entryNode
+    : ts.isVariableDeclaration(entryNode) && entryNode.initializer !== undefined
+      ? (() => {
+          const init = unwrapExpr(entryNode.initializer);
+          return ts.isArrowFunction(init) || ts.isFunctionExpression(init) ? init : undefined;
+        })()
+      : undefined;
+  let cur: ts.Node | undefined = node;
+  while (cur !== undefined && cur !== entryNode) {
+    if (fnNode !== undefined) {
+      if (fnNode.parameters.some((p) => p === cur)) return "param";
+      if (fnNode.type !== undefined && cur === fnNode.type) return "return";
+    } else if (ts.isVariableDeclaration(entryNode) && entryNode.type !== undefined && cur === entryNode.type) {
+      return "return";
+    }
+    cur = cur.parent;
+  }
+  return "body";
+}
+
 function isMutatedTarget(id: ts.Identifier): boolean {
   const parent = id.parent;
   if (parent === undefined) return false;
@@ -122,7 +144,14 @@ function projectTypeKeys(
     }
     const sym = nonNull.aliasSymbol ?? nonNull.symbol;
     const decl = sym?.declarations?.[0];
-    if (decl !== undefined && !decl.getSourceFile().isDeclarationFile && sym?.name !== undefined) {
+    if (
+      decl !== undefined &&
+      !decl.getSourceFile().isDeclarationFile &&
+      sym?.name !== undefined &&
+      sym.name !== "__type" &&
+      sym.name !== "__object" &&
+      (sym.flags & ts.SymbolFlags.TypeParameter) === 0
+    ) {
       keys.add(`${local(decl.getSourceFile().fileName)}:${sym.name}`);
     }
   };
@@ -629,6 +658,7 @@ export function cohesionRecorder(
             }
           }
         };
+        const entryTypeRoles = new Map<string, "param" | "return" | "both" | "body">();
         const walk = (current: ts.Node): void => {
           if (ts.isIdentifier(current)) {
             const symbol = checker.getSymbolAtLocation(current);
@@ -675,18 +705,34 @@ export function cohesionRecorder(
             const target =
               raw !== undefined && (raw.flags & ts.SymbolFlags.Alias) !== 0 ? checker.getAliasedSymbol(raw) : raw;
             const decl = target?.declarations?.[0];
-            if (decl !== undefined && !decl.getSourceFile().isDeclarationFile) {
-              const typeKey = `${local(decl.getSourceFile().fileName)}:${target?.name ?? ""}`;
-              const key = `${entry.name}\u0000${typeKey}`;
-              if (!seenTypes.has(key)) {
-                seenTypes.add(key);
-                exportTypes.push({ file: path, export: entry.name, type: typeKey });
-              }
+            if (
+              target !== undefined &&
+              decl !== undefined &&
+              !decl.getSourceFile().isDeclarationFile &&
+              (target.flags & ts.SymbolFlags.TypeParameter) === 0
+            ) {
+              const typeKey = `${local(decl.getSourceFile().fileName)}:${target.name}`;
+              const role = typeRefRole(current, entry.node);
+              const prev = entryTypeRoles.get(typeKey);
+              const merged =
+                prev === undefined || prev === "body"
+                  ? role
+                  : role === "body" || prev === "both" || prev === role
+                    ? prev
+                    : "both";
+              entryTypeRoles.set(typeKey, merged);
             }
           }
           ts.forEachChild(current, walk);
         };
         walk(entry.node);
+        for (const [typeKey, role] of entryTypeRoles) {
+          const key = `${entry.name}\u0000${typeKey}`;
+          if (!seenTypes.has(key)) {
+            seenTypes.add(key);
+            exportTypes.push({ file: path, export: entry.name, type: typeKey, role });
+          }
+        }
         if (isPrivateRuntime) pendingInternals.push({ entry, calls, imports, externalEffect });
         if (exportedValues.has(entry.name) && entry.kind === "function") {
           const fnNode = ts.isFunctionDeclaration(entry.node)
