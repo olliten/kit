@@ -7,7 +7,9 @@ export function independentRuns(snapshot: Snapshot, runs: Runs): Runs {
   const original = new Set(snapshot.files.filter((file) =>
     file.type === "test" || (file.type === "source" && (
       rootOf(file.path, snapshot.config.srcRoot) !== undefined ||
-      legacyCodeOf(file.path, snapshot.config.layout?.legacy ?? []) || snapshot.config.exceptions?.includes(file.path)
+      legacyCodeOf(file.path, snapshot.config.layout?.legacy ?? []) ||
+      legacyCodeOf(file.path, snapshot.config.layout?.tools ?? []) ||
+      snapshot.config.exceptions?.includes(file.path)
     )),
   ).map((file) => file.path));
   const projects = snapshot.compiler?.projects ?? [];
