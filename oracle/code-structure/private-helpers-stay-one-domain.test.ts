@@ -54,28 +54,9 @@ test("two disconnected private domain islands behind one exported dispatcher tri
     `R4:internal-islands:${nestedFile}:dispatch.handleAuth`,
     `R4:internal-islands:${nestedFile}:dispatch.handleSync`,
   ]);
-
-  const pureSubsystemsFile = "src/core/readings/multi-engine.ts";
-  expect(
-    islandKeys({
-      [pureSubsystemsFile]: [
-        "function dist(a: string, b: string): number { return Math.abs(a.length - b.length); }",
-        "function closest(t: string, xs: readonly string[]): string { return xs.reduce((a, b) => (dist(t, a) <= dist(t, b) ? a : b)); }",
-        "function score(x: number): number { return x * 2; }",
-        "function rank(xs: readonly number[]): number { return xs.reduce((a, b) => a + score(b), 0); }",
-        "export function run(t: string, xs: readonly string[], ns: readonly number[]): string {",
-        "  return `${closest(t, xs)}:${rank(ns)}`;",
-        "}",
-        "",
-      ].join("\n"),
-    }),
-  ).toEqual([
-    `R4:internal-islands:${pureSubsystemsFile}:closest`,
-    `R4:internal-islands:${pureSubsystemsFile}:rank`,
-  ]);
 });
 
-test("pure domain-free private helpers do not bridge disjoint domain islands while domain-bearing helpers, shared domains, or pure local code stay one island", () => {
+test("pure domain-free private helpers do not bridge disjoint domain islands while domain-bearing helpers, nested closure wiring, or pure helper pairs stay one island", () => {
   const leafBridged = "src/shell/readings/leaf-bridged.ts";
   expect(
     islandKeys({
@@ -98,7 +79,10 @@ test("pure domain-free private helpers do not bridge disjoint domain islands whi
   const sharedDomainHelper = "src/shell/readings/connected-helper.ts";
   const sameDomain = "src/shell/readings/same-domain.ts";
   const pureLocal = "src/core/readings/pure-local.ts";
+  const purePairs = "src/core/readings/multi-engine.ts";
   const primitiveOnly = "src/shell/readings/primitive-only.ts";
+  const closureArg = "src/shell/readings/closure-arg.ts";
+  const closureState = "src/shell/readings/closure-state.ts";
   expect(
     islandKeys({
       [sharedDomainHelper]: [
@@ -123,12 +107,43 @@ test("pure domain-free private helpers do not bridge disjoint domain islands whi
         "export function format(n: number): string { return pad(clamp(n)); }",
         "",
       ].join("\n"),
+      [purePairs]: [
+        "function dist(a: string, b: string): number { return Math.abs(a.length - b.length); }",
+        "function closest(t: string, xs: readonly string[]): string { return xs.reduce((a, b) => (dist(t, a) <= dist(t, b) ? a : b)); }",
+        "function score(x: number): number { return x * 2; }",
+        "function rank(xs: readonly number[]): number { return xs.reduce((a, b) => a + score(b), 0); }",
+        "export function run(t: string, xs: readonly string[], ns: readonly number[]): string {",
+        "  return `${closest(t, xs)}:${rank(ns)}`;",
+        "}",
+        "",
+      ].join("\n"),
       [primitiveOnly]: [
         'import { DEFAULT_ID } from "../../core/primitives/shared-id.js";',
         'import { checkAuth } from "../../core/readings/auth-domain.js";',
         "function a(): string { return DEFAULT_ID; }",
         "function b(u: string): boolean { return checkAuth(u); }",
         "export function run(u: string): string { return b(u) ? a() : ''; }",
+        "",
+      ].join("\n"),
+      [closureArg]: [
+        'import { checkAuth } from "../../core/readings/auth-domain.js";',
+        'import { foldSync } from "../../core/readings/sync-domain.js";',
+        "function buildOps(authCheck: (s: string) => boolean): number { return authCheck('x') ? foldSync(1) : 0; }",
+        "export function open(override?: boolean): number {",
+        "  const auth = (s: string): boolean => override ?? checkAuth(s);",
+        "  return buildOps(auth);",
+        "}",
+        "",
+      ].join("\n"),
+      [closureState]: [
+        'import { checkAuth } from "../../core/readings/auth-domain.js";',
+        'import { foldSync } from "../../core/readings/sync-domain.js";',
+        "export function open(initial: number): number {",
+        "  let current = initial;",
+        "  const stepA = (s: string): boolean => { if (checkAuth(s)) current += 1; return current > 0; };",
+        "  const stepB = (): number => foldSync(current);",
+        "  return stepA('ok') ? stepB() : 0;",
+        "}",
         "",
       ].join("\n"),
     }),

@@ -1,3 +1,4 @@
+import type { ExportTypeFieldFact } from "../primitives/compiler-facts.js";
 import type { Snapshot } from "../primitives/snapshot.js";
 import { cohesionReach } from "./cohesion-reach.js";
 import { type Finding, byDebtKey, finding } from "./finding.js";
@@ -29,6 +30,18 @@ export function exportGroups(snapshot: Snapshot): ExportGroups[] {
       })
       .map((file) => file.path),
   );
+  const projects = snapshot.compiler?.projects ?? [];
+  const typesByFile = new Map<string, Map<string, string[]>>();
+  const fieldsByFile = new Map<string, ExportTypeFieldFact[]>();
+  for (const project of projects) {
+    for (const entry of project.exportTypes ?? []) {
+      const byType = typesByFile.get(entry.file) ?? new Map<string, string[]>();
+      byType.set(entry.type, [...(byType.get(entry.type) ?? []), entry.export]);
+      typesByFile.set(entry.file, byType);
+    }
+    for (const entry of project.exportTypeFields ?? [])
+      fieldsByFile.set(entry.file, [...(fieldsByFile.get(entry.file) ?? []), entry]);
+  }
   const { byTarget } = cohesionReach(snapshot);
   const imported = [...byTarget].filter(([module]) => placed.has(module));
   return imported
@@ -41,6 +54,10 @@ export function exportGroups(snapshot: Snapshot): ExportGroups[] {
         parent.set(name, top);
         return top;
       };
+      const union = (a: string, b: string): void => {
+        if (!parent.has(a) || !parent.has(b)) return;
+        parent.set(find(a), find(b));
+      };
       for (const names of byImporter.values()) {
         const [first, ...rest] = [...names];
         if (first === undefined) continue;
@@ -49,6 +66,23 @@ export function exportGroups(snapshot: Snapshot): ExportGroups[] {
           if (!parent.has(name)) parent.set(name, name);
           parent.set(find(name), find(first));
         }
+      }
+      const fileFields = fieldsByFile.get(module) ?? [];
+      const fieldAccessedTypes = new Set(fileFields.map((entry) => entry.type));
+      const byTypeField = new Map<string, string[]>();
+      for (const entry of fileFields) {
+        const key = `${entry.type}\u0000${entry.field}`;
+        byTypeField.set(key, [...(byTypeField.get(key) ?? []), entry.export]);
+      }
+      for (const names of byTypeField.values()) {
+        const [first, ...rest] = names.filter((name) => parent.has(name));
+        if (first !== undefined) for (const next of rest) union(first, next);
+      }
+      for (const [typeKey, names] of typesByFile.get(module) ?? []) {
+        const isOwnType = typeKey.startsWith(`${module}:`);
+        if (!isOwnType && fieldAccessedTypes.has(typeKey)) continue;
+        const [first, ...rest] = names.filter((name) => parent.has(name));
+        if (first !== undefined) for (const next of rest) union(first, next);
       }
       const groups = new Map<string, Set<string>>();
       for (const name of parent.keys()) groups.set(find(name), new Set([...(groups.get(find(name)) ?? []), name]));

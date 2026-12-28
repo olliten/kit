@@ -220,3 +220,47 @@ test("import groups look through namespace-object exports and import * as member
   });
   expect(exportGroups(opaqueStar)).toEqual([]);
 });
+
+test("exports operating on a module-owned type or overlapping fields of a shared type stay one group while disjoint fields of a god-struct still split", () => {
+  const cqrs = sourceFixture({
+    "src/core/readings/row-fold.ts": [
+      "export interface FoldState { readonly choices: Readonly<Record<string, boolean>>; }",
+      "function init(): FoldState { return { choices: {} }; }",
+      "function setFold(s: FoldState, id: string, v: boolean): FoldState { return { choices: { ...s.choices, [id]: v } }; }",
+      "function foldAll(ids: readonly string[]): FoldState { return { choices: Object.fromEntries(ids.map((id) => [id, false])) }; }",
+      "function fromLists(ids: readonly string[]): FoldState { return { choices: Object.fromEntries(ids.map((id) => [id, true])) }; }",
+      "function isExpanded(s: FoldState, id: string): boolean { return s.choices[id] === true; }",
+      "export const rowFold = { init, setFold, foldAll, fromLists, isExpanded } as const;",
+      "",
+    ].join("\n"),
+    "src/core/readings/writer.ts":
+      'import { rowFold } from "./row-fold.js";\nexport const w = rowFold.setFold(rowFold.init(), "a", true);\nexport const w2 = rowFold.foldAll(["a"]);\n',
+    "src/core/readings/reader-one.ts":
+      'import { rowFold } from "./row-fold.js";\nexport const r1 = rowFold.isExpanded(rowFold.fromLists(["a"]), "a");\n',
+    "src/core/readings/reader-two.ts":
+      'import { rowFold } from "./row-fold.js";\nexport const r2 = rowFold.fromLists(["b"]);\n',
+  });
+  expect(exportGroups(cqrs)).toEqual([]);
+
+  const godStruct = sourceFixture({
+    "src/core/primitives/god.ts":
+      "export interface GodState { readonly alpha: number; readonly beta: number; }\n",
+    "src/core/readings/mixed-god.ts": [
+      'import type { GodState } from "../primitives/god.js";',
+      "export function a1(s: GodState): number { return s.alpha + 1; }",
+      "export function a2(s: GodState): number { return s.alpha + 2; }",
+      "export function a3(s: GodState): number { return s.alpha + 3; }",
+      "export function b1(s: GodState): number { return s.beta + 1; }",
+      "export function b2(s: GodState): number { return s.beta + 2; }",
+      "export function b3(s: GodState): number { return s.beta + 3; }",
+      "",
+    ].join("\n"),
+    "src/core/readings/user-a.ts":
+      'import { a1, a2, a3 } from "./mixed-god.js";\nexport const ua = [a1, a2, a3];\n',
+    "src/core/readings/user-b.ts":
+      'import { b1, b2, b3 } from "./mixed-god.js";\nexport const ub = [b1, b2, b3];\n',
+  });
+  expect(exportGroups(godStruct)).toEqual([
+    { module: "src/core/readings/mixed-god.ts", groups: [["a1", "a2", "a3"], ["b1", "b2", "b3"]] },
+  ]);
+});

@@ -277,10 +277,10 @@
   - Role: derived
   - Zone: core
   - From: {{runs}}
-- **export-groups** — the groups a placed reading or composition's own exported runtime values form by the modules that reach them together, and the findings or report for modules with two or more substantial groups.
+- **export-groups** — the groups a placed reading or composition's own exported runtime values form by the modules that reach them together and their shared narrow types, and the findings or report for modules with two or more substantial groups.
   - Role: derived
   - Zone: core
-  - From: {{cohesion-reach}}, {{finding}}, {{placement-of}}, {{snapshot}}
+  - From: {{cohesion-reach}}, {{compiler-facts}}, {{finding}}, {{placement-of}}, {{snapshot}}
 - **export-name-check** — the check that a placed module declares and exports at least one name holding the words of its file's name.
   - Role: derived
   - Zone: core

@@ -56,11 +56,13 @@ describes behaviour; it carries one checked headline.
 - Kit reports which own exported runtime values of a placed reading or composition go together by the modules
   that reach them at runtime — through named imports, namespace-object property uses, or `import * as` member
   accesses, including same-file declarations exposed through a pure namespace object literal: two exports are
-  joined when one importer reaches both, and each connected group is a suggested module. A module with two or
-  more substantial groups, each holding three or more exports or imported by two or more modules, is reported
-  with its groups; an export nobody imports is in no group. By default the report never fails a check and records
-  no debt; when the config declares `cohesion: {importGroups: true}`, each group of a split module is a ratcheted
-  obligation keyed by its module and first export (`R4:import-groups`), adopted once under `import-groups`.
+  joined when one importer reaches both, when both reference a type declared in the same module, or when both
+  access a common field of a shared project-defined type (or reference one with no recorded field accesses), and
+  each connected group is a suggested module. A module with two or more substantial groups, each holding three
+  or more exports or imported by two or more modules, is reported with its groups; an export nobody imports is in
+  no group. By default the report never fails a check and records no debt; when the config declares
+  `cohesion: {importGroups: true}`, each group of a split module is a ratcheted obligation keyed by its module
+  and first export (`R4:import-groups`), adopted once under `import-groups`.
   · {#exports-group-by-their-importers}
   - Implementation: {{export-groups}}, {{cohesion-reach}}, {{gate}}, {{kit-configuration}}, {{config-schema}}, {{scope-adoption}}, {{check-run}}, {{placement-of}}, {{compiler}}
   - Proof: {{source-fixture}}, {{fixture-files}}, {{temporary-project}}

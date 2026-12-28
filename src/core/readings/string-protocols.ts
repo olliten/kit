@@ -61,6 +61,12 @@ export function stringProtocols(snapshot: Snapshot): StringProtocolFinding[] {
   for (const [prefix, parserFiles] of parsers) {
     const builderFiles = builders.get(prefix);
     if (builderFiles === undefined || builderFiles.size === 0) continue;
+    const leaked =
+      parserFiles.size >= 2 ||
+      [...parserFiles].some((parserFile) =>
+        [...builderFiles].some((builderFile) => builderFile !== parserFile),
+      );
+    if (!leaked) continue;
     const builtIn = [...builderFiles].sort().join(", ");
     for (const file of [...parserFiles].sort()) {
       findings.push({
@@ -68,7 +74,7 @@ export function stringProtocols(snapshot: Snapshot): StringProtocolFinding[] {
           "R4",
           "string-protocol",
           file,
-          `Prefix ${JSON.stringify(prefix)} is built in core (${builtIn}) and parsed back with startsWith here: replace this string-encoded protocol with a discriminated union.`,
+          `Prefix ${JSON.stringify(prefix)} is built in core (${builtIn}) and parsed back across core modules here: replace this leaked string protocol with a discriminated union or centralize wire encoding in one codec module.`,
           prefix,
         ),
         category: "legacy-debt",
