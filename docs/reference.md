@@ -44,6 +44,7 @@ A config's YAML fence declares only these keys. Any other key, at any level, is 
 | `adapters` | Adapter registrations: `module`, `export`, `capability`, `kind`, `zones`, and optionally `contract.type`, `primitives`, `globals`, `packages`. |
 | `dependency-exclusions` | Separations of local code: `from`, `to`, `imports`, `reach`. |
 | `layout.legacy` | Existing code outside the code roots, kept as location debt. |
+| `layout.tools` | Optional exact relative files or directories for repository tooling and config scripts outside governed roots and legacy locations; excluded from `R1:file-role` and `R1:legacy-size`, while still forbidding test files inside them and forbidding imports from governed code roots into them. |
 | `legacy-zones` | Rows of `zone` with either a `root` or a list of `files`, never both. |
 | `legacy-areas` | Spec files in an older claim grammar. |
 | `legacy-test-roots` | Test directories discovery still includes beside the proof root. |

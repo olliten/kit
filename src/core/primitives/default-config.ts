@@ -3,7 +3,7 @@ export interface KitConfig {
   readonly srcRoot: string | readonly string[];
   readonly oracleRoot: string;
   readonly specRoot: string;
-  readonly layout?: { readonly legacy: readonly string[] };
+  readonly layout?: { readonly legacy: readonly string[]; readonly tools?: readonly string[] };
   readonly termsFile: string;
   readonly connectors: readonly string[];
   readonly plurals: readonly string[];

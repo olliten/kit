@@ -23,7 +23,7 @@ const CONFIG_KEYS: Keys = {
   stripped: null,
   "legacy-zones": { rows: { zone: null, root: null, files: null } },
   "legacy-test-roots": null,
-  layout: { keys: { legacy: null } },
+  layout: { keys: { legacy: null, tools: null } },
   exceptions: null,
   bootstraps: null,
   entries: null,
