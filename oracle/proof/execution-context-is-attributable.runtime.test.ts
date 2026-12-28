@@ -175,3 +175,35 @@ test.each(["valid", "missing", "tampered", "malformed", "outside", "unmapped"])(
     }
   }, 120_000,
 );
+
+test("independentRuns accepts original repository tool files declared in layout.tools", () => {
+  const snapshot = {
+    files: [
+      { path: module, type: "source" as const },
+      { path: proof, type: "test" as const },
+      { path: "vitest.config.ts", type: "source" as const },
+      { path: "scripts/with-env.mjs", type: "source" as const },
+    ],
+    imports: [{ from: proof, to: module }],
+    terms: [],
+    prose: [],
+    symbols: [],
+    comments: [],
+    config: {
+      ...DEFAULT_CONFIG,
+      srcRoot: ["src", "oracle"],
+      layout: { legacy: [], tools: ["scripts", "vitest.config.ts"] },
+    },
+  };
+  const runs = {
+    tests: { [proof]: { [module]: ["total@1"] } },
+    contexts: {
+      [proof]: {
+        complete: true,
+        runtime: "node@22",
+        loaded: [proof, module, "vitest.config.ts", "scripts/with-env.mjs"],
+      },
+    },
+  };
+  expect(Object.keys(independentRuns(snapshot, runs).tests)).toEqual([proof]);
+});
