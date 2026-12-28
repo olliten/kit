@@ -92,7 +92,9 @@ export function importRecorder(
             ? actualResultIdentity
             : null;
         const namespaceProperties =
-          (target.flags & ts.SymbolFlags.Value) !== 0 ? namespacePropertiesOf(declaration) : undefined;
+          (target.flags & ts.SymbolFlags.Value) !== 0
+            ? namespacePropertiesOf(declaration, checker, local, path)
+            : undefined;
         exports.push({
           file: path,
           name: exported.name,
@@ -137,25 +139,40 @@ export function importRecorder(
 
 function namespacePropertiesOf(
   declaration: ts.Declaration,
-): readonly { readonly property: string; readonly target: string }[] | undefined {
+  checker: ts.TypeChecker,
+  local: (file: string) => string,
+  path: string,
+): readonly { readonly property: string; readonly target: string; readonly own?: true }[] | undefined {
   if (!ts.isVariableDeclaration(declaration) || declaration.initializer === undefined) return undefined;
   let init: ts.Expression = declaration.initializer;
   while (ts.isAsExpression(init) || ts.isSatisfiesExpression(init) || ts.isParenthesizedExpression(init))
     init = init.expression;
   if (!ts.isObjectLiteralExpression(init) || init.properties.length === 0) return undefined;
-  const entries: { readonly property: string; readonly target: string }[] = [];
+  const entries: { readonly property: string; readonly target: string; readonly own?: true }[] = [];
   for (const prop of init.properties) {
+    let property: string;
+    let target: string;
+    let sym: ts.Symbol | undefined;
     if (ts.isShorthandPropertyAssignment(prop)) {
-      entries.push({ property: prop.name.text, target: prop.name.text });
+      property = prop.name.text;
+      target = prop.name.text;
+      sym = checker.getShorthandAssignmentValueSymbol(prop);
     } else if (
       ts.isPropertyAssignment(prop) &&
       ts.isIdentifier(prop.initializer) &&
       (ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name) || ts.isNumericLiteral(prop.name))
     ) {
-      entries.push({ property: prop.name.text, target: prop.initializer.text });
+      property = prop.name.text;
+      target = prop.initializer.text;
+      sym = checker.getSymbolAtLocation(prop.initializer);
     } else {
       return undefined;
     }
+    const resolved =
+      sym !== undefined && (sym.flags & ts.SymbolFlags.Alias) !== 0 ? checker.getAliasedSymbol(sym) : sym;
+    const decl = resolved?.valueDeclaration ?? resolved?.declarations?.[0];
+    const isOwn = decl !== undefined && local(decl.getSourceFile().fileName) === path;
+    entries.push({ property, target, ...(isOwn ? { own: true as const } : {}) });
   }
   return entries.sort((a, b) => (a.property < b.property ? -1 : a.property > b.property ? 1 : 0));
 }

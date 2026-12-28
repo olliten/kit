@@ -189,6 +189,10 @@
   - Role: derived
   - Zone: core
   - From: []
+- **cohesion-reach** — own exported runtime values of each module and the exported members each importer reaches through named imports, namespace-object property uses, and `import * as` accesses.
+  - Role: derived
+  - Zone: core
+  - From: {{snapshot}}
 - **command-schedule** — which of `kit verify`'s waiting commands start now: each, in order, whose needed checks have passed and that fits the capacity left and its group's, and how much of the capacity a chunk takes, a group's due tests heaviest first, and the chunks they are run in.
   - Role: derived
   - Zone: core
@@ -273,10 +277,10 @@
   - Role: derived
   - Zone: core
   - From: {{runs}}
-- **export-groups** — the groups a placed reading or composition's own exported runtime values form by the modules that import them together, and the findings or report for modules with two or more substantial groups.
+- **export-groups** — the groups a placed reading or composition's own exported runtime values form by the modules that reach them together, and the findings or report for modules with two or more substantial groups.
   - Role: derived
   - Zone: core
-  - From: {{finding}}, {{placement-of}}, {{snapshot}}
+  - From: {{cohesion-reach}}, {{finding}}, {{placement-of}}, {{snapshot}}
 - **export-name-check** — the check that a placed module declares and exports at least one name holding the words of its file's name.
   - Role: derived
   - Zone: core
@@ -380,7 +384,7 @@
 - **module-cohesion** — debt from a placed reading or composition whose own exported runtime values separate into two or more disconnected parts sharing no code, project types or importers.
   - Role: derived
   - Zone: core
-  - From: {{finding}}, {{placement-of}}, {{snapshot}}
+  - From: {{cohesion-reach}}, {{finding}}, {{placement-of}}, {{snapshot}}
 - **module-references** — the check that every placed module is named by a claim it keeps, and the claims each module keeps.
   - Role: derived
   - Zone: core
@@ -392,7 +396,7 @@
 - **narrow-cohesion** — debt from a placed reading or composition whose exports stay connected only through bootstrap/entry imports or disjoint fields of a shared project type.
   - Role: derived
   - Zone: core
-  - From: {{compiler-facts}}, {{finding}}, {{module-cohesion}}, {{placement-of}}, {{snapshot}}
+  - From: {{cohesion-reach}}, {{compiler-facts}}, {{finding}}, {{module-cohesion}}, {{placement-of}}, {{snapshot}}
 - **package-contract** — The literal external import's package root and its selected exact or fallback global contract.
   - Role: derived
   - Zone: core
@@ -438,6 +442,10 @@
   - Zone: core
   - From: {{default-config}}, {{finding}}, {{measure-ceilings}}, {{measures}}
 - **reading-fanout** — findings for placed readings outside the proof root whose distinct non-primitive local runtime imports exceed `cohesion.readingFanOut`.
+  - Role: derived
+  - Zone: core
+  - From: {{finding}}, {{placement-of}}, {{snapshot}}
+- **reading-forwarders** — findings for placed readings outside the proof root that re-export, alias, or wrap runtime values from other non-primitive local modules without adding behaviour.
   - Role: derived
   - Zone: core
   - From: {{finding}}, {{placement-of}}, {{snapshot}}
@@ -505,6 +513,10 @@
   - Role: derived
   - Zone: core
   - From: {{capability-context}}, {{finding}}, {{placement-of}}, {{snapshot}}
+- **string-protocols** — findings for placed core modules outside the proof root that both construct and parse back a prefixed internal string protocol with `.startsWith(...)`.
+  - Role: derived
+  - Zone: core
+  - From: {{finding}}, {{placement-of}}, {{snapshot}}
 - **stripped-check** — the check that each JavaScript twin the config lists is its TypeScript module with the types stripped, byte for byte.
   - Role: derived
   - Zone: core
@@ -672,10 +684,10 @@
   - Role: composition
   - Zone: substrate
   - Of: {{baseline-files}}, {{check-paths}}, {{claim-runs}}, {{command}}, {{debt-comparison}}, {{debt-policy}}, {{debt-summary}}, {{engine-map}}, {{export-groups}}, {{evidence-store}}, {{gate}}, {{held-state}}, {{independent-runs}}, {{invocation-passes}}, {{placement-of}}, {{processes}}, {{proof-reach}}, {{ratchet}}, {{read-config}}, {{read-snapshot}}, {{rule-switch}}, {{scope-adoption}}, {{stopwatch}}, {{test-groups}}, {{test-measures}}, {{text-files}}, {{toolchain}}, {{verdict-reuse}}, {{verdict}}, {{verification-configuration}}
-- **cohesion-recorder** — the recorder of intra-file declaration links and exported project type references for module cohesion checks.
+- **cohesion-recorder** — the recorder of intra-file declaration links, exported project type references, forwarding exports, and core protocol tags for module cohesion checks.
   - Role: composition
   - Zone: substrate
-  - Of: {{compiler-facts}}, {{file-scope}}, {{program-scope}}
+  - Of: {{compiler-facts}}, {{file-scope}}, {{program-scope}}, {{string-protocols}}
 - **configuration-runner** — the workflow that loads the configuration readers once for an app's scripts that run under plain Node.
   - Role: composition
   - Zone: substrate
@@ -723,7 +735,7 @@
 - **gate** — the workflow that runs every rule on one snapshot and gathers what the ratchet judges.
   - Role: composition
   - Zone: core
-  - Of: {{branch-governance}}, {{capability-check}}, {{capability-context}}, {{claim-cohesion}}, {{claim-proof-binder}}, {{claim-states}}, {{comment-check}}, {{comment-debt}}, {{composition-discipline}}, {{export-groups}}, {{export-name-check}}, {{default-config}}, {{dependency-exclusions}}, {{entry-reach}}, {{stripped-check}}, {{finding}}, {{forwarder-check}}, {{function-size}}, {{generated-check}}, {{handover-check}}, {{internal-islands}}, {{layout-check}}, {{legacy-size}}, {{module-cohesion}}, {{module-references}}, {{name-check}}, {{narrow-cohesion}}, {{parameter-governance}}, {{pending-claims}}, {{placement-of}}, {{port-boundary}}, {{proof-reach}}, {{proof-scope}}, {{property-proofs}}, {{reading-fanout}}, {{excerpt-cohesion}}, {{function-governance}}, {{ratchet}}, {{rule-switch}}, {{semantic-references}}, {{snapshot}}, {{spec-type-boundary}}, {{term-model}}, {{term-order}}, {{topic-shape}}, {{topic-spread}}
+  - Of: {{branch-governance}}, {{capability-check}}, {{capability-context}}, {{claim-cohesion}}, {{claim-proof-binder}}, {{claim-states}}, {{comment-check}}, {{comment-debt}}, {{composition-discipline}}, {{export-groups}}, {{export-name-check}}, {{default-config}}, {{dependency-exclusions}}, {{entry-reach}}, {{stripped-check}}, {{finding}}, {{forwarder-check}}, {{function-size}}, {{generated-check}}, {{handover-check}}, {{internal-islands}}, {{layout-check}}, {{legacy-size}}, {{module-cohesion}}, {{module-references}}, {{name-check}}, {{narrow-cohesion}}, {{parameter-governance}}, {{pending-claims}}, {{placement-of}}, {{port-boundary}}, {{proof-reach}}, {{proof-scope}}, {{property-proofs}}, {{reading-fanout}}, {{reading-forwarders}}, {{excerpt-cohesion}}, {{function-governance}}, {{ratchet}}, {{rule-switch}}, {{semantic-references}}, {{snapshot}}, {{spec-type-boundary}}, {{string-protocols}}, {{term-model}}, {{term-order}}, {{topic-shape}}, {{topic-spread}}
 - **generate-run** — the `kit generate` workflow: write each generated module from its claim's rows, rewriting only what differs, and name each module it cannot render.
   - Role: composition
   - Zone: substrate

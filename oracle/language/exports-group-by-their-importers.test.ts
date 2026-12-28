@@ -172,3 +172,51 @@ test("kit check names how many modules could split, and its report lists their g
     project.dispose();
   }
 });
+
+test("import groups look through namespace-object exports and import * as member uses, keeping opaque namespace uses connected", () => {
+  const nsModule = [
+    "const a: number = 1;",
+    "const b: number = 2;",
+    "const c: number = 3;",
+    "const d: number = 4;",
+    "const e: number = 5;",
+    "const f: number = 6;",
+    "export const mixed = { a, b, c, d, e, f } as const;",
+    "",
+  ].join("\n");
+  const splitNs = sourceFixture({
+    [MODULE]: nsModule,
+    "src/core/readings/x.ts":
+      'import { mixed } from "./mixed.js";\nexport const x = [mixed.a, mixed.b, mixed.c];\n',
+    "src/core/readings/z.ts":
+      'import { mixed } from "./mixed.js";\nconst { d, e, f } = mixed;\nexport const z = [d, e, f];\n',
+  });
+  expect(exportGroups(splitNs)).toEqual([{ module: MODULE, groups: [["a", "b", "c"], ["d", "e", "f"]] }]);
+
+  const opaqueNs = sourceFixture({
+    [MODULE]: nsModule,
+    "src/core/readings/x.ts":
+      'import { mixed } from "./mixed.js";\nexport const x = [mixed.a, mixed.b, mixed.c];\n',
+    "src/core/readings/z.ts":
+      'import { mixed } from "./mixed.js";\nexport const z = Object.values(mixed);\n',
+  });
+  expect(exportGroups(opaqueNs)).toEqual([]);
+
+  const splitStar = sourceFixture({
+    [MODULE]: EXPORTS,
+    "src/core/readings/x.ts":
+      'import * as m from "./mixed.js";\nexport const x = [m.a, m.b, m.c];\n',
+    "src/core/readings/z.ts":
+      'import * as m from "./mixed.js";\nexport const z = [m.d, m.e, m.f];\n',
+  });
+  expect(exportGroups(splitStar)).toEqual([{ module: MODULE, groups: [["a", "b", "c"], ["d", "e", "f"]] }]);
+
+  const opaqueStar = sourceFixture({
+    [MODULE]: EXPORTS,
+    "src/core/readings/x.ts":
+      'import * as m from "./mixed.js";\nexport const x = [m.a, m.b, m.c];\n',
+    "src/core/readings/z.ts":
+      'import * as m from "./mixed.js";\nexport const z = Object.keys(m);\n',
+  });
+  expect(exportGroups(opaqueStar)).toEqual([]);
+});

@@ -53,13 +53,14 @@ compositions wire the others into behaviour.
   package's public index, is exempt. · {#modules-define-something}
   - Implementation: {{forwarder-check}}, {{forward-reading}}, {{source-size}}, {{gate}}, {{ratchet}}
   - Proof: {{source-fixture}}
-- A placed reading or composition keeps one connected group of exported runtime values. Own exported values,
-  excluding a pure namespace object literal forwarding only identifiers of the same file, connect when one
+- A placed reading or composition keeps one connected group of exported runtime values. Own exported values —
+  including same-file declarations exposed through a pure namespace object literal — connect when one
   references another or shares an internal declaration, when their declarations reference a common
-  project-defined type, or when an importer imports both. When they separate into two or more disconnected
-  parts, each part is a ratcheted obligation keyed by its module and first export (`R4:disconnected-exports`);
-  primitives, adapters and pure-type modules are exempt. · {#modules-keep-one-connected-part}
-  - Implementation: {{module-cohesion}}, {{cohesion-recorder}}, {{import-recorder}}, {{compiler-facts}}, {{file-facts}}, {{project-facts}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{finding}}
+  project-defined type, or when an importer reaches both through named imports, namespace-object property
+  uses, or `import * as` member accesses. When they separate into two or more disconnected parts, each part is
+  a ratcheted obligation keyed by its module and first export (`R4:disconnected-exports`); primitives, adapters
+  and pure-type modules are exempt. · {#modules-keep-one-connected-part}
+  - Implementation: {{module-cohesion}}, {{cohesion-reach}}, {{cohesion-recorder}}, {{export-reach-recorder}}, {{import-recorder}}, {{compiler-facts}}, {{file-facts}}, {{project-facts}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{finding}}
   - Proof: {{source-fixture}}
 - An adapter is a module like any other: its path is its identity and its imports may not form a cycle. · {#adapters-follow-the-same-rules}
   - Implementation: {{dependency-check}}, {{placement-of}}, {{finding}}
@@ -79,24 +80,26 @@ compositions wire the others into behaviour.
 - When the config declares `cohesion: {internalIslands: true}`, private declarations of a placed reading or
   composition outside the proof root — including direct nested named helper functions inside exported functions —
   keep at most one island. Two private declarations connect when one references the other, they share a private
-  declaration, or they directly reference runtime imports from the same non-primitive local module; a component
-  is an island when it directly references at least one non-primitive local runtime module or holds two or more
-  top-level private functions forming a pure helper subsystem. When two or more disconnected islands appear
-  behind a module's exports, each island is a ratcheted obligation keyed by its module and first declaration
+  declaration, or they directly reference runtime imports from the same non-primitive local module; pure
+  domain-free private helpers (whose transitive private reach touches no non-primitive local import and no mutable
+  binding) do not bridge otherwise-disconnected domain islands. A component is an island
+  when it directly references at least one non-primitive local runtime module or holds two or more top-level
+  private functions forming a pure helper subsystem. When two or more disconnected islands appear behind a
+  module's exports, each island is a ratcheted obligation keyed by its module and first declaration
   (`R4:internal-islands`), adopted once under `internal-islands`. Any non-boolean value for
   `cohesion.internalIslands` is a configuration error. · {#private-helpers-stay-one-domain}
   - Implementation: {{internal-islands}}, {{cohesion-recorder}}, {{compiler-facts}}, {{file-facts}}, {{project-facts}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{finding}}
   - Proof: {{source-fixture}}
 - When the config declares `cohesion: {narrow: true}`, placed readings and compositions outside the proof root
   keep one connected part without gluing unrelated exports through a declared bootstrap/entry or test/proof
-  co-import or disjoint fields of a shared project type. Declared `bootstraps`, `entries`, files under the proof
-  root, and `*.test.*`/`*.spec.*` files are ignored as co-importers; when a project-defined type has field
-  accesses recorded in the module, two exports connect through that type only when they access a common field,
-  while types with no recorded field accesses keep type-level connection. Each part that separates under narrow
-  cohesion beyond `R4:disconnected-exports` is a ratcheted obligation keyed by its module and first export
-  (`R4:narrow-cohesion`), adopted once under `narrow-cohesion`. Any non-boolean value for `cohesion.narrow` is a
-  configuration error. · {#narrow-cohesion-ignores-god-structs-and-bootstraps}
-  - Implementation: {{narrow-cohesion}}, {{module-cohesion}}, {{cohesion-recorder}}, {{compiler-facts}}, {{file-facts}}, {{project-facts}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{finding}}
+  co-import (including through namespace objects or `import * as`) or disjoint fields of a shared project type.
+  Declared `bootstraps`, `entries`, files under the proof root, and `*.test.*`/`*.spec.*` files are ignored as
+  co-importers; when a project-defined type has field accesses recorded in the module, two exports connect
+  through that type only when they access a common field, while types with no recorded field accesses keep
+  type-level connection. Each part that separates under narrow cohesion beyond `R4:disconnected-exports` is a
+  ratcheted obligation keyed by its module and first export (`R4:narrow-cohesion`), adopted once under
+  `narrow-cohesion`. Any non-boolean value for `cohesion.narrow` is a configuration error. · {#narrow-cohesion-ignores-god-structs-and-bootstraps}
+  - Implementation: {{narrow-cohesion}}, {{module-cohesion}}, {{cohesion-reach}}, {{cohesion-recorder}}, {{export-reach-recorder}}, {{compiler-facts}}, {{file-facts}}, {{project-facts}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{finding}}
   - Proof: {{source-fixture}}
 - When the config declares `cohesion: {singleTopic: true}`, each placed reading or composition in a non-core zone
   outside the proof root serves live claims from at most one specification topic file; core modules and adapters
@@ -111,6 +114,25 @@ compositions wire the others into behaviour.
   (`R4:reading-fanout`), adopted once under `reading-fanout`. Any value for `cohesion.readingFanOut` that is not a
   whole number above zero is a configuration error. · {#readings-stay-within-fanout}
   - Implementation: {{reading-fanout}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{finding}}
+  - Proof: {{source-fixture}}
+- When the config declares `cohesion: {readingForwarders: true}`, placed readings outside the proof root and
+  outside declared entrypoints, exceptions, and bootstraps do not forward runtime values from other non-primitive
+  local modules through re-exports, direct value aliases, namespace-object members, or single-call pass-through
+  wrapper functions that only forward their parameters unchanged. Type-only re-exports, primitive imports,
+  compositions, adapters, and functions that add logic, defaults, partial arguments, or field projections are
+  exempt. Each forwarding export is a ratcheted obligation keyed by its module and export
+  (`R4:reading-forwarder`), adopted once under `reading-forwarders`. Any non-boolean value for
+  `cohesion.readingForwarders` is a configuration error. · {#readings-do-not-forward}
+  - Implementation: {{reading-forwarders}}, {{cohesion-recorder}}, {{import-recorder}}, {{compiler-facts}}, {{file-facts}}, {{project-facts}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{finding}}
+  - Proof: {{source-fixture}}
+- When the config declares `cohesion: {stringProtocols: true}`, placed core modules outside the proof root do not
+  round-trip string-encoded internal protocols: a tag prefix ending in `:` (excluding external URI schemes) that
+  is both constructed in placed core via a template literal or string concatenation and parsed back in placed core
+  with `.startsWith(...)` is a ratcheted obligation keyed by the parsing module and prefix
+  (`R4:string-protocol`), adopted once under `string-protocols`. External format parsers whose prefixes are never
+  built in core and non-core modules are exempt. Any non-boolean value for `cohesion.stringProtocols` is a
+  configuration error. · {#core-avoids-string-protocols}
+  - Implementation: {{string-protocols}}, {{cohesion-recorder}}, {{compiler-facts}}, {{file-facts}}, {{project-facts}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{finding}}
   - Proof: {{source-fixture}}
 
 ## Size

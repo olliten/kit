@@ -16,6 +16,8 @@ export const ADOPTABLE_SCOPES = [
   "narrow-cohesion",
   "single-topic",
   "reading-fanout",
+  "reading-forwarders",
+  "string-protocols",
   "ungoverned-function",
   "ungoverned-branch",
   "port-boundary",
@@ -38,6 +40,8 @@ export function scopeOf(key: string, config: KitConfig): string | undefined {
   if (rule === "R4" && check === "narrow-cohesion") return "narrow-cohesion";
   if (rule === "R4" && check === "topic-spread") return "single-topic";
   if (rule === "R4" && check === "reading-fanout") return "reading-fanout";
+  if (rule === "R4" && check === "reading-forwarder") return "reading-forwarders";
+  if (rule === "R4" && check === "string-protocol") return "string-protocols";
   if (rule === "R4" && check === "ungoverned-function") return "ungoverned-function";
   if (rule === "R4" && check === "ungoverned-branch") return "ungoverned-branch";
   if (rule === "R4" && (check === "port-boundary" || check === "spec-internal-type")) return "port-boundary";
@@ -76,6 +80,8 @@ export function enforcedScopes(
         (scope !== "narrow-cohesion" || config.cohesion?.narrow === true) &&
         (scope !== "single-topic" || config.cohesion?.singleTopic === true) &&
         (scope !== "reading-fanout" || config.cohesion?.readingFanOut !== undefined) &&
+        (scope !== "reading-forwarders" || config.cohesion?.readingForwarders === true) &&
+        (scope !== "string-protocols" || config.cohesion?.stringProtocols === true) &&
         (scope !== "strict-compositions" || config.compositions?.mode === "strict") &&
         (scope !== "pure-composition-helpers" || config.compositions?.mode === "strict") &&
         (scope !== "ungoverned-function" ||

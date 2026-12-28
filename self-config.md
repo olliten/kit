@@ -17,6 +17,7 @@ cohesion:
   narrow: true
   singleTopic: true
   readingFanOut: 6
+  readingForwarders: true
 compositions:
   mode: strict
 escapes:

@@ -24,6 +24,8 @@ export interface FileFacts {
   readonly propertyTests?: Project["propertyTests"];
   readonly portTypes?: Project["portTypes"];
   readonly parameterConstants?: Project["parameterConstants"];
+  readonly forwardingExports?: Project["forwardingExports"];
+  readonly protocolTags?: Project["protocolTags"];
   readonly size: SourceSize | null;
 }
 

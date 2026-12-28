@@ -75,17 +75,36 @@ test("two disconnected private domain islands behind one exported dispatcher tri
   ]);
 });
 
-test("private helpers sharing a private helper, a domain import, or using no domain imports stay one island", () => {
-  const sharedHelper = "src/shell/readings/connected-helper.ts";
+test("pure domain-free private helpers do not bridge disjoint domain islands while domain-bearing helpers, shared domains, or pure local code stay one island", () => {
+  const leafBridged = "src/shell/readings/leaf-bridged.ts";
+  expect(
+    islandKeys({
+      [leafBridged]: [
+        'import { checkAuth } from "../../core/readings/auth-domain.js";',
+        'import { foldSync } from "../../core/readings/sync-domain.js";',
+        "function trimClean(s: string): string { return s.trim(); }",
+        "function shared(s: string): string { return trimClean(s); }",
+        "function a(s: string): boolean { return checkAuth(shared(s)); }",
+        "function b(s: string): number { return foldSync(shared(s).length); }",
+        "export function run(s: string): number { return a(s) ? b(s) : 0; }",
+        "",
+      ].join("\n"),
+    }),
+  ).toEqual([
+    `R4:internal-islands:${leafBridged}:a`,
+    `R4:internal-islands:${leafBridged}:b`,
+  ]);
+
+  const sharedDomainHelper = "src/shell/readings/connected-helper.ts";
   const sameDomain = "src/shell/readings/same-domain.ts";
   const pureLocal = "src/core/readings/pure-local.ts";
   const primitiveOnly = "src/shell/readings/primitive-only.ts";
   expect(
     islandKeys({
-      [sharedHelper]: [
+      [sharedDomainHelper]: [
         'import { checkAuth } from "../../core/readings/auth-domain.js";',
         'import { foldSync } from "../../core/readings/sync-domain.js";',
-        "function shared(s: string): string { return s.trim(); }",
+        "function shared(s: string): string { return checkAuth(s) ? s.trim() : ''; }",
         "function a(s: string): boolean { return checkAuth(shared(s)); }",
         "function b(s: string): number { return foldSync(shared(s).length); }",
         "export function run(s: string): number { return a(s) ? b(s) : 0; }",

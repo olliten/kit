@@ -32,6 +32,7 @@ import { proofReach } from "../readings/proof-reach.js";
 import { proofScope } from "../readings/proof-scope.js";
 import { propertyProofs } from "../readings/property-proofs.js";
 import { readingFanout } from "../readings/reading-fanout.js";
+import { readingForwarders } from "../readings/reading-forwarders.js";
 import { branchGovernance } from "../readings/branch-governance.js";
 import { excerptCohesion } from "../readings/excerpt-cohesion.js";
 import { functionGovernance } from "../readings/function-governance.js";
@@ -39,6 +40,7 @@ import { type GateFinding, startupCheckRoots, withProofDebt } from "../readings/
 import { engagedRules, scopedFindings, scopedRunFindings } from "../readings/rule-switch.js";
 import { referenceCheck } from "../readings/semantic-references.js";
 import { specTypeBoundary } from "../readings/spec-type-boundary.js";
+import { stringProtocols } from "../readings/string-protocols.js";
 import { strippedCheck } from "../readings/stripped-check.js";
 import { termModel } from "../readings/term-model.js";
 import { termOrder } from "../readings/term-order.js";
@@ -155,6 +157,8 @@ export function gate(snapshot: Snapshot, config: KitConfig): GateResult {
     ...(config.cohesion?.narrow === true ? narrowCohesion(liveSnapshot) : []),
     ...(config.cohesion?.singleTopic === true ? topicSpread(liveSnapshot) : []),
     ...(config.cohesion?.readingFanOut !== undefined ? readingFanout(liveSnapshot) : []),
+    ...(config.cohesion?.readingForwarders === true ? readingForwarders(liveSnapshot) : []),
+    ...(config.cohesion?.stringProtocols === true ? stringProtocols(liveSnapshot) : []),
     ...(config.compositions?.mode === "strict" ? compositionDiscipline(liveSnapshot, capability.requirements) : []),
     ...forwarderCheck(snapshot),
     ...functionSize(snapshot),

@@ -29,6 +29,8 @@ export interface KitConfig {
     readonly narrow?: boolean;
     readonly singleTopic?: boolean;
     readonly readingFanOut?: number;
+    readonly readingForwarders?: boolean;
+    readonly stringProtocols?: boolean;
   };
   readonly compositions?: { readonly mode?: "strict" };
   readonly pending?: readonly Pending[];

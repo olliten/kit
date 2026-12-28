@@ -111,3 +111,45 @@ test("single-claim readings report disconnected parts while primitives stay exem
     "disconnected-exports",
   );
 });
+
+test("cohesion looks through pure namespace objects and import * as member uses", () => {
+  const path = "src/core/readings/mixed.ts";
+  expect(
+    cohesionKeys({
+      [path]: [
+        "function alpha(): number { return 1; }",
+        "function beta(): number { return 2; }",
+        "export const mixed = { alpha, beta } as const;",
+        "",
+      ].join("\n"),
+    }),
+  ).toEqual([
+    `R4:disconnected-exports:${path}:alpha`,
+    `R4:disconnected-exports:${path}:beta`,
+  ]);
+
+  expect(
+    cohesionKeys({
+      [path]: [
+        "function alpha(): number { return 1; }",
+        "function beta(): number { return 2; }",
+        "export const mixed = { alpha, beta } as const;",
+        "",
+      ].join("\n"),
+      "src/core/compositions/caller.ts":
+        'import { mixed } from "../readings/mixed.js";\nexport const sum = mixed.alpha() + mixed.beta();\n',
+    }),
+  ).toEqual([]);
+
+  expect(
+    cohesionKeys({
+      [path]: [
+        "export function alpha(): number { return 1; }",
+        "export function beta(): number { return 2; }",
+        "",
+      ].join("\n"),
+      "src/core/compositions/caller.ts":
+        'import * as mixed from "../readings/mixed.js";\nexport const sum = mixed.alpha() + mixed.beta();\n',
+    }),
+  ).toEqual([]);
+});

@@ -36,6 +36,20 @@ export interface ParameterConstantFact {
   readonly value: number;
 }
 
+export interface ForwardingExportFact {
+  readonly file: string;
+  readonly name: string;
+  readonly targetFile: string;
+  readonly targetExport: string;
+  readonly kind: "alias" | "wrapper" | "namespace-member";
+}
+
+export interface ProtocolTagFact {
+  readonly file: string;
+  readonly kind: "build" | "parse";
+  readonly prefix: string;
+}
+
 export interface CompilerFacts {
   readonly version: string;
   readonly projects: readonly {
@@ -134,7 +148,11 @@ export interface CompilerFacts {
       readonly acceptsBehaviour?: true;
       readonly value?: true;
       readonly namespaceObject?: true;
-      readonly namespaceProperties?: readonly { readonly property: string; readonly target: string }[];
+      readonly namespaceProperties?: readonly {
+        readonly property: string;
+        readonly target: string;
+        readonly own?: true;
+      }[];
     }[];
     readonly moduleLinks?: readonly {
       readonly file: string;
@@ -149,6 +167,8 @@ export interface CompilerFacts {
     readonly exportTypeFields?: readonly ExportTypeFieldFact[];
     readonly internalNodes?: readonly InternalNodeFact[];
     readonly exportReach?: readonly ExportReachFact[];
+    readonly forwardingExports?: readonly ForwardingExportFact[];
+    readonly protocolTags?: readonly ProtocolTagFact[];
     readonly globals: readonly {
       readonly file: string;
       readonly name: string;
