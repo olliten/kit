@@ -146,8 +146,55 @@ test("pure domain-free private helpers do not bridge disjoint domain islands whi
         "}",
         "",
       ].join("\n"),
+      "src/shell/readings/pipeline-var.ts": [
+        'import { checkAuth } from "../../core/readings/auth-domain.js";',
+        'import { foldSync } from "../../core/readings/sync-domain.js";',
+        "function openSession(user: string): { readonly score: number } { return { score: checkAuth(user) ? 1 : 0 }; }",
+        "function advance(score: number): number { return foldSync(score); }",
+        "export function run(user: string): number {",
+        "  const { score } = openSession(user);",
+        "  return advance(score);",
+        "}",
+        "",
+      ].join("\n"),
+      "src/shell/readings/private-type-link.ts": [
+        'import { checkAuth } from "../../core/readings/auth-domain.js";',
+        'import { foldSync } from "../../core/readings/sync-domain.js";',
+        "interface MenuCtx { readonly allowed: boolean; }",
+        "function buildCtx(u: string): MenuCtx { return { allowed: checkAuth(u) }; }",
+        "function renderCtx(ctx: MenuCtx): number { return ctx.allowed ? foldSync(1) : 0; }",
+        "export function make(u: string): { readonly allowed: boolean } { return buildCtx(u); }",
+        "export function show(c: { readonly allowed: boolean }): number { return renderCtx(c); }",
+        "",
+      ].join("\n"),
+      "src/shell/readings/direct-compose.ts": [
+        'import { checkAuth } from "../../core/readings/auth-domain.js";',
+        'import { foldSync } from "../../core/readings/sync-domain.js";',
+        "function score(u: string): number { return checkAuth(u) ? 1 : 0; }",
+        "function finish(n: number): number { return foldSync(n); }",
+        "export function run(u: string): number { return finish(score(u)); }",
+        "",
+      ].join("\n"),
     }),
   ).toEqual([]);
+
+  const exportedTypeOnly = "src/shell/readings/exported-type-only.ts";
+  expect(
+    islandKeys({
+      [exportedTypeOnly]: [
+        'import { checkAuth } from "../../core/readings/auth-domain.js";',
+        'import { foldSync } from "../../core/readings/sync-domain.js";',
+        "export interface PublicInput { readonly user: string; readonly count: number; }",
+        "function a(input: PublicInput): boolean { return checkAuth(input.user); }",
+        "function b(input: PublicInput): number { return foldSync(input.count); }",
+        "export function run(input: PublicInput): number { return a(input) ? b(input) : 0; }",
+        "",
+      ].join("\n"),
+    }),
+  ).toEqual([
+    `R4:internal-islands:${exportedTypeOnly}:a`,
+    `R4:internal-islands:${exportedTypeOnly}:b`,
+  ]);
 });
 
 test("gate enforces internal-islands only when cohesion.internalIslands is true and scope-adoption registers it", () => {

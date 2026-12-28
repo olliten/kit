@@ -79,15 +79,17 @@ compositions wire the others into behaviour.
   - Proof: {{source-fixture}}
 - When the config declares `cohesion: {internalIslands: true}`, private declarations of a placed reading or
   composition outside the proof root — including direct nested named helper functions inside exported functions —
-  keep at most one domain island. Two private declarations connect when one references the other, a nested helper
-  is passed as an argument to another private helper or shares a local closure variable in the same exported
-  function, they share a domain-bearing or mutable private declaration, or they directly reference runtime
-  imports from the same non-primitive local module; pure domain-free private helpers (whose transitive private
-  reach touches no non-primitive local import and no mutable binding) do not bridge otherwise-disconnected domain
-  islands. A component is a domain island when it directly references at least one non-primitive local runtime
-  module. When two or more disconnected domain islands appear behind a module's exports, each island is a ratcheted
-  obligation keyed by its module and first declaration (`R4:internal-islands`), adopted once under
-  `internal-islands`. Any non-boolean value for `cohesion.internalIslands` is a configuration error. · {#private-helpers-stay-one-domain}
+  keep at most one domain island. Two private declarations connect when one references the other, they share a
+  non-exported local type, one produces a local variable or argument value consumed by the other in the same
+  exported function, a nested helper is passed as an argument to another private helper or shares a local closure
+  variable in the same exported function, they share a domain-bearing or mutable private declaration, or they
+  directly reference runtime imports from the same non-primitive local module; pure domain-free private helpers
+  (whose transitive private reach touches no non-primitive local import and no mutable binding) do not bridge
+  otherwise-disconnected domain islands. A component is a domain island when it directly references at least one
+  non-primitive local runtime module. When two or more disconnected domain islands appear behind a module's
+  exports, each island is a ratcheted obligation keyed by its module and first declaration
+  (`R4:internal-islands`), adopted once under `internal-islands`. Any non-boolean value for
+  `cohesion.internalIslands` is a configuration error. · {#private-helpers-stay-one-domain}
   - Implementation: {{internal-islands}}, {{cohesion-recorder}}, {{compiler-facts}}, {{file-facts}}, {{project-facts}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{finding}}
   - Proof: {{source-fixture}}
 - When the config declares `cohesion: {narrow: true}`, placed readings and compositions outside the proof root
