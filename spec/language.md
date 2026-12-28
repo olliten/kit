@@ -54,14 +54,15 @@ describes behaviour; it carries one checked headline.
   - Proof: {{source-fixture}}, {{fixture-files}}, {{temporary-project}}
 
 - Kit reports which own exported runtime values of a placed reading or composition go together by the modules
-  that import them at runtime, excluding pure namespace object literals: two exports are joined when one
-  importer imports both, and each connected group is a suggested module. A module with two or more substantial
-  groups, each holding three or more exports or imported by two or more modules, is reported with its groups;
-  an export nobody imports is in no group. By default the report never fails a check and records no debt; when
-  the config declares `cohesion: {importGroups: true}`, each group of a split module is a ratcheted obligation
-  keyed by its module and first export (`R4:import-groups`), adopted once under `import-groups`.
+  that reach them at runtime — through named imports, namespace-object property uses, or `import * as` member
+  accesses, including same-file declarations exposed through a pure namespace object literal: two exports are
+  joined when one importer reaches both, and each connected group is a suggested module. A module with two or
+  more substantial groups, each holding three or more exports or imported by two or more modules, is reported
+  with its groups; an export nobody imports is in no group. By default the report never fails a check and records
+  no debt; when the config declares `cohesion: {importGroups: true}`, each group of a split module is a ratcheted
+  obligation keyed by its module and first export (`R4:import-groups`), adopted once under `import-groups`.
   · {#exports-group-by-their-importers}
-  - Implementation: {{export-groups}}, {{gate}}, {{kit-configuration}}, {{config-schema}}, {{scope-adoption}}, {{check-run}}, {{placement-of}}, {{compiler}}
+  - Implementation: {{export-groups}}, {{cohesion-reach}}, {{gate}}, {{kit-configuration}}, {{config-schema}}, {{scope-adoption}}, {{check-run}}, {{placement-of}}, {{compiler}}
   - Proof: {{source-fixture}}, {{fixture-files}}, {{temporary-project}}
 
 ## References

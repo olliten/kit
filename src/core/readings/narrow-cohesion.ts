@@ -1,5 +1,6 @@
 import type { ExportTypeFieldFact } from "../primitives/compiler-facts.js";
 import type { Snapshot } from "../primitives/snapshot.js";
+import { cohesionReach } from "./cohesion-reach.js";
 import { type Finding, byDebtKey, finding } from "./finding.js";
 import { moduleCohesion } from "./module-cohesion.js";
 import { placementOf } from "./placement-of.js";
@@ -14,22 +15,15 @@ export interface NarrowCohesionFinding extends Finding {
 export function narrowCohesion(snapshot: Snapshot): NarrowCohesionFinding[] {
   const { srcRoot, layerNames, oracleRoot, bootstraps = [], entries = [] } = snapshot.config;
   const proofPrefix = oracleRoot.endsWith("/") ? oracleRoot : `${oracleRoot}/`;
-  const excludedImporters = new Set<string>([...bootstraps, ...entries]);
   const projects = snapshot.compiler?.projects ?? [];
-
-  const ownValues = new Map<string, Set<string>>();
-  for (const project of projects)
-    for (const exp of project.exports) {
-      if (exp.declarationFile !== exp.file || exp.value !== true || exp.namespaceObject === true) continue;
-      const set = ownValues.get(exp.file) ?? new Set<string>();
-      set.add(exp.name);
-      ownValues.set(exp.file, set);
-    }
+  const { ownValues, byTarget: coImportsByFile } = cohesionReach(snapshot, {
+    excludedImporters: [...bootstraps, ...entries],
+    excludeTests: true,
+  });
 
   const linksByFile = new Map<string, { readonly from: string; readonly to: string }[]>();
   const typesByFile = new Map<string, Map<string, string[]>>();
   const fieldsByFile = new Map<string, ExportTypeFieldFact[]>();
-  const coImportsByFile = new Map<string, Map<string, Set<string>>>();
 
   for (const project of projects) {
     for (const link of project.moduleLinks ?? [])
@@ -41,23 +35,6 @@ export function narrowCohesion(snapshot: Snapshot): NarrowCohesionFinding[] {
     }
     for (const entry of project.exportTypeFields ?? [])
       fieldsByFile.set(entry.file, [...(fieldsByFile.get(entry.file) ?? []), entry]);
-    for (const edge of project.imports) {
-      if (
-        edge.typeOnly ||
-        edge.target === null ||
-        edge.namedImports === undefined ||
-        edge.namedImports === null ||
-        excludedImporters.has(edge.file) ||
-        edge.file.startsWith(proofPrefix) ||
-        /\.(test|spec)\.[cm]?[jt]sx?$/.test(edge.file)
-      )
-        continue;
-      const byImporter = coImportsByFile.get(edge.target) ?? new Map<string, Set<string>>();
-      const set = byImporter.get(edge.file) ?? new Set<string>();
-      for (const name of edge.namedImports) set.add(name);
-      byImporter.set(edge.file, set);
-      coImportsByFile.set(edge.target, byImporter);
-    }
   }
 
   const alreadyReported = new Set(moduleCohesion(snapshot).map((item) => `${item.path}\u0000${item.debtKey.slice(item.debtKey.lastIndexOf(":") + 1)}`));

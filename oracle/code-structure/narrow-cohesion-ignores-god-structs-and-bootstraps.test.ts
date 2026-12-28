@@ -57,6 +57,8 @@ test("bootstrap, entry, and test co-imports do not glue unrelated exports while 
   const bootOnly = "src/shell/readings/boot-glued.ts";
   const testOnly = "src/shell/readings/test-glued.ts";
   const normalCo = "src/shell/readings/normal-glued.ts";
+  const nsBoot = "src/shell/readings/ns-boot.ts";
+  const nsNormal = "src/shell/readings/ns-normal.ts";
   const found = narrowKeys(
     {
       [bootOnly]: [
@@ -74,9 +76,22 @@ test("bootstrap, entry, and test co-imports do not glue unrelated exports while 
         "export function delta(): number { return 4; }",
         "",
       ].join("\n"),
+      [nsBoot]: [
+        "export function one(): number { return 1; }",
+        "export function two(): number { return 2; }",
+        "export const nsBoot = { one, two } as const;",
+        "",
+      ].join("\n"),
+      [nsNormal]: [
+        "export function three(): number { return 3; }",
+        "export function four(): number { return 4; }",
+        "export const nsNormal = { three, four } as const;",
+        "",
+      ].join("\n"),
       "src/index.ts": [
         'import { alpha, beta } from "./shell/readings/boot-glued.js";',
-        "export const total = alpha() + beta();",
+        'import { nsBoot } from "./shell/readings/ns-boot.js";',
+        "export const total = alpha() + beta() + nsBoot.one() + nsBoot.two();",
         "",
       ].join("\n"),
       "oracle/feature/test-glued.test.ts": [
@@ -86,7 +101,8 @@ test("bootstrap, entry, and test co-imports do not glue unrelated exports while 
       ].join("\n"),
       "src/shell/readings/consumer.ts": [
         'import { gamma, delta } from "./normal-glued.js";',
-        "export const sum = (): number => gamma() + delta();",
+        'import { nsNormal } from "./ns-normal.js";',
+        "export const sum = (): number => gamma() + delta() + nsNormal.three() + nsNormal.four();",
         "",
       ].join("\n"),
     },
@@ -95,6 +111,8 @@ test("bootstrap, entry, and test co-imports do not glue unrelated exports while 
   expect(found).toEqual([
     `R4:narrow-cohesion:${bootOnly}:alpha`,
     `R4:narrow-cohesion:${bootOnly}:beta`,
+    `R4:narrow-cohesion:${nsBoot}:one`,
+    `R4:narrow-cohesion:${nsBoot}:two`,
     `R4:narrow-cohesion:${testOnly}:first`,
     `R4:narrow-cohesion:${testOnly}:second`,
   ]);

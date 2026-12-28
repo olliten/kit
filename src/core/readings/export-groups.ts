@@ -1,4 +1,5 @@
 import type { Snapshot } from "../primitives/snapshot.js";
+import { cohesionReach } from "./cohesion-reach.js";
 import { type Finding, byDebtKey, finding } from "./finding.js";
 import { placementOf } from "./placement-of.js";
 
@@ -28,35 +29,9 @@ export function exportGroups(snapshot: Snapshot): ExportGroups[] {
       })
       .map((file) => file.path),
   );
-  const projects = snapshot.compiler?.projects ?? [];
-  const ownValues = new Map<string, Set<string>>();
-  for (const project of projects)
-    for (const exp of project.exports) {
-      if (exp.declarationFile !== exp.file || exp.value !== true || exp.namespaceObject === true) continue;
-      const set = ownValues.get(exp.file) ?? new Set<string>();
-      set.add(exp.name);
-      ownValues.set(exp.file, set);
-    }
-  const imported = new Map<string, Map<string, Set<string>>>();
-  for (const project of projects)
-    for (const edge of project.imports) {
-      if (
-        edge.typeOnly ||
-        edge.target === null ||
-        !placed.has(edge.target) ||
-        edge.namedImports === undefined ||
-        edge.namedImports === null
-      )
-        continue;
-      const values = ownValues.get(edge.target);
-      if (values === undefined) continue;
-      const names = edge.namedImports.filter((name) => values.has(name));
-      if (names.length === 0) continue;
-      const byImporter = imported.get(edge.target) ?? new Map<string, Set<string>>();
-      byImporter.set(edge.file, new Set([...(byImporter.get(edge.file) ?? []), ...names]));
-      imported.set(edge.target, byImporter);
-    }
-  return [...imported]
+  const { byTarget } = cohesionReach(snapshot);
+  const imported = [...byTarget].filter(([module]) => placed.has(module));
+  return imported
     .flatMap(([module, byImporter]) => {
       const parent = new Map<string, string>();
       const find = (name: string): string => {

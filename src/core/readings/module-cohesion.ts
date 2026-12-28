@@ -1,4 +1,5 @@
 import type { Snapshot } from "../primitives/snapshot.js";
+import { cohesionReach } from "./cohesion-reach.js";
 import { type Finding, byDebtKey, finding } from "./finding.js";
 import { placementOf } from "./placement-of.js";
 
@@ -12,14 +13,7 @@ export interface ModuleCohesionFinding extends Finding {
 export function moduleCohesion(snapshot: Snapshot): ModuleCohesionFinding[] {
   const { srcRoot, layerNames } = snapshot.config;
   const projects = snapshot.compiler?.projects ?? [];
-  const ownValues = new Map<string, Set<string>>();
-  for (const project of projects)
-    for (const exp of project.exports) {
-      if (exp.declarationFile !== exp.file || exp.value !== true || exp.namespaceObject === true) continue;
-      const set = ownValues.get(exp.file) ?? new Set<string>();
-      set.add(exp.name);
-      ownValues.set(exp.file, set);
-    }
+  const { ownValues, byTarget: coImportsByFile } = cohesionReach(snapshot);
   const linksByFile = new Map<string, { readonly from: string; readonly to: string }[]>();
   for (const project of projects)
     for (const link of project.moduleLinks ?? [])
@@ -30,17 +24,6 @@ export function moduleCohesion(snapshot: Snapshot): ModuleCohesionFinding[] {
       const byType = typesByFile.get(entry.file) ?? new Map<string, string[]>();
       byType.set(entry.type, [...(byType.get(entry.type) ?? []), entry.export]);
       typesByFile.set(entry.file, byType);
-    }
-  const coImportsByFile = new Map<string, Map<string, Set<string>>>();
-  for (const project of projects)
-    for (const edge of project.imports) {
-      if (edge.typeOnly || edge.target === null || edge.namedImports === undefined || edge.namedImports === null)
-        continue;
-      const byImporter = coImportsByFile.get(edge.target) ?? new Map<string, Set<string>>();
-      const set = byImporter.get(edge.file) ?? new Set<string>();
-      for (const name of edge.namedImports) set.add(name);
-      byImporter.set(edge.file, set);
-      coImportsByFile.set(edge.target, byImporter);
     }
   const findings: ModuleCohesionFinding[] = [];
   for (const [file, values] of ownValues) {

@@ -2,8 +2,11 @@ import ts from "typescript";
 import type {
   CompilerFacts,
   ExportTypeFieldFact,
+  ForwardingExportFact,
   InternalNodeFact,
+  ProtocolTagFact,
 } from "../../core/primitives/compiler-facts.js";
+import { isProtocolPrefix } from "../../core/readings/string-protocols.js";
 import type { ProgramScope } from "../primitives/program-scope.js";
 import type { FileScope } from "./file-scope.js";
 
@@ -127,12 +130,17 @@ function projectTypeKeys(
   return [...keys];
 }
 
+interface ImportBindingInfo {
+  readonly targetFile: string | null;
+  readonly targetExport: string;
+}
+
 function collectImportBindings(
   sf: ts.SourceFile,
   checker: ts.TypeChecker,
   importTarget: (specifier: string, containingFile: string) => string | null,
-): Map<ts.Symbol, string | null> {
-  const bindings = new Map<ts.Symbol, string | null>();
+): Map<ts.Symbol, ImportBindingInfo> {
+  const bindings = new Map<ts.Symbol, ImportBindingInfo>();
   for (const stmt of sf.statements) {
     if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue;
     const clause = stmt.importClause;
@@ -141,22 +149,114 @@ function collectImportBindings(
     const localTarget = isLocalTarget(rawTarget) ? rawTarget : null;
     if (clause.name !== undefined) {
       const sym = checker.getSymbolAtLocation(clause.name);
-      if (sym !== undefined) bindings.set(sym, localTarget);
+      if (sym !== undefined) bindings.set(sym, { targetFile: localTarget, targetExport: "default" });
     }
     const named = clause.namedBindings;
     if (named === undefined) continue;
     if (ts.isNamespaceImport(named)) {
       const sym = checker.getSymbolAtLocation(named.name);
-      if (sym !== undefined) bindings.set(sym, localTarget);
+      if (sym !== undefined) bindings.set(sym, { targetFile: localTarget, targetExport: "*" });
     } else if (ts.isNamedImports(named)) {
       for (const el of named.elements) {
         if (el.isTypeOnly) continue;
         const sym = checker.getSymbolAtLocation(el.name);
-        if (sym !== undefined) bindings.set(sym, localTarget);
+        if (sym !== undefined)
+          bindings.set(sym, { targetFile: localTarget, targetExport: (el.propertyName ?? el.name).text });
       }
     }
   }
   return bindings;
+}
+
+function forwardingExportOf(
+  decl: ts.Declaration,
+  exportedName: string,
+  path: string,
+  checker: ts.TypeChecker,
+  importBindings: ReadonlyMap<ts.Symbol, ImportBindingInfo>,
+): ForwardingExportFact | undefined {
+  const resolveCallee = (
+    expr: ts.Expression,
+  ): { readonly targetFile: string; readonly targetExport: string } | undefined => {
+    const target = unwrapExpr(expr);
+    if (ts.isIdentifier(target)) {
+      const sym = checker.getSymbolAtLocation(target);
+      const imp = sym === undefined ? undefined : importBindings.get(sym);
+      return imp !== undefined && imp.targetFile !== null && imp.targetExport !== "*"
+        ? { targetFile: imp.targetFile, targetExport: imp.targetExport }
+        : undefined;
+    }
+    if (ts.isPropertyAccessExpression(target)) {
+      const base = unwrapExpr(target.expression);
+      if (!ts.isIdentifier(base)) return undefined;
+      const sym = checker.getSymbolAtLocation(base);
+      const imp = sym === undefined ? undefined : importBindings.get(sym);
+      return imp !== undefined && imp.targetFile !== null
+        ? {
+            targetFile: imp.targetFile,
+            targetExport: imp.targetExport === "*" ? target.name.text : `${imp.targetExport}.${target.name.text}`,
+          }
+        : undefined;
+    }
+    return undefined;
+  };
+
+  if (ts.isVariableDeclaration(decl) && decl.initializer !== undefined) {
+    const aliased = resolveCallee(decl.initializer);
+    if (aliased !== undefined) {
+      return { file: path, name: exportedName, ...aliased, kind: "alias" };
+    }
+  }
+
+  const fnNode = ts.isFunctionDeclaration(decl)
+    ? decl
+    : ts.isVariableDeclaration(decl) && decl.initializer !== undefined
+      ? unwrapExpr(decl.initializer)
+      : undefined;
+  if (
+    fnNode === undefined ||
+    (!ts.isFunctionDeclaration(fnNode) && !ts.isArrowFunction(fnNode) && !ts.isFunctionExpression(fnNode)) ||
+    fnNode.body === undefined
+  )
+    return undefined;
+
+  const paramSymbols = new Map<ts.Symbol, boolean>();
+  for (const param of fnNode.parameters) {
+    if (!ts.isIdentifier(param.name) || param.initializer !== undefined) return undefined;
+    const sym = checker.getSymbolAtLocation(param.name);
+    if (sym === undefined) return undefined;
+    paramSymbols.set(sym, param.dotDotDotToken !== undefined);
+  }
+
+  let bodyExpr: ts.Expression | undefined;
+  if (ts.isBlock(fnNode.body)) {
+    if (fnNode.body.statements.length !== 1) return undefined;
+    const [stmt] = fnNode.body.statements;
+    if (stmt === undefined) return undefined;
+    if (ts.isReturnStatement(stmt)) bodyExpr = stmt.expression;
+    else if (ts.isExpressionStatement(stmt)) bodyExpr = stmt.expression;
+  } else {
+    bodyExpr = fnNode.body;
+  }
+  if (bodyExpr === undefined) return undefined;
+  const call = unwrapExpr(bodyExpr);
+  if (!ts.isCallExpression(call) || call.questionDotToken !== undefined) return undefined;
+  const callee = resolveCallee(call.expression);
+  if (callee === undefined || call.arguments.length !== paramSymbols.size) return undefined;
+
+  const usedParams = new Set<ts.Symbol>();
+  for (const arg of call.arguments) {
+    const isSpread = ts.isSpreadElement(arg);
+    const expr = unwrapExpr(isSpread ? arg.expression : arg);
+    if (!ts.isIdentifier(expr)) return undefined;
+    const sym = checker.getSymbolAtLocation(expr);
+    if (sym === undefined) return undefined;
+    const expectedSpread = paramSymbols.get(sym);
+    if (expectedSpread === undefined || expectedSpread !== isSpread || usedParams.has(sym)) return undefined;
+    usedParams.add(sym);
+  }
+  if (usedParams.size !== paramSymbols.size) return undefined;
+  return { file: path, name: exportedName, ...callee, kind: "wrapper" };
 }
 
 interface TopDeclEntry {
@@ -252,11 +352,63 @@ export function cohesionRecorder(
   const exportTypes: NonNullable<Project["exportTypes"]>[number][] = [];
   const exportTypeFields: ExportTypeFieldFact[] = [];
   const internalNodes: InternalNodeFact[] = [];
+  const forwardingExports: ForwardingExportFact[] = [];
+  const protocolTags: ProtocolTagFact[] = [];
+  const seenProtocols = new Set<string>();
+  const addProtocolTag = (file: string, kind: "build" | "parse", prefix: string): void => {
+    const key = `${file}\u0000${kind}\u0000${prefix}`;
+    if (seenProtocols.has(key)) return;
+    seenProtocols.add(key);
+    protocolTags.push({ file, kind, prefix });
+  };
   return {
     moduleLinks,
     exportTypes,
     exportTypeFields,
     internalNodes,
+    forwardingExports,
+    protocolTags,
+    visit({ path }: FileScope, node: ts.Node, runtime: boolean): void {
+      if (!runtime) return;
+      if (ts.isTemplateExpression(node)) {
+        if (isProtocolPrefix(node.head.text)) {
+          addProtocolTag(path, "build", node.head.text);
+        } else if (node.head.text === "" && node.templateSpans.length > 0) {
+          const first = node.templateSpans[0];
+          if (first !== undefined) {
+            const t = checker.getTypeAtLocation(first.expression);
+            if (t.isStringLiteral() && isProtocolPrefix(t.value)) {
+              addProtocolTag(path, "build", t.value);
+            }
+          }
+        }
+      } else if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusToken) {
+        const left = unwrapExpr(node.left);
+        if (ts.isStringLiteralLike(left) && isProtocolPrefix(left.text)) {
+          addProtocolTag(path, "build", left.text);
+        }
+      } else if (
+        ts.isCallExpression(node) &&
+        ts.isPropertyAccessExpression(node.expression) &&
+        node.expression.name.text === "startsWith" &&
+        node.arguments.length >= 1
+      ) {
+        const arg = node.arguments[0];
+        if (arg !== undefined) {
+          const first = unwrapExpr(arg);
+          let text: string | undefined;
+          if (ts.isStringLiteralLike(first)) {
+            text = first.text;
+          } else {
+            const t = checker.getTypeAtLocation(first);
+            if (t.isStringLiteral()) text = t.value;
+          }
+          if (text !== undefined && isProtocolPrefix(text)) {
+            addProtocolTag(path, "parse", text);
+          }
+        }
+      }
+    },
     end({ sf, path }: FileScope): void {
       const module = checker.getSymbolAtLocation(sf);
       if (module === undefined) return;
@@ -272,9 +424,47 @@ export function cohesionRecorder(
         if (decl === undefined || local(decl.getSourceFile().fileName) !== path) continue;
         if (isNamespaceObject(decl)) {
           namespaceObjects.add(exported.name);
+          if (ts.isVariableDeclaration(decl) && decl.initializer !== undefined) {
+            const init = unwrapExpr(decl.initializer);
+            if (ts.isObjectLiteralExpression(init)) {
+              for (const prop of init.properties) {
+                const propName = ts.isShorthandPropertyAssignment(prop)
+                  ? prop.name.text
+                  : ts.isPropertyAssignment(prop) &&
+                      (ts.isIdentifier(prop.name) ||
+                        ts.isStringLiteral(prop.name) ||
+                        ts.isNumericLiteral(prop.name))
+                    ? prop.name.text
+                    : undefined;
+                const sym = ts.isShorthandPropertyAssignment(prop)
+                  ? checker.getShorthandAssignmentValueSymbol(prop)
+                  : ts.isPropertyAssignment(prop) && ts.isIdentifier(prop.initializer)
+                    ? checker.getSymbolAtLocation(prop.initializer)
+                    : undefined;
+                if (propName === undefined || sym === undefined) continue;
+                const imp = importBindings.get(sym);
+                if (imp !== undefined && imp.targetFile !== null) {
+                  forwardingExports.push({
+                    file: path,
+                    name: `${exported.name}.${propName}`,
+                    targetFile: imp.targetFile,
+                    targetExport: imp.targetExport,
+                    kind: "namespace-member",
+                  });
+                } else {
+                  const localRef = declMap.get(sym);
+                  if (localRef !== undefined && entries.get(localRef)?.kind !== "type") {
+                    exportedValues.add(localRef);
+                  }
+                }
+              }
+            }
+          }
           continue;
         }
         exportedValues.add(exported.name);
+        const forwarded = forwardingExportOf(decl, exported.name, path, checker, importBindings);
+        if (forwarded !== undefined) forwardingExports.push(forwarded);
       }
       const mutatedDecls = new Set<string>();
       const seenLinks = new Set<string>();
@@ -323,7 +513,7 @@ export function cohesionRecorder(
             } else if (isPrivateRuntime && symbol !== undefined && !isInTypePosition(current)) {
               const imp = importBindings.get(symbol);
               if (imp !== undefined) {
-                if (imp !== null) imports.add(imp);
+                if (imp.targetFile !== null) imports.add(imp.targetFile);
                 else externalEffect = true;
               }
             }
@@ -418,7 +608,7 @@ export function cohesionRecorder(
                     } else if (!isInTypePosition(node)) {
                       const imp = importBindings.get(symbol);
                       if (imp !== undefined) {
-                        if (imp !== null) nImports.add(imp);
+                        if (imp.targetFile !== null) nImports.add(imp.targetFile);
                         else nExternal = true;
                       }
                     }

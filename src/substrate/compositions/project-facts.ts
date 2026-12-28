@@ -192,6 +192,25 @@ function canonical(facts: FileFacts): FileFacts {
             (a, b) => byText(a.file, b.file) || byText(a.name, b.name) || a.value - b.value,
           ),
         }),
+    ...(facts.forwardingExports === undefined
+      ? {}
+      : {
+          forwardingExports: [...facts.forwardingExports].sort(
+            (a, b) =>
+              byText(a.file, b.file) ||
+              byText(a.name, b.name) ||
+              byText(a.targetFile, b.targetFile) ||
+              byText(a.targetExport, b.targetExport) ||
+              byText(a.kind, b.kind),
+          ),
+        }),
+    ...(facts.protocolTags === undefined
+      ? {}
+      : {
+          protocolTags: [...facts.protocolTags].sort(
+            (a, b) => byText(a.file, b.file) || byText(a.kind, b.kind) || byText(a.prefix, b.prefix),
+          ),
+        }),
   };
 }
 
@@ -568,6 +587,8 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
         exportTypeFields: of(cohesionFacts.exportTypeFields, path),
         internalNodes: of(cohesionFacts.internalNodes, path),
         exportReach: of(exportReachFacts.exportReach, path),
+        forwardingExports: of(cohesionFacts.forwardingExports, path),
+        protocolTags: of(cohesionFacts.protocolTags, path),
         propertyTests: of(propertyFacts.propertyTests, path),
         ...(portSet.has(path) && sf !== undefined && !sf.isDeclarationFile ? { portTypes: collectPortTypes(sf) } : {}),
         ...(config.proofs?.parameters === true ? { parameterConstants: of(termFacts.parameterConstants, path) } : {}),
@@ -668,6 +689,8 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
       exportTypeFields: inOrder.flatMap((each) => each.exportTypeFields ?? []),
       internalNodes: inOrder.flatMap((each) => each.internalNodes ?? []),
       exportReach: inOrder.flatMap((each) => each.exportReach ?? []),
+      forwardingExports: inOrder.flatMap((each) => each.forwardingExports ?? []),
+      protocolTags: inOrder.flatMap((each) => each.protocolTags ?? []),
       propertyTests: proofFiles.flatMap((sf) => facts.get(local(sf.fileName))?.propertyTests ?? []),
       ...(portSet.size === 0
         ? {}
