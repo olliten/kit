@@ -343,6 +343,127 @@ function collectTopDecls(sf: ts.SourceFile, checker: ts.TypeChecker): {
   return { declMap, entries };
 }
 
+function collectBoundSymbols(
+  name: ts.BindingName,
+  checker: ts.TypeChecker,
+  out: ts.Symbol[],
+): void {
+  if (ts.isIdentifier(name)) {
+    const sym = checker.getSymbolAtLocation(name);
+    if (sym !== undefined) out.push(sym);
+  } else if (ts.isObjectBindingPattern(name) || ts.isArrayBindingPattern(name)) {
+    for (const el of name.elements) {
+      if (ts.isBindingElement(el)) collectBoundSymbols(el.name, checker, out);
+    }
+  }
+}
+
+function collectExportBodyDataflow(
+  body: ts.Block,
+  checker: ts.TypeChecker,
+  nestedDecls: readonly { readonly name: string; readonly node: ts.Node }[],
+  nestedMap: ReadonlyMap<ts.Symbol, string>,
+  declMap: ReadonlyMap<ts.Symbol, string>,
+  exportedValues: ReadonlySet<string>,
+  namespaceObjects: ReadonlySet<string>,
+  entries: ReadonlyMap<string, TopDeclEntry>,
+  localVars: ReadonlySet<ts.Symbol>,
+): Map<string, Set<string>> {
+  const links = new Map<string, Set<string>>();
+  const nestedNodes = new Set<ts.Node>(nestedDecls.map((item) => item.node));
+  const addLink = (from: string, to: string): void => {
+    if (from === to) return;
+    const set = links.get(from) ?? new Set<string>();
+    set.add(to);
+    links.set(from, set);
+  };
+  const resolvePrivate = (sym: ts.Symbol | undefined): string | undefined => {
+    if (sym === undefined) return undefined;
+    const nested = nestedMap.get(sym);
+    if (nested !== undefined) return nested;
+    const topRef = declMap.get(sym);
+    return topRef !== undefined &&
+      !exportedValues.has(topRef) &&
+      !namespaceObjects.has(topRef) &&
+      entries.get(topRef)?.kind !== "type"
+      ? topRef
+      : undefined;
+  };
+  const collectCallsInExpr = (expr: ts.Node, out: Set<string>): void => {
+    if (nestedNodes.has(expr)) return;
+    if (ts.isCallExpression(expr)) {
+      const callee = unwrapExpr(expr.expression);
+      if (ts.isIdentifier(callee)) {
+        const target = resolvePrivate(checker.getSymbolAtLocation(callee));
+        if (target !== undefined) out.add(target);
+      }
+    }
+    ts.forEachChild(expr, (child) => collectCallsInExpr(child, out));
+  };
+  const varProducers = new Map<ts.Symbol, Set<string>>();
+  const recordProducer = (sym: ts.Symbol, expr: ts.Expression): void => {
+    const produced = new Set<string>();
+    collectCallsInExpr(expr, produced);
+    if (produced.size === 0) return;
+    const existing = varProducers.get(sym) ?? new Set<string>();
+    for (const p of produced) existing.add(p);
+    varProducers.set(sym, existing);
+  };
+  const walkProducers = (node: ts.Node): void => {
+    if (nestedNodes.has(node)) return;
+    if (ts.isVariableDeclaration(node) && node.initializer !== undefined) {
+      const syms: ts.Symbol[] = [];
+      collectBoundSymbols(node.name, checker, syms);
+      for (const sym of syms) {
+        if (localVars.has(sym)) recordProducer(sym, node.initializer);
+      }
+    } else if (
+      ts.isBinaryExpression(node) &&
+      node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
+      ts.isIdentifier(node.left)
+    ) {
+      const sym = checker.getSymbolAtLocation(node.left);
+      if (sym !== undefined && localVars.has(sym)) recordProducer(sym, node.right);
+    }
+    ts.forEachChild(node, walkProducers);
+  };
+  walkProducers(body);
+
+  const walkConsumers = (node: ts.Node): void => {
+    if (nestedNodes.has(node)) return;
+    if (ts.isCallExpression(node)) {
+      const calleeExpr = unwrapExpr(node.expression);
+      if (ts.isIdentifier(calleeExpr)) {
+        const target = resolvePrivate(checker.getSymbolAtLocation(calleeExpr));
+        if (target !== undefined) {
+          const walkArg = (argNode: ts.Node): void => {
+            if (nestedNodes.has(argNode)) return;
+            if (ts.isCallExpression(argNode)) {
+              const innerCallee = unwrapExpr(argNode.expression);
+              if (ts.isIdentifier(innerCallee)) {
+                const innerTarget = resolvePrivate(checker.getSymbolAtLocation(innerCallee));
+                if (innerTarget !== undefined) addLink(innerTarget, target);
+              }
+            } else if (ts.isIdentifier(argNode) && !isInTypePosition(argNode)) {
+              const argSym = checker.getSymbolAtLocation(argNode);
+              if (argSym !== undefined) {
+                const argNested = nestedMap.get(argSym);
+                if (argNested !== undefined) addLink(argNested, target);
+                for (const prod of varProducers.get(argSym) ?? []) addLink(prod, target);
+              }
+            }
+            ts.forEachChild(argNode, walkArg);
+          };
+          for (const arg of node.arguments) walkArg(arg);
+        }
+      }
+    }
+    ts.forEachChild(node, walkConsumers);
+  };
+  walkConsumers(body);
+  return links;
+}
+
 export function cohesionRecorder(
   { checker, local }: ProgramScope,
   importTarget: (specifier: string, containingFile: string) => string | null,
@@ -415,13 +536,19 @@ export function cohesionRecorder(
       const { declMap, entries } = collectTopDecls(sf, checker);
       const importBindings = collectImportBindings(sf, checker, importTarget);
       const exportedValues = new Set<string>();
+      const exportedTypes = new Set<string>();
       const namespaceObjects = new Set<string>();
       for (const exported of checker.getExportsOfModule(module)) {
         const target =
           (exported.flags & ts.SymbolFlags.Alias) !== 0 ? checker.getAliasedSymbol(exported) : exported;
-        if ((target.flags & ts.SymbolFlags.Value) === 0) continue;
         const decl = target.valueDeclaration ?? target.declarations?.[0];
         if (decl === undefined || local(decl.getSourceFile().fileName) !== path) continue;
+        if ((target.flags & ts.SymbolFlags.Type) !== 0) {
+          exportedTypes.add(exported.name);
+          const localType = declMap.get(target);
+          if (localType !== undefined) exportedTypes.add(localType);
+        }
+        if ((target.flags & ts.SymbolFlags.Value) === 0) continue;
         if (isNamespaceObject(decl)) {
           namespaceObjects.add(exported.name);
           if (ts.isVariableDeclaration(decl) && decl.initializer !== undefined) {
@@ -471,11 +598,19 @@ export function cohesionRecorder(
       const seenTypes = new Set<string>();
       const seenFields = new Set<string>();
       const authPos = authorityPositions(path);
+      const privateTypeUsers = new Map<string, Set<string>>();
+      const pipelineLinks = new Map<string, Set<string>>();
       const pendingInternals: {
         readonly entry: TopDeclEntry;
         readonly calls: Set<string>;
         readonly imports: Set<string>;
         externalEffect: boolean;
+      }[] = [];
+      const allPendingNested: {
+        readonly name: string;
+        readonly calls: Set<string>;
+        readonly imports: Set<string>;
+        readonly externalEffect: boolean;
       }[] = [];
 
       for (const entry of entries.values()) {
@@ -507,8 +642,14 @@ export function cohesionRecorder(
                   moduleLinks.push({ file: path, from: entry.name, to: ref });
                 }
               }
-              if (isPrivateRuntime && !exportedValues.has(ref) && entries.get(ref)?.kind !== "type") {
-                calls.add(ref);
+              if (isPrivateRuntime && !exportedValues.has(ref)) {
+                if (entries.get(ref)?.kind !== "type") {
+                  calls.add(ref);
+                } else if (!exportedTypes.has(ref)) {
+                  const users = privateTypeUsers.get(ref) ?? new Set<string>();
+                  users.add(entry.name);
+                  privateTypeUsers.set(ref, users);
+                }
               }
             } else if (isPrivateRuntime && symbol !== undefined && !isInTypePosition(current)) {
               const imp = importBindings.get(symbol);
@@ -576,58 +717,57 @@ export function cohesionRecorder(
                 }
               } else if (ts.isVariableStatement(stmt)) {
                 for (const decl of stmt.declarationList.declarations) {
-                  if (!ts.isIdentifier(decl.name)) continue;
-                  const sym = checker.getSymbolAtLocation(decl.name);
-                  if (sym === undefined) continue;
-                  const init = decl.initializer === undefined ? undefined : unwrapExpr(decl.initializer);
-                  if (init !== undefined && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))) {
-                    const full = `${entry.name}.${decl.name.text}`;
-                    nestedMap.set(sym, full);
-                    nestedDecls.push({ name: full, node: decl, start: decl.getStart(sf), end: decl.getEnd() });
-                  } else {
-                    localVars.add(sym);
+                  if (ts.isIdentifier(decl.name)) {
+                    const sym = checker.getSymbolAtLocation(decl.name);
+                    if (sym === undefined) continue;
+                    const init = decl.initializer === undefined ? undefined : unwrapExpr(decl.initializer);
+                    if (init !== undefined && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))) {
+                      const full = `${entry.name}.${decl.name.text}`;
+                      nestedMap.set(sym, full);
+                      nestedDecls.push({ name: full, node: decl, start: decl.getStart(sf), end: decl.getEnd() });
+                      continue;
+                    }
                   }
+                  const bound: ts.Symbol[] = [];
+                  collectBoundSymbols(decl.name, checker, bound);
+                  for (const sym of bound) localVars.add(sym);
                 }
               }
             }
-            const argLinks = new Map<string, Set<string>>();
-            if (nestedDecls.length > 0) {
-              const walkBodyCalls = (node: ts.Node): void => {
-                if (ts.isCallExpression(node)) {
-                  const calleeExpr = unwrapExpr(node.expression);
-                  if (ts.isIdentifier(calleeExpr)) {
-                    const calleeSym = checker.getSymbolAtLocation(calleeExpr);
-                    if (calleeSym !== undefined) {
-                      const nestedTarget = nestedMap.get(calleeSym);
-                      const topRef = declMap.get(calleeSym);
-                      const target =
-                        nestedTarget !== undefined
-                          ? nestedTarget
-                          : topRef !== undefined &&
-                              !exportedValues.has(topRef) &&
-                              !namespaceObjects.has(topRef) &&
-                              entries.get(topRef)?.kind !== "type"
-                            ? topRef
-                            : undefined;
-                      if (target !== undefined) {
-                        for (const arg of node.arguments) {
-                          const argExpr = unwrapExpr(arg);
-                          if (!ts.isIdentifier(argExpr)) continue;
-                          const argSym = checker.getSymbolAtLocation(argExpr);
-                          const argNested = argSym === undefined ? undefined : nestedMap.get(argSym);
-                          if (argNested !== undefined && argNested !== target) {
-                            const set = argLinks.get(argNested) ?? new Set<string>();
-                            set.add(target);
-                            argLinks.set(argNested, set);
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-                ts.forEachChild(node, walkBodyCalls);
-              };
-              walkBodyCalls(body);
+            const nestedNodeSet = new Set<ts.Node>(nestedDecls.map((item) => item.node));
+            const collectBlockLocals = (node: ts.Node): void => {
+              if (nestedNodeSet.has(node)) return;
+              if (
+                node !== body &&
+                (ts.isFunctionDeclaration(node) ||
+                  ts.isArrowFunction(node) ||
+                  ts.isFunctionExpression(node) ||
+                  ts.isClassDeclaration(node))
+              )
+                return;
+              if (ts.isVariableDeclaration(node)) {
+                const bound: ts.Symbol[] = [];
+                collectBoundSymbols(node.name, checker, bound);
+                for (const sym of bound) if (!nestedMap.has(sym)) localVars.add(sym);
+              }
+              ts.forEachChild(node, collectBlockLocals);
+            };
+            collectBlockLocals(body);
+            const bodyLinks = collectExportBodyDataflow(
+              body,
+              checker,
+              nestedDecls,
+              nestedMap,
+              declMap,
+              exportedValues,
+              namespaceObjects,
+              entries,
+              localVars,
+            );
+            for (const [from, targets] of bodyLinks) {
+              const existing = pipelineLinks.get(from) ?? new Set<string>();
+              for (const t of targets) existing.add(t);
+              pipelineLinks.set(from, existing);
             }
             const nestedByLocalVar = new Map<ts.Symbol, string[]>();
             const pendingNested: {
@@ -637,7 +777,7 @@ export function cohesionRecorder(
               readonly externalEffect: boolean;
             }[] = [];
             for (const nested of nestedDecls) {
-              const nCalls = new Set<string>(argLinks.get(nested.name) ?? []);
+              const nCalls = new Set<string>(bodyLinks.get(nested.name) ?? []);
               const nImports = new Set<string>();
               let nExternal = authPos.some((pos) => pos >= nested.start && pos < nested.end);
               const walkNested = (node: ts.Node): void => {
@@ -651,10 +791,15 @@ export function cohesionRecorder(
                     } else if (
                       topRef !== undefined &&
                       !exportedValues.has(topRef) &&
-                      !namespaceObjects.has(topRef) &&
-                      entries.get(topRef)?.kind !== "type"
+                      !namespaceObjects.has(topRef)
                     ) {
-                      nCalls.add(topRef);
+                      if (entries.get(topRef)?.kind !== "type") {
+                        nCalls.add(topRef);
+                      } else if (!exportedTypes.has(topRef)) {
+                        const users = privateTypeUsers.get(topRef) ?? new Set<string>();
+                        users.add(nested.name);
+                        privateTypeUsers.set(topRef, users);
+                      }
                     } else if (localVars.has(symbol)) {
                       const users = nestedByLocalVar.get(symbol) ?? [];
                       if (!users.includes(nested.name)) users.push(nested.name);
@@ -680,19 +825,33 @@ export function cohesionRecorder(
               const firstItem = nestedByName.get(first);
               for (const other of rest) firstItem?.calls.add(other);
             }
-            for (const item of pendingNested) {
-              internalNodes.push({
-                file: path,
-                name: item.name,
-                kind: "function",
-                nested: true,
-                calls: [...item.calls].sort(),
-                imports: [...item.imports].sort(),
-                ...(item.externalEffect ? { externalEffect: true as const } : {}),
-              });
-            }
+            allPendingNested.push(...pendingNested);
           }
         }
+      }
+      const callsByPrivateName = new Map<string, Set<string>>();
+      for (const item of pendingInternals) callsByPrivateName.set(item.entry.name, item.calls);
+      for (const item of allPendingNested) callsByPrivateName.set(item.name, item.calls);
+      for (const [from, targets] of pipelineLinks) {
+        const calls = callsByPrivateName.get(from);
+        if (calls !== undefined) for (const t of targets) calls.add(t);
+      }
+      for (const users of privateTypeUsers.values()) {
+        const [first, ...rest] = [...users];
+        if (first === undefined) continue;
+        const calls = callsByPrivateName.get(first);
+        if (calls !== undefined) for (const other of rest) calls.add(other);
+      }
+      for (const item of allPendingNested) {
+        internalNodes.push({
+          file: path,
+          name: item.name,
+          kind: "function",
+          nested: true,
+          calls: [...item.calls].sort(),
+          imports: [...item.imports].sort(),
+          ...(item.externalEffect ? { externalEffect: true as const } : {}),
+        });
       }
       for (const item of pendingInternals) {
         const isMutable = item.entry.mutable || mutatedDecls.has(item.entry.name);
