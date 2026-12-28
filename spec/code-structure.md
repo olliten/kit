@@ -94,13 +94,14 @@ compositions wire the others into behaviour.
   - Proof: {{source-fixture}}
 - When the config declares `cohesion: {narrow: true}`, placed readings and compositions outside the proof root
   keep one connected part without gluing unrelated exports through a declared bootstrap/entry or test/proof
-  co-import (including through namespace objects or `import * as`) or disjoint fields of a shared project type.
-  Declared `bootstraps`, `entries`, files under the proof root, and `*.test.*`/`*.spec.*` files are ignored as
-  co-importers; when a project-defined type has field accesses recorded in the module, two exports connect
-  through that type only when they access a common field, while types with no recorded field accesses keep
-  type-level connection. Each part that separates under narrow cohesion beyond `R4:disconnected-exports` is a
-  ratcheted obligation keyed by its module and first export (`R4:narrow-cohesion`), adopted once under
-  `narrow-cohesion`. Any non-boolean value for `cohesion.narrow` is a configuration error. · {#narrow-cohesion-ignores-god-structs-and-bootstraps}
+  co-import (including through namespace objects or `import * as`), disjoint fields of a shared project type, or
+  return-only output envelopes. Declared `bootstraps`, `entries`, files under the proof root, and
+  `*.test.*`/`*.spec.*` files are ignored as co-importers; when a project-defined type has field accesses
+  recorded in the module, two exports connect through that type only when they access a common field, while
+  types with no recorded field accesses keep type-level connection only when at least one export takes that type
+  as a parameter. Each part that separates under narrow cohesion beyond `R4:disconnected-exports` is a ratcheted
+  obligation keyed by its module and first export (`R4:narrow-cohesion`), adopted once under `narrow-cohesion`.
+  Any non-boolean value for `cohesion.narrow` is a configuration error. · {#narrow-cohesion-ignores-god-structs-and-bootstraps}
   - Implementation: {{narrow-cohesion}}, {{module-cohesion}}, {{cohesion-reach}}, {{cohesion-recorder}}, {{export-reach-recorder}}, {{compiler-facts}}, {{file-facts}}, {{project-facts}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{finding}}
   - Proof: {{source-fixture}}
 - When the config declares `cohesion: {singleTopic: true}`, each placed reading or composition in a non-core zone

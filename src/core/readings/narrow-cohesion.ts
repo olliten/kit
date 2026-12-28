@@ -22,15 +22,18 @@ export function narrowCohesion(snapshot: Snapshot): NarrowCohesionFinding[] {
   });
 
   const linksByFile = new Map<string, { readonly from: string; readonly to: string }[]>();
-  const typesByFile = new Map<string, Map<string, string[]>>();
+  const typesByFile = new Map<string, Map<string, { readonly names: string[]; hasParam: boolean }>>();
   const fieldsByFile = new Map<string, ExportTypeFieldFact[]>();
 
   for (const project of projects) {
     for (const link of project.moduleLinks ?? [])
       linksByFile.set(link.file, [...(linksByFile.get(link.file) ?? []), link]);
     for (const entry of project.exportTypes ?? []) {
-      const byType = typesByFile.get(entry.file) ?? new Map<string, string[]>();
-      byType.set(entry.type, [...(byType.get(entry.type) ?? []), entry.export]);
+      const byType = typesByFile.get(entry.file) ?? new Map<string, { readonly names: string[]; hasParam: boolean }>();
+      const rec = byType.get(entry.type) ?? { names: [], hasParam: false };
+      rec.names.push(entry.export);
+      if (entry.role === undefined || entry.role === "param" || entry.role === "both") rec.hasParam = true;
+      byType.set(entry.type, rec);
       typesByFile.set(entry.file, byType);
     }
     for (const entry of project.exportTypeFields ?? [])
@@ -74,9 +77,10 @@ export function narrowCohesion(snapshot: Snapshot): NarrowCohesionFinding[] {
       const [first, ...rest] = names;
       if (first !== undefined) for (const next of rest) union(first, next);
     }
-    for (const [typeKey, names] of typesByFile.get(file) ?? []) {
+    for (const [typeKey, rec] of typesByFile.get(file) ?? []) {
+      if (!rec.hasParam) continue;
       if (fieldAccessedTypes.has(typeKey)) continue;
-      const [first, ...rest] = names;
+      const [first, ...rest] = rec.names;
       if (first !== undefined) for (const next of rest) union(first, next);
     }
     for (const names of coImportsByFile.get(file)?.values() ?? []) {

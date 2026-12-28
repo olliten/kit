@@ -264,3 +264,65 @@ test("exports operating on a module-owned type or overlapping fields of a shared
     { module: "src/core/readings/mixed-god.ts", groups: [["a1", "a2", "a3"], ["b1", "b2", "b3"]] },
   ]);
 });
+
+test("return-only output envelopes and shared hub utilities do not glue disjoint exclusive importer domains", () => {
+  const returnEnvelope = sourceFixture({
+    "src/core/primitives/http.ts":
+      "export interface HttpResponse { readonly status: number; readonly body: string; }\n",
+    "src/core/readings/mixed-codec.ts": [
+      'import type { HttpResponse } from "../primitives/http.js";',
+      "export function authOne(): HttpResponse { return { status: 200, body: 'a1' }; }",
+      "export function authTwo(): HttpResponse { return { status: 200, body: 'a2' }; }",
+      "export function authThree(): HttpResponse { return { status: 200, body: 'a3' }; }",
+      "export function calOne(): HttpResponse { return { status: 200, body: 'c1' }; }",
+      "export function calTwo(): HttpResponse { return { status: 200, body: 'c2' }; }",
+      "export function calThree(): HttpResponse { return { status: 200, body: 'c3' }; }",
+      "",
+    ].join("\n"),
+    "src/core/readings/auth-user.ts":
+      'import { authOne, authTwo, authThree } from "./mixed-codec.js";\nexport const au = [authOne, authTwo, authThree];\n',
+    "src/core/readings/cal-user.ts":
+      'import { calOne, calTwo, calThree } from "./mixed-codec.js";\nexport const cu = [calOne, calTwo, calThree];\n',
+  });
+  expect(exportGroups(returnEnvelope)).toEqual([
+    {
+      module: "src/core/readings/mixed-codec.ts",
+      groups: [["authOne", "authThree", "authTwo"], ["calOne", "calThree", "calTwo"]],
+    },
+  ]);
+
+  const hubAndSpoke = sourceFixture({
+    [MODULE]: [
+      "export const sharedHelper: number = 0;",
+      "export const a1: number = 1;",
+      "export const a2: number = 2;",
+      "export const a3: number = 3;",
+      "export const b1: number = 4;",
+      "export const b2: number = 5;",
+      "export const b3: number = 6;",
+      "",
+    ].join("\n"),
+    ...importer("auth", ["sharedHelper", "a1", "a2", "a3"]),
+    ...importer("cal", ["sharedHelper", "b1", "b2", "b3"]),
+  });
+  expect(exportGroups(hubAndSpoke)).toEqual([
+    {
+      module: MODULE,
+      groups: [["a1", "a2", "a3"], ["b1", "b2", "b3"], ["sharedHelper"]],
+    },
+  ]);
+
+  const singleSpoke = sourceFixture({
+    [MODULE]: [
+      "export const sharedHelper: number = 0;",
+      "export const a1: number = 1;",
+      "export const a2: number = 2;",
+      "export const a3: number = 3;",
+      "",
+    ].join("\n"),
+    ...importer("main", ["sharedHelper", "a1", "a2", "a3"]),
+    ...importer("other", ["sharedHelper"]),
+  });
+  expect(exportGroups(singleSpoke)).toEqual([]);
+});
+

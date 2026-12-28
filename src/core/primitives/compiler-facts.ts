@@ -163,6 +163,7 @@ export interface CompilerFacts {
       readonly file: string;
       readonly export: string;
       readonly type: string;
+      readonly role?: "param" | "return" | "both" | "body";
     }[];
     readonly exportTypeFields?: readonly ExportTypeFieldFact[];
     readonly internalNodes?: readonly InternalNodeFact[];

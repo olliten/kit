@@ -27,6 +27,7 @@ test("disjoint field accesses on a shared god-struct separate under narrow cohes
   const splitFile = "src/shell/readings/disjoint-fields.ts";
   const overlapFile = "src/shell/readings/overlap-fields.ts";
   const opaqueFile = "src/shell/readings/opaque-type.ts";
+  const returnEnvelopeFile = "src/shell/readings/return-envelope.ts";
   const found = narrowKeys({
     [splitFile]: [
       'import type { AppState } from "../../core/primitives/app-state.js";',
@@ -46,10 +47,18 @@ test("disjoint field accesses on a shared god-struct separate under narrow cohes
       "export function same(a: OpaqueToken, b: OpaqueToken): boolean { return a === b; }",
       "",
     ].join("\n"),
+    [returnEnvelopeFile]: [
+      'import type { OpaqueToken } from "../../core/primitives/app-state.js";',
+      "export function makeAlpha(): OpaqueToken { return 'a' as OpaqueToken; }",
+      "export function makeBeta(): OpaqueToken { return 'b' as OpaqueToken; }",
+      "",
+    ].join("\n"),
   });
   expect(found).toEqual([
     `R4:narrow-cohesion:${splitFile}:readPage`,
     `R4:narrow-cohesion:${splitFile}:readStep`,
+    `R4:narrow-cohesion:${returnEnvelopeFile}:makeAlpha`,
+    `R4:narrow-cohesion:${returnEnvelopeFile}:makeBeta`,
   ]);
 });
 
