@@ -17,16 +17,29 @@ export function layoutCheck(snapshot: Snapshot): LayoutFinding[] {
   if (!roots.includes(oracleRoot))
     throw new Error("Directory roles require the proof root among the governed code roots.");
   legacyCodeOf("", layout.legacy);
+  const tools = layout.tools ?? [];
+  legacyCodeOf("", tools);
   for (const location of layout.legacy)
     if (!snapshot.files.some(({ path }) => legacyCodeOf(path, [location])))
       throw new Error(`Legacy location ${location} matches no existing file; remove its declaration.`);
+  for (const location of tools) {
+    if (!snapshot.files.some(({ path }) => legacyCodeOf(path, [location])))
+      throw new Error(`Tool location ${location} matches no existing file; remove its declaration.`);
+    for (const root of [...roots, specRoot])
+      if (overlaps(location, root))
+        throw new Error(`Tool location ${location} overlaps governed root ${root}.`);
+    for (const legacy of layout.legacy)
+      if (overlaps(location, legacy))
+        throw new Error(`Tool location ${location} overlaps legacy location ${legacy}.`);
+  }
   const findings: LayoutFinding[] = [];
   for (const { path, type } of snapshot.files) {
     const code = rootOf(path, srcRoot) !== undefined;
     const proof = path.startsWith(`${oracleRoot}/`);
     const spec = path.startsWith(`${specRoot}/`);
+    const tool = legacyCodeOf(path, tools);
     const misplaced = type === "test" ? !proof
-      : type === "source" ? !code
+      : type === "source" ? !code && !tool
       : path.endsWith(".md") ? code && !spec
       : false;
     if (!misplaced) continue;
@@ -41,5 +54,27 @@ export function layoutCheck(snapshot: Snapshot): LayoutFinding[] {
       status: "violation", blocking: true, limit: "",
     });
   }
+  if (tools.length > 0) {
+    for (const { from, to } of snapshot.imports) {
+      if (rootOf(from, srcRoot) === undefined || !legacyCodeOf(to, tools)) continue;
+      findings.push({
+        ...finding(
+          "R1",
+          "file-role",
+          from,
+          `Move shared code imported from tooling location ${to} into a governed code root.`,
+          to,
+        ),
+        category: "placed-violation",
+        status: "violation",
+        blocking: true,
+        limit: "",
+      });
+    }
+  }
   return findings.sort(byDebtKey);
+}
+
+function overlaps(a: string, b: string): boolean {
+  return a === b || a.startsWith(`${b}/`) || b.startsWith(`${a}/`);
 }

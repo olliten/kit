@@ -353,11 +353,11 @@
   - Role: derived
   - Zone: core
   - From: {{fact-keys}}, {{invocation-evidence}}, {{verdict}}, {{verdict-reuse}}
-- **layout-check** — findings from comparing file roles with configured target roots and existing legacy locations.
+- **layout-check** — findings from comparing file roles and imports with configured target roots, legacy locations and tool locations.
   - Role: derived
   - Zone: core
   - From: {{finding}}, {{placement-of}}, {{snapshot}}
-- **layout-configuration** — the layout an app opts into: its existing legacy locations.
+- **layout-configuration** — the layout an app opts into: its existing legacy locations and optional repository tool locations.
   - Role: derived
   - Zone: core
   - From: {{config-values}}

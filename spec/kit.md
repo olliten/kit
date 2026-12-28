@@ -56,14 +56,17 @@ its config, and its debt in its own baseline.
   discovery grants no placement or capability permission. · {#proof-discovery-is-configured}
   - Implementation: {{test-roots}}, {{config-values}}
 
-- An app may opt into directory roles with `layout: { legacy: [...] }`. Source and shared proof code
+- An app may opt into directory roles with `layout: { legacy: [...], tools?: [...] }`. Source and shared proof code
   belong in its governed code roots, tests in its proof root, and Markdown in its specification root
   rather than code roots. The proof root is one governed code root; the specification root is separate.
   Other Markdown and non-code assets are not specifications merely by existing in the repository.
   Exact relative legacy files or directories retain their misplaced files as location debt; new location
-  debt fails the ratchet. Missing or malformed legacy locations fail configuration. Legacy locations
-  grant no module placement, capability or executable-entrypoint permission. Without a layout declaration,
-  existing configuration keeps its behavior. · {#directory-roles-are-configured}
+  debt fails the ratchet. Exact relative tool files or directories hold non-test repository tooling and
+  configuration outside governed roots and legacy locations without counting as location debt or legacy
+  size; tests inside them still fail, and any import from a governed code root into a tool location fails
+  as a placed violation. Missing, overlapping or malformed layout locations fail configuration. Neither legacy
+  nor tool locations grant module placement, capability or executable-entrypoint permission. Without a layout
+  declaration, existing configuration keeps its behavior. · {#directory-roles-are-configured}
   - Implementation: {{layout-check}}, {{kit-configuration}}, {{layout-configuration}}, {{legacy-size}}, {{placement-of}}, {{ratchet}}, {{measures}}, {{read-snapshot}}
   - Proof: {{source-fixture}}
 

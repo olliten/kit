@@ -78,30 +78,86 @@ test("old configurations retain behavior until layout adoption", () => {
   expect(layoutCheck(snapshot)).toEqual([]);
 });
 
-test("configuration normalizes only explicit legacy paths", () => {
+test("configuration normalizes explicit legacy and tool paths", () => {
   const declared = configuredKit(DEFAULT_CONFIG, {
     roots: { src: ["implementation/", "proofs/"], oracle: "proofs/", spec: "promises/" },
     layout: { legacy: ["old-tests/", "tools/run.ts", "old-tests/"] },
   });
   expect(declared.layout).toEqual({ legacy: ["old-tests", "tools/run.ts"] });
   expect(declared.srcRoot).toEqual(["implementation", "proofs"]);
+
+  const withTools = configuredKit(DEFAULT_CONFIG, {
+    roots: { src: ["implementation/", "proofs/"], oracle: "proofs/", spec: "promises/" },
+    layout: { legacy: [], tools: ["scripts/", "vitest.config.ts", "scripts/"] },
+  });
+  expect(withTools.layout).toEqual({ legacy: [], tools: ["scripts", "vitest.config.ts"] });
+});
+
+test("layout.tools accepts non-test tooling scripts, forbids tests inside them, and forbids governed code importing them", () => {
+  const toolConfig: Partial<KitConfig> = {
+    ...config,
+    layout: { legacy: [], tools: ["scripts", "vitest.config.ts"] },
+  };
+  const clean = sourceFixture({
+    "implementation/core/readings/answer.ts": "export const answer: number = 42;",
+    "scripts/build.mjs": "import { answer } from '../implementation/core/readings/answer.ts';\nexport const out = answer;",
+    "vitest.config.ts": "export default {};",
+  }, toolConfig);
+  expect(layoutCheck(clean)).toEqual([]);
+  expect(legacySize(clean)).toEqual([]);
+
+  const testInTools = sourceFixture({
+    "scripts/bad.test.ts": "export {};",
+    "vitest.config.ts": "export default {};",
+  }, toolConfig);
+  expect(layoutCheck(testInTools)).toEqual([
+    expect.objectContaining({ path: "scripts/bad.test.ts", category: "placed-violation" }),
+  ]);
+
+  const codeImportsTool = sourceFixture({
+    "implementation/core/readings/answer.ts": "import { helper } from '../../../scripts/helper.mjs';\nexport const answer = helper;",
+    "scripts/helper.mjs": "export const helper = 1;",
+    "vitest.config.ts": "export default {};",
+  }, toolConfig);
+  const importFindings = layoutCheck(codeImportsTool);
+  expect(importFindings).toEqual([
+    expect.objectContaining({
+      path: "implementation/core/readings/answer.ts",
+      debtKey: "R1:file-role:implementation/core/readings/answer.ts:scripts/helper.mjs",
+      category: "placed-violation",
+    }),
+  ]);
+  const baseline = Object.fromEntries(importFindings.map(({ debtKey }) => [debtKey, null]));
+  expect(ratchetFindings(importFindings, baseline, [], [])).toEqual(importFindings);
 });
 
 test.each([
-  null, true, [], {}, { legacy: "old" }, { legacy: [], exempt: true },
+  null, true, [], {}, { legacy: "old" }, { legacy: [], tools: "scripts" }, { legacy: [], exempt: true },
   ...["", ".", "..", "../old", "old/../tools", "./old", "/old", " old", "old ",
-    "old/*", "!old", "old\\tools", "C:/old"].map((path) => ({ legacy: [path] })),
+    "old/*", "!old", "old\\tools", "C:/old"].flatMap((path) => [{ legacy: [path] }, { legacy: [], tools: [path] }]),
 ])("malformed layout %j rejects configuration", (layout) => {
   expect(() => configuredKit(DEFAULT_CONFIG, {
     roots: { src: ["implementation", "proofs"], oracle: "proofs", spec: "promises" }, layout,
   })).toThrow();
 });
 
-test("missing legacy locations and partially governed proof roots fail", () => {
-  const snapshot = sourceFixture({ "implementation/old.ts": "export {};" }, config);
+test("missing or overlapping legacy/tool locations and partially governed proof roots fail", () => {
+  const snapshot = sourceFixture({
+    "implementation/old.ts": "export {};",
+    "scripts/run.mjs": "export {};",
+  }, config);
   expect(() => layoutCheck({ ...snapshot, config: {
     ...snapshot.config, layout: { legacy: ["missing"] },
   } })).toThrow(/matches no existing file/);
+  expect(() => layoutCheck({ ...snapshot, config: {
+    ...snapshot.config, layout: { legacy: [], tools: ["missing"] },
+  } })).toThrow(/matches no existing file/);
+  expect(() => layoutCheck({ ...snapshot, config: {
+    ...snapshot.config, layout: { legacy: [], tools: ["implementation"] },
+  } })).toThrow(/overlaps governed root/);
+  expect(() => layoutCheck({ ...snapshot, config: {
+    ...snapshot.config, layout: { legacy: ["scripts"], tools: ["scripts/run.mjs"] },
+  } })).toThrow(/overlaps legacy location/);
   expect(() => layoutCheck({ ...snapshot, config: { ...snapshot.config, srcRoot: "implementation" } }))
     .toThrow(/proof root/);
   expect(() => layoutCheck({ ...snapshot, config: {
