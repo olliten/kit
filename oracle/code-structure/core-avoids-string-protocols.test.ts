@@ -30,6 +30,11 @@ const FIXTURE: Readonly<Record<string, string>> = {
     "}",
     "",
   ].join("\n"),
+  "src/core/readings/repeat-codec.ts": [
+    "export function encodeWeekly(days: readonly string[]): string { return `weekly:${days.join(',')}`; }",
+    'export function decodeWeekly(raw: string): readonly string[] { return raw.startsWith("weekly:") ? raw.slice(7).split(",") : []; }',
+    "",
+  ].join("\n"),
   "src/shell/readings/shell-codec.ts": [
     "export function makeShell(id: string): string { return `shell-only:${id}`; }",
     'export function isShell(v: string): boolean { return v.startsWith("shell-only:"); }',
@@ -37,7 +42,7 @@ const FIXTURE: Readonly<Record<string, string>> = {
   ].join("\n"),
 };
 
-test("core round-tripped prefixes trigger R4:string-protocol while external parsers, external URI schemes, one-sided prefixes, and shell modules pass", () => {
+test("leaked core string protocols trigger R4:string-protocol while single-file codecs, external parsers, external URI schemes, one-sided prefixes, and shell modules pass", () => {
   expect(isProtocolPrefix("edit-prop:")).toBe(true);
   expect(isProtocolPrefix("ws:switch:")).toBe(true);
   expect(isProtocolPrefix("__add__:")).toBe(true);
@@ -54,6 +59,23 @@ test("core round-tripped prefixes trigger R4:string-protocol while external pars
   ]);
   expect(findings[0]?.fix).toContain("src/core/readings/builder.ts");
   expect(findings[0]?.fix).toContain("discriminated union");
+
+  const leakedWeekly = sourceFixture(
+    {
+      ...FIXTURE,
+      "src/core/readings/weekly-consumer.ts":
+        'export function hasWeekly(raw: string): boolean { return raw.startsWith("weekly:"); }\n',
+    },
+    { cohesion: { stringProtocols: true } },
+  );
+  expect(
+    stringProtocols(leakedWeekly)
+      .filter((item) => item.debtKey.endsWith(":weekly:"))
+      .map((item) => item.debtKey),
+  ).toEqual([
+    "R4:string-protocol:src/core/readings/repeat-codec.ts:weekly:",
+    "R4:string-protocol:src/core/readings/weekly-consumer.ts:weekly:",
+  ]);
 });
 
 test("gate enforces string-protocol only when cohesion.stringProtocols is true, validates boolean config, and registers string-protocols scope", () => {

@@ -79,15 +79,15 @@ compositions wire the others into behaviour.
   - Proof: {{source-fixture}}
 - When the config declares `cohesion: {internalIslands: true}`, private declarations of a placed reading or
   composition outside the proof root — including direct nested named helper functions inside exported functions —
-  keep at most one island. Two private declarations connect when one references the other, they share a private
-  declaration, or they directly reference runtime imports from the same non-primitive local module; pure
-  domain-free private helpers (whose transitive private reach touches no non-primitive local import and no mutable
-  binding) do not bridge otherwise-disconnected domain islands. A component is an island
-  when it directly references at least one non-primitive local runtime module or holds two or more top-level
-  private functions forming a pure helper subsystem. When two or more disconnected islands appear behind a
-  module's exports, each island is a ratcheted obligation keyed by its module and first declaration
-  (`R4:internal-islands`), adopted once under `internal-islands`. Any non-boolean value for
-  `cohesion.internalIslands` is a configuration error. · {#private-helpers-stay-one-domain}
+  keep at most one domain island. Two private declarations connect when one references the other, a nested helper
+  is passed as an argument to another private helper or shares a local closure variable in the same exported
+  function, they share a domain-bearing or mutable private declaration, or they directly reference runtime
+  imports from the same non-primitive local module; pure domain-free private helpers (whose transitive private
+  reach touches no non-primitive local import and no mutable binding) do not bridge otherwise-disconnected domain
+  islands. A component is a domain island when it directly references at least one non-primitive local runtime
+  module. When two or more disconnected domain islands appear behind a module's exports, each island is a ratcheted
+  obligation keyed by its module and first declaration (`R4:internal-islands`), adopted once under
+  `internal-islands`. Any non-boolean value for `cohesion.internalIslands` is a configuration error. · {#private-helpers-stay-one-domain}
   - Implementation: {{internal-islands}}, {{cohesion-recorder}}, {{compiler-facts}}, {{file-facts}}, {{project-facts}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{finding}}
   - Proof: {{source-fixture}}
 - When the config declares `cohesion: {narrow: true}`, placed readings and compositions outside the proof root
@@ -126,12 +126,13 @@ compositions wire the others into behaviour.
   - Implementation: {{reading-forwarders}}, {{cohesion-recorder}}, {{import-recorder}}, {{compiler-facts}}, {{file-facts}}, {{project-facts}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{finding}}
   - Proof: {{source-fixture}}
 - When the config declares `cohesion: {stringProtocols: true}`, placed core modules outside the proof root do not
-  round-trip string-encoded internal protocols: a tag prefix ending in `:` (excluding external URI schemes) that
-  is both constructed in placed core via a template literal or string concatenation and parsed back in placed core
-  with `.startsWith(...)` is a ratcheted obligation keyed by the parsing module and prefix
-  (`R4:string-protocol`), adopted once under `string-protocols`. External format parsers whose prefixes are never
-  built in core and non-core modules are exempt. Any non-boolean value for `cohesion.stringProtocols` is a
-  configuration error. · {#core-avoids-string-protocols}
+  leak string-encoded internal protocols across module boundaries: a tag prefix ending in `:` (excluding external
+  URI schemes) that is constructed in placed core via a template literal or string concatenation and parsed back
+  with `.startsWith(...)` in a different placed core module — or parsed across two or more placed core modules —
+  is a ratcheted obligation keyed by each parsing module and prefix (`R4:string-protocol`), adopted once under
+  `string-protocols`. Single-file boundary codecs that keep both encoding and decoding in one module, external
+  format parsers whose prefixes are never built in core, and non-core modules are exempt. Any non-boolean value
+  for `cohesion.stringProtocols` is a configuration error. · {#core-avoids-string-protocols}
   - Implementation: {{string-protocols}}, {{cohesion-recorder}}, {{compiler-facts}}, {{file-facts}}, {{project-facts}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{finding}}
   - Proof: {{source-fixture}}
 

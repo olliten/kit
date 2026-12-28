@@ -18,7 +18,7 @@ export const digest =(value                                        )         => 
                                                             
  
 
-const KEY_VERSION = 8;
+const KEY_VERSION = 9;
 
 export function projectKey(inputs               )         {
   const sorted = (entries                                        ) =>

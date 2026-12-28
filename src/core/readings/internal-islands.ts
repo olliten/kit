@@ -147,7 +147,7 @@ export function internalIslands(snapshot: Snapshot): InternalIslandsFinding[] {
 
     const components = new Map<
       string,
-      { names: string[]; domainImports: Set<string>; topLevelFunctions: number }
+      { names: string[]; domainImports: Set<string> }
     >();
     for (const name of parent.keys()) {
       const node = nodes.get(name);
@@ -156,16 +156,14 @@ export function internalIslands(snapshot: Snapshot): InternalIslandsFinding[] {
       const entry = components.get(root) ?? {
         names: [],
         domainImports: new Set<string>(),
-        topLevelFunctions: 0,
       };
       entry.names.push(node.name);
-      if (node.nested !== true && node.kind === "function") entry.topLevelFunctions += 1;
       for (const imp of node.imports) if (isNonPrimitiveTarget(imp)) entry.domainImports.add(imp);
       components.set(root, entry);
     }
 
     const islands = [...components.values()]
-      .filter((comp) => comp.domainImports.size > 0 || comp.topLevelFunctions >= 2)
+      .filter((comp) => comp.domainImports.size > 0)
       .map((comp) => ({
         names: [...comp.names].sort(),
         imports: [...comp.domainImports].sort(),
@@ -175,10 +173,7 @@ export function internalIslands(snapshot: Snapshot): InternalIslandsFinding[] {
     if (islands.length < 2) continue;
     for (const island of islands) {
       const first = island.names[0] ?? "";
-      const detail =
-        island.imports.length > 0
-          ? `domain island (${island.imports.join(", ")})`
-          : "pure helper subsystem";
+      const detail = `domain island (${island.imports.join(", ")})`;
       findings.push({
         ...finding(
           "R4",

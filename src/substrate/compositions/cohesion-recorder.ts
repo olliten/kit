@@ -564,6 +564,7 @@ export function cohesionRecorder(
               : undefined;
           if (body !== undefined) {
             const nestedMap = new Map<ts.Symbol, string>();
+            const localVars = new Set<ts.Symbol>();
             const nestedDecls: { readonly name: string; readonly node: ts.Node; readonly start: number; readonly end: number }[] = [];
             for (const stmt of body.statements) {
               if (ts.isFunctionDeclaration(stmt) && stmt.name !== undefined) {
@@ -575,19 +576,68 @@ export function cohesionRecorder(
                 }
               } else if (ts.isVariableStatement(stmt)) {
                 for (const decl of stmt.declarationList.declarations) {
-                  if (!ts.isIdentifier(decl.name) || decl.initializer === undefined) continue;
-                  const init = unwrapExpr(decl.initializer);
-                  if (!ts.isArrowFunction(init) && !ts.isFunctionExpression(init)) continue;
+                  if (!ts.isIdentifier(decl.name)) continue;
                   const sym = checker.getSymbolAtLocation(decl.name);
                   if (sym === undefined) continue;
-                  const full = `${entry.name}.${decl.name.text}`;
-                  nestedMap.set(sym, full);
-                  nestedDecls.push({ name: full, node: decl, start: decl.getStart(sf), end: decl.getEnd() });
+                  const init = decl.initializer === undefined ? undefined : unwrapExpr(decl.initializer);
+                  if (init !== undefined && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))) {
+                    const full = `${entry.name}.${decl.name.text}`;
+                    nestedMap.set(sym, full);
+                    nestedDecls.push({ name: full, node: decl, start: decl.getStart(sf), end: decl.getEnd() });
+                  } else {
+                    localVars.add(sym);
+                  }
                 }
               }
             }
+            const argLinks = new Map<string, Set<string>>();
+            if (nestedDecls.length > 0) {
+              const walkBodyCalls = (node: ts.Node): void => {
+                if (ts.isCallExpression(node)) {
+                  const calleeExpr = unwrapExpr(node.expression);
+                  if (ts.isIdentifier(calleeExpr)) {
+                    const calleeSym = checker.getSymbolAtLocation(calleeExpr);
+                    if (calleeSym !== undefined) {
+                      const nestedTarget = nestedMap.get(calleeSym);
+                      const topRef = declMap.get(calleeSym);
+                      const target =
+                        nestedTarget !== undefined
+                          ? nestedTarget
+                          : topRef !== undefined &&
+                              !exportedValues.has(topRef) &&
+                              !namespaceObjects.has(topRef) &&
+                              entries.get(topRef)?.kind !== "type"
+                            ? topRef
+                            : undefined;
+                      if (target !== undefined) {
+                        for (const arg of node.arguments) {
+                          const argExpr = unwrapExpr(arg);
+                          if (!ts.isIdentifier(argExpr)) continue;
+                          const argSym = checker.getSymbolAtLocation(argExpr);
+                          const argNested = argSym === undefined ? undefined : nestedMap.get(argSym);
+                          if (argNested !== undefined && argNested !== target) {
+                            const set = argLinks.get(argNested) ?? new Set<string>();
+                            set.add(target);
+                            argLinks.set(argNested, set);
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+                ts.forEachChild(node, walkBodyCalls);
+              };
+              walkBodyCalls(body);
+            }
+            const nestedByLocalVar = new Map<ts.Symbol, string[]>();
+            const pendingNested: {
+              readonly name: string;
+              readonly calls: Set<string>;
+              readonly imports: Set<string>;
+              readonly externalEffect: boolean;
+            }[] = [];
             for (const nested of nestedDecls) {
-              const nCalls = new Set<string>();
+              const nCalls = new Set<string>(argLinks.get(nested.name) ?? []);
               const nImports = new Set<string>();
               let nExternal = authPos.some((pos) => pos >= nested.start && pos < nested.end);
               const walkNested = (node: ts.Node): void => {
@@ -605,6 +655,10 @@ export function cohesionRecorder(
                       entries.get(topRef)?.kind !== "type"
                     ) {
                       nCalls.add(topRef);
+                    } else if (localVars.has(symbol)) {
+                      const users = nestedByLocalVar.get(symbol) ?? [];
+                      if (!users.includes(nested.name)) users.push(nested.name);
+                      nestedByLocalVar.set(symbol, users);
                     } else if (!isInTypePosition(node)) {
                       const imp = importBindings.get(symbol);
                       if (imp !== undefined) {
@@ -617,14 +671,24 @@ export function cohesionRecorder(
                 ts.forEachChild(node, walkNested);
               };
               walkNested(nested.node);
+              pendingNested.push({ name: nested.name, calls: nCalls, imports: nImports, externalEffect: nExternal });
+            }
+            const nestedByName = new Map(pendingNested.map((item) => [item.name, item] as const));
+            for (const users of nestedByLocalVar.values()) {
+              const [first, ...rest] = users;
+              if (first === undefined) continue;
+              const firstItem = nestedByName.get(first);
+              for (const other of rest) firstItem?.calls.add(other);
+            }
+            for (const item of pendingNested) {
               internalNodes.push({
                 file: path,
-                name: nested.name,
+                name: item.name,
                 kind: "function",
                 nested: true,
-                calls: [...nCalls].sort(),
-                imports: [...nImports].sort(),
-                ...(nExternal ? { externalEffect: true as const } : {}),
+                calls: [...item.calls].sort(),
+                imports: [...item.imports].sort(),
+                ...(item.externalEffect ? { externalEffect: true as const } : {}),
               });
             }
           }
