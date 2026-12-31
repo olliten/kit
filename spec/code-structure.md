@@ -171,7 +171,10 @@ compositions wire the others into behaviour.
   runtime import or re-export inherits it, a reading can't import even its contract type, and the core
   hosts no external adapter. In an explicit root set, a registration names the root-qualified module
   identity rather than choosing a default root. A contract grants no host global: the window object reached
-  through a global needs a declared global, whatever types the contract names
+  through a global needs a declared global, whatever types the contract names. Raw `clock` sampling includes
+  `Date.now()`, zero-argument `new Date()`, `Date.prototype.getTimezoneOffset()`, and calling or constructing
+  `Intl.DateTimeFormat` without an options argument whose type requires a non-optional `string` `timeZone`;
+  `Intl.DateTimeFormat` with an explicit `string` `timeZone` stays pure
   ({{registration-check}}, {{authority-graph}}, {{access-authority}}, {{global-authority}}, {{import-authority}}, {{zone-authority-check}}, {{compiler-facts}}, {{default-config}}, {{authority-recorder}}, {{contract-recorder}}, {{contract-reading}}). · {#adapters-create-authority}
   - Implementation: {{package-contract}}, {{construction-check}}, {{dependency-check}}, {{zone-permission}}, {{capability-context}}, {{finding}}, {{import-recorder}}, {{fact-walk}}, {{compiler}}
   - Proof: {{recorded-imports}}, {{recorded-authority}}, {{recorded-contracts}}, {{project-snapshot}}, {{source-loader}}

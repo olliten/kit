@@ -49,6 +49,55 @@ export function authorityRecorder(
     bases: [],
     windowOnly: true,
   });
+  const isStrictString = (type: ts.Type): boolean => {
+    if ((type.flags & (ts.TypeFlags.Any | ts.TypeFlags.Unknown | ts.TypeFlags.Never)) !== 0) return false;
+    if (type.isUnion()) return type.types.length > 0 && type.types.every(isStrictString);
+    return (type.flags & (ts.TypeFlags.String | ts.TypeFlags.StringLiteral | ts.TypeFlags.TemplateLiteral)) !== 0;
+  };
+  const hasRequiredStringTimeZone = (args: ts.NodeArray<ts.Expression> | undefined): boolean => {
+    if (args === undefined || args.length < 2) return false;
+    if (args.slice(0, 2).some(ts.isSpreadElement)) return false;
+    const optionArg = args[1];
+    if (optionArg === undefined) return false;
+    const memberHasTimeZone = (type: ts.Type): boolean => {
+      if (
+        (type.flags &
+          (ts.TypeFlags.Any |
+            ts.TypeFlags.Unknown |
+            ts.TypeFlags.Undefined |
+            ts.TypeFlags.Null |
+            ts.TypeFlags.Void |
+            ts.TypeFlags.Never)) !==
+        0
+      )
+        return false;
+      const prop = type.getProperty("timeZone");
+      if (prop === undefined || (prop.flags & ts.SymbolFlags.Optional) !== 0) return false;
+      return isStrictString(checker.getTypeOfSymbolAtLocation(prop, optionArg));
+    };
+    const optType = checker.getTypeAtLocation(optionArg);
+    return optType.isUnion()
+      ? optType.types.length > 0 && optType.types.every(memberHasTimeZone)
+      : memberHasTimeZone(optType);
+  };
+  const isDateTimeFormatConstructor = (expr: ts.Expression): boolean => {
+    if (ts.isPropertyAccessExpression(expr) && globalName(expr.expression) === "Intl" && expr.name.text === "DateTimeFormat")
+      return true;
+    const type = checker.getTypeAtLocation(expr);
+    const symbol = type.symbol ?? type.aliasSymbol;
+    return (
+      symbol?.name === "DateTimeFormatConstructor" &&
+      (symbol.declarations?.some((decl) => decl.getSourceFile().isDeclarationFile) ?? false)
+    );
+  };
+  const isDateTimezoneOffset = (expr: ts.PropertyAccessExpression): boolean => {
+    if (expr.name.text !== "getTimezoneOffset") return false;
+    const receiver = checker.getTypeAtLocation(expr.expression);
+    const checkDate = (type: ts.Type): boolean =>
+      type.symbol?.name === "Date" &&
+      (type.symbol.declarations?.some((decl) => decl.getSourceFile().isDeclarationFile) ?? false);
+    return receiver.isUnion() ? receiver.types.some(checkDate) : checkDate(receiver);
+  };
   return {
     parameters,
     accesses,
@@ -89,10 +138,13 @@ export function authorityRecorder(
           access(node, "dynamic");
         const raw = rawAccess(node.expression);
         if (raw !== null) access(node, raw);
+        if (isDateTimeFormatConstructor(node.expression) && !hasRequiredStringTimeZone(node.arguments))
+          access(node, "clock");
       }
       if (ts.isPropertyAccessExpression(node)) {
         const raw = runtime ? rawAccess(node) : null;
         if (raw !== null) access(node, raw);
+        if (runtime && isDateTimezoneOffset(node)) access(node, "clock");
       }
       const isReactEventDataRead = (expr: ts.PropertyAccessExpression, member: ts.Symbol): boolean => {
         if (!/\.[jt]sx$/.test(sf.fileName) || nativeMember(member)) return false;
@@ -158,7 +210,12 @@ export function authorityRecorder(
       if (ts.isNewExpression(node)) {
         const name = globalName(node.expression);
         const kind =
-          name === "Date" && (node.arguments?.length ?? 0) === 0 ? "clock" : name === "Function" ? "dynamic" : null;
+          (name === "Date" && (node.arguments?.length ?? 0) === 0) ||
+          (isDateTimeFormatConstructor(node.expression) && !hasRequiredStringTimeZone(node.arguments))
+            ? "clock"
+            : name === "Function"
+              ? "dynamic"
+              : null;
         if (kind !== null) access(node, kind);
       }
       if (

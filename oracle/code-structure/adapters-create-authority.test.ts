@@ -284,3 +284,42 @@ test.each(["adapters", "compositions"])(
     );
   },
 );
+
+test.each([
+  ["zero-arg Intl.DateTimeFormat call", "export function tz(): string { return Intl.DateTimeFormat().resolvedOptions().timeZone; }\n"],
+  ["zero-arg new Intl.DateTimeFormat", "export function tz(): string { return new Intl.DateTimeFormat().resolvedOptions().timeZone; }\n"],
+  ["locale-only Intl.DateTimeFormat", 'export function tz(): string { return new Intl.DateTimeFormat("en-US").resolvedOptions().timeZone; }\n'],
+  ["options object missing timeZone", 'export function tz(): string { return new Intl.DateTimeFormat("en-US", { hour: "2-digit" }).format(new Date(0)); }\n'],
+  ["optional timeZone property", 'export function tz(timeZone?: string): string { return new Intl.DateTimeFormat("en-US", { timeZone }).format(new Date(0)); }\n'],
+  ["aliased Intl.DateTimeFormat constructor", "export function tz(): string { const DTF = Intl.DateTimeFormat; return DTF().resolvedOptions().timeZone; }\n"],
+  ["Date.prototype.getTimezoneOffset", "export function offset(ms: number): number { return new Date(ms).getTimezoneOffset(); }\n"],
+])("ambient OS timezone access via %s requires a registered clock adapter", (_, source) => {
+  const path = "src/core/readings/local-time.ts";
+  const { result } = inspect({ [path]: source });
+  expect(result.findings.filter((row) => row.path === path)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({
+        debtKey: `R1:raw-primitive:${path}:clock`,
+        blocking: true,
+      }),
+    ]),
+  );
+});
+
+test("Intl.DateTimeFormat with an explicit required string timeZone stays pure, and a clock adapter may read ambient timezone", () => {
+  const purePath = "src/core/readings/time-format.ts";
+  const { result } = inspect({
+    [purePath]: [
+      "export type TimeFormatOptions = Readonly<Intl.DateTimeFormatOptions> & { readonly timeZone: string };",
+      'export function format(ms: number, options: TimeFormatOptions): string { return new Intl.DateTimeFormat("en-GB", options).format(new Date(ms)); }',
+      'export function canonical(timeZone: string): string { return new Intl.DateTimeFormat("en-US", { timeZone }).resolvedOptions().timeZone; }',
+      "",
+    ].join("\n"),
+    "src/substrate/adapters/clock.ts":
+      "export interface Clock { now(): number; sample(): number; timeZone(): string; }\n" +
+      "export const clock: Clock = { now: () => Date.now(), sample: () => new Date(0).getTimezoneOffset(), timeZone: () => Intl.DateTimeFormat().resolvedOptions().timeZone };\n",
+  });
+  expect(result.findings.filter((row) => row.path === purePath)).toEqual([]);
+  expect(result.findings.filter((row) => row.path === "src/substrate/adapters/clock.ts")).toEqual([]);
+});
+
