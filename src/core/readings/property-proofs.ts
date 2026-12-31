@@ -50,6 +50,8 @@ export function propertyProofs(snapshot: Snapshot): PropertyProofFinding[] {
         fix = "Prove this claim with a fast-check property (`fc.assert(fc.property(...))`) rather than an example-only unit test.";
       } else if (entry.trivialArbitrary) {
         fix = "Quantify this property over a non-trivial arbitrary or roster table rather than a single constant.";
+      } else if (entry.unusedArbitrary === true) {
+        fix = "Use every generated arbitrary parameter in the property body instead of omitting or discarding it.";
       } else if (entry.singleRun) {
         fix = "Keep `numRuns` at least 2 so the property exercises multiple generated cases.";
       }

@@ -205,6 +205,7 @@ export interface CompilerFacts {
       readonly hasAssert: boolean;
       readonly trivialArbitrary: boolean;
       readonly singleRun: boolean;
+      readonly unusedArbitrary?: boolean;
     }[];
     readonly portTypes?: readonly { readonly file: string; readonly name: string }[];
     readonly parameterConstants?: readonly ParameterConstantFact[];

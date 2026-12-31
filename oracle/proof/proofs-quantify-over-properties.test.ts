@@ -49,19 +49,26 @@ test("config parses proofs.mode as property and rejects unsupported values", () 
   ).toThrow(/proofs\.mode/);
 });
 
-test("flags example-only, constant-only, and single-run tests while accepting real properties", () => {
+test("flags example-only, constant-only, unused-arbitrary, and single-run tests while accepting real properties", () => {
   const path = "oracle/app/works.test.ts";
   const files = {
     [path]: [
       'import fc from "fast-check";',
       'import { it } from "vitest";',
       "const ROSTER = [1, 2] as const;",
+      "const checkValue = (x: unknown): boolean => x !== undefined;",
       'it("example only", () => { const x = 1; void x; });',
-      'it("constant gaming", () => { fc.assert(fc.property(fc.constant(1), (x) => { void x; })); });',
-      'it("single constantFrom", () => { fc.assert(fc.property(fc.constantFrom(1), (x) => { void x; })); });',
-      'it("single run", () => { fc.assert(fc.property(fc.integer(), (x) => { void x; }), { numRuns: 1 }); });',
-      'it("real property", () => { fc.assert(fc.property(fc.integer(), (x) => { void x; })); });',
-      'it("table property", () => { fc.assert(fc.property(fc.constantFrom(...ROSTER), (x) => { void x; })); });',
+      'it("constant gaming", () => { fc.assert(fc.property(fc.constant(1), (x) => x === 1)); });',
+      'it("single constantFrom", () => { fc.assert(fc.property(fc.constantFrom(1), (x) => x === 1)); });',
+      'it("single run", () => { fc.assert(fc.property(fc.integer(), (x) => x === x), { numRuns: 1 }); });',
+      'it("omitted param", () => { fc.assert(fc.property(fc.integer(), () => true)); });',
+      'it("unused second param", () => { fc.assert(fc.property(fc.integer(), fc.integer(), (a, _b) => a === a)); });',
+      'it("void discard", () => { fc.assert(fc.property(fc.integer(), (x) => { void x; return true; })); });',
+      'it("shadowed param", () => { fc.assert(fc.property(fc.integer(), (x) => { const inner = (x: number) => x + 1; return inner(1) === 2; })); });',
+      'it("real property", () => { fc.assert(fc.property(fc.integer(), (x) => x === x)); });',
+      'it("table property", () => { fc.assert(fc.property(fc.constantFrom(...ROSTER), (x) => ({ x }).x === x)); });',
+      'it("rest property", () => { fc.assert(fc.property(fc.integer(), fc.integer(), (...args) => args.length === 2)); });',
+      'it("fn ref property", () => { fc.assert(fc.property(fc.integer(), checkValue)); });',
       "",
     ].join("\n"),
   };
@@ -69,8 +76,12 @@ test("flags example-only, constant-only, and single-run tests while accepting re
   expect(exampleKeys(files, { proofs: { mode: "property" } })).toEqual([
     `R4:example-test:${path}:constant%20gaming`,
     `R4:example-test:${path}:example%20only`,
+    `R4:example-test:${path}:omitted%20param`,
+    `R4:example-test:${path}:shadowed%20param`,
     `R4:example-test:${path}:single%20constantFrom`,
     `R4:example-test:${path}:single%20run`,
+    `R4:example-test:${path}:unused%20second%20param`,
+    `R4:example-test:${path}:void%20discard`,
   ]);
 });
 
