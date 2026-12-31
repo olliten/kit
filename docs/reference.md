@@ -62,6 +62,7 @@ Kit exposes a single binary (`npx kit <command>`) that auto-detects `kit/config.
 - `npx kit check [--tighten] [--report] [--summary] [--fresh]` — runs the structural gate against the baseline.
 - `npx kit status` — shorthand for `kit check --summary`: prints findings grouped by rule and top offending files.
 - `npx kit verify [--fresh] [--plan] [--defer-group <id>] [--no-share]` — runs configured checks and tests with live progress and read-observation reuse.
+- `npx kit mutate <file>... [--dry-run] [--json] [--limit <n>] [--max-tests <k>]` — verdict-indexed branch mutation testing against held passes, reporting surviving or uncovered branches.
 - `npx kit refs <path> [--hook]` — lists every spec claim and test naming a module.
 - `npx kit generate` — renders `generated` claim-table modules and `stripped` JS twins.
 - `npx kit consumers <dir>...` — runs this Kit against downstream app checkouts.

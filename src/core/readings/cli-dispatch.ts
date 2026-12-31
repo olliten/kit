@@ -39,6 +39,11 @@ const COMMANDS: Readonly<
     export: "runVerify",
     localDefaults: "config",
   },
+  mutate: {
+    module: "src/substrate/compositions/mutate-run.ts",
+    export: "mutateRun",
+    localDefaults: "config",
+  },
   refs: {
     module: "src/substrate/compositions/refs-run.ts",
     export: "runRefs",
@@ -67,6 +72,7 @@ const HELP_TEXT = [
   "  check [flags]        Run structural checks (--tighten, --report, --summary, --fresh)",
   "  status [flags]       Print readable summary of findings by rule and top files",
   "  verify [flags]       Run configured checks and tests with coverage reuse",
+  "  mutate <file>...     Run verdict-indexed branch mutation testing on target files",
   "  refs <path>          List spec claims and proofs naming a module (--hook for read hooks)",
   "  generate             Render generated claim-table modules and stripped JS twins",
   "  proof [flags]        Run Vitest proof runner directly",

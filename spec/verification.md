@@ -276,3 +276,16 @@ so a later gate runs only what an edit can have changed.
   published. A reading removes the clone's copies of every other ref beside the two it reads. `--plan` reads and does not publish, and `--fresh` and `--no-share` neither read nor publish. · {#passes-are-shared-through-refs}
   - Implementation: {{pass-sharing}}, {{shared-passes}}, {{git-refs}}, {{calendar}}, {{verify-run}}, {{evidence-store}}, {{toolchain}}, {{verification-configuration}}, {{stopwatch}}
   - Proof: {{temporary-project}}
+- `kit mutate <file>...` tests whether each branch in the named TypeScript source files has observable meaning
+  in the app's proofs. For each `if` condition, conditional expression, logical `&&`/`||`, and nullish coalescing
+  `??` branch, it selects held passing test verdicts from the evidence store whose recorded branch hits cover that
+  line (falling back to tests whose recorded runs executed the file), ordered by distinct branch arms hit on that
+  line, then total branches hit in the file, then fastest runtime, runs them while applying one mutation at a time
+  and always restoring the original file, stops at the first failing test (`killed`),
+  and reports every surviving or uncovered branch. `--dry-run` plans mutants and candidate tests without modifying
+  files or running tests; `--json` prints structured results; `--limit <n>` caps mutants per run and
+  `--max-tests <k>` caps candidate tests per mutant. Exits 0 when every tested mutant is killed (or on `--dry-run`),
+  1 when any mutant survives or is uncovered, and 2 on usage or config error. · {#mutations-prove-branch-meaning}
+  - Implementation: {{mutation}}, {{mutation-plan}}, {{mutate-run}}, {{verdict-reuse}}, {{verification-configuration}}, {{kit-configuration}}, {{evidence-store}}, {{processes}}, {{text-files}}, {{toolchain}}, {{stopwatch}}, {{coverage-provider}}
+  - Proof: {{temporary-project}}
+

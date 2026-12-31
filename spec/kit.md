@@ -124,7 +124,7 @@ its config, and its debt in its own baseline.
   its own. · {#paths-from-the-caller}
   - Implementation: {{check-paths}}, {{config-values}}, {{source-loader}}
   - Proof: {{authored-example}}, {{temporary-project}}, {{processes}}, {{text-files}}, {{module-doubles}}
-- The unified `kit` CLI dispatches `check`, `status`, `init`, `verify`, `refs`, `generate`, `proof`, `consumers`,
+- The unified `kit` CLI dispatches `check`, `status`, `init`, `verify`, `mutate`, `refs`, `generate`, `proof`, `consumers`,
   and `help` from one binary, auto-defaulting `--root .`, `--config kit/config.md` and `--baseline kit/debt/legacy`
   when run in a directory holding `kit/config.md` and those flags are omitted; `status` runs `check --summary`, and
   unknown commands answer with exit code 2. · {#cli-dispatches-subcommands}

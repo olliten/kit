@@ -74,6 +74,10 @@
   - Role: fact
   - Zone: core
   - Of: []
+- **mutation** — a branch mutation site in a source file, its verdict-indexed candidate tests, its run outcome and the run's report.
+  - Role: fact
+  - Zone: core
+  - Of: []
 - **program-scope** — what every fact reader over one compiler program shares: the program, its checker, the checked sources and the app-relative path of a file.
   - Role: fact
   - Zone: substrate
@@ -389,6 +393,10 @@
   - Role: derived
   - Zone: core
   - From: {{snapshot}}, {{finding}}, {{placement-of}}
+- **mutation-plan** — argument parsing, verdict-indexed candidate test ordering, mutant splicing, command rendering and report formatting for `kit mutate`.
+  - Role: derived
+  - Zone: core
+  - From: {{config-values}}, {{default-config}}, {{mutation}}, {{verdict}}, {{verification-configuration}}
 - **name-check** — the check of unique global term definitions and retired words in names, prose and comments.
   - Role: derived
   - Zone: core
@@ -756,6 +764,10 @@
   - Role: composition
   - Zone: core
   - Of: {{config-schema}}, {{config-values}}, {{default-config}}, {{generated-check}}, {{layout-configuration}}, {{legacy-zone-configuration}}, {{limit-configuration}}, {{measure-ceilings}}, {{pending-claims}}, {{refinement-configuration}}, {{rule-switch}}, {{verification-configuration}}
+- **mutate-run** — the command that extracts branch mutations from target TypeScript files, loads held verdicts from the evidence store, runs the fastest matching tests against each mutation while restoring the file, and prints the mutation report.
+  - Role: composition
+  - Zone: substrate
+  - Of: {{command}}, {{coverage-provider}}, {{default-config}}, {{evidence-store}}, {{fact-keys}}, {{kit-configuration}}, {{mutation}}, {{mutation-plan}}, {{processes}}, {{stopwatch}}, {{text-files}}, {{toolchain}}, {{verdict-reuse}}, {{verification-configuration}}
 - **native-reading** — the reading of the host authority a type or member reaches: its native root, its bases, and whether only a window host has it.
   - Role: composition
   - Zone: substrate

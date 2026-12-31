@@ -42,6 +42,12 @@ test("cliDispatch routes every subcommand, auto-defaults local kit/config.md pat
     export: "runVerify",
     args: ["--root", ".", "--config", "kit/config.md", "--plan"],
   });
+  expect(cliDispatch(["mutate", "src/foo.ts", "--dry-run"], true)).toEqual({
+    kind: "run",
+    module: "src/substrate/compositions/mutate-run.ts",
+    export: "mutateRun",
+    args: ["--root", ".", "--config", "kit/config.md", "src/foo.ts", "--dry-run"],
+  });
   expect(cliDispatch(["init"], true)).toEqual({
     kind: "run",
     module: "src/substrate/compositions/init-run.ts",
