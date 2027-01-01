@@ -110,6 +110,17 @@ test("mutationPlan prioritizes exact branch-line hits fastest-first, falls back 
       },
     },
     {
+      test: "oracle/app/fast-focused.test.ts",
+      group,
+      verdict: {
+        check: "test:oracle/app/fast-focused.test.ts",
+        seconds: 0.8,
+        states: {},
+        ran: { [file]: ["f@1"] },
+        branches: { [file]: { hit: ["1:0:0", "1:0:1"], missed: [] } },
+      },
+    },
+    {
       test: "oracle/app/miss-line.test.ts",
       group,
       verdict: {
@@ -122,8 +133,9 @@ test("mutationPlan prioritizes exact branch-line hits fastest-first, falls back 
     },
   ];
 
-  const planned = mutationPlan(mutants, verdicts, 1);
+  const planned = mutationPlan(mutants, verdicts, 2);
   expect(planned[0]?.tests).toEqual([
+    { test: "oracle/app/fast-focused.test.ts", seconds: 0.8, matchedBy: "branch-line", lineArms: 2, fileBranches: 2 },
     { test: "oracle/app/slow.test.ts", seconds: 4.0, matchedBy: "branch-line", lineArms: 2, fileBranches: 2 },
   ]);
   expect(planned[1]?.tests).toEqual([

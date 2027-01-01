@@ -96,8 +96,8 @@ export function parseMutateArgs(args: readonly string[], engineRoot: string, cwd
 function byPriority(a: MutantCandidateTest, b: MutantCandidateTest): number {
   return (
     b.lineArms - a.lineArms ||
-    b.fileBranches - a.fileBranches ||
     a.seconds - b.seconds ||
+    a.fileBranches - b.fileBranches ||
     (a.test < b.test ? -1 : a.test > b.test ? 1 : 0)
   );
 }
