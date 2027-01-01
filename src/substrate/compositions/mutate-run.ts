@@ -206,14 +206,28 @@ export async function mutateRun({ engineRoot, args, cwd }: CommandRequest): Prom
       processes.progress(`mutate: [${i + 1}/${targets.length}] ${mutant.file}:${mutant.line} (${mutant.kind})`);
       try {
         textFiles.write(abs, applyMutant(original, mutant));
-        for (const candidate of tests) {
-          const group = groupByTest.get(candidate.test);
-          if (group === undefined) continue;
-          testedCount += 1;
-          const cmd = mutationCommand(group, candidate.test, scratchDir, coverageProvider.location);
+        for (let at = 0; at < tests.length; ) {
+          const first = tests[at];
+          const group = first === undefined ? undefined : groupByTest.get(first.test);
+          if (first === undefined || group === undefined) {
+            at += 1;
+            continue;
+          }
+          const batch: string[] = [first.test];
+          at += 1;
+          if (group.command.includes("{tests}")) {
+            while (at < tests.length && groupByTest.get(tests[at]?.test ?? "") === group) {
+              const next = tests[at];
+              if (next !== undefined) batch.push(next.test);
+              at += 1;
+            }
+          }
+          testedCount += batch.length;
+          const cmd = mutationCommand(group, batch, scratchDir, coverageProvider.location);
           const [result] = await processes.shells([{ line: cmd, env: {} }], parsed.root);
           if (result !== undefined && result.status !== 0) {
-            killedBy = candidate.test;
+            const output = `${result.stdout}\n${result.stderr}`;
+            killedBy = batch.find((test) => output.includes(test)) ?? batch[0];
             break;
           }
         }

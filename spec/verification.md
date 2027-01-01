@@ -281,7 +281,8 @@ so a later gate runs only what an edit can have changed.
   in the app's proofs. For each `if` condition, conditional expression, logical `&&`/`||`, and nullish coalescing
   `??` branch, it selects held passing test verdicts from the evidence store whose recorded branch hits cover that
   line (falling back to tests whose recorded runs executed the file), ordered by distinct branch arms hit on that
-  line, then total branches hit in the file, then fastest runtime, runs them while applying one mutation at a time
+  line, then fastest runtime, then fewest branches hit in the file, runs them (stripping Vitest `--coverage.*`
+  flags and batching `{tests}` groups with `--bail=1`) while applying one mutation at a time
   and always restoring the original file, stops at the first failing test (`killed`),
   and reports every surviving or uncovered branch. `--dry-run` plans mutants and candidate tests without modifying
   files or running tests; `--json` prints structured results; `--limit <n>` caps mutants per run and

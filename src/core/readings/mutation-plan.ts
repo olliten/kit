@@ -165,10 +165,20 @@ export function applyMutant(source: string, mutant: BranchMutant): string {
   return source.slice(0, mutant.start) + mutant.replacement + source.slice(mutant.end);
 }
 
-export function mutationCommand(group: TestGroup, test: string, scratchDir: string, providerPath: string): string {
-  return testLine(group.command, test, group.contexts)
+const COVERAGE_FLAG = /\s+--coverage(?:\.[\w-]+)?(?:=\S+)?/g;
+
+export function mutationCommand(
+  group: TestGroup,
+  tests: string | readonly string[],
+  scratchDir: string,
+  providerPath: string,
+): string {
+  const list = typeof tests === "string" ? [tests] : tests;
+  const raw = testLine(group.command, list.join(" "), group.contexts)
     .replaceAll("{dir}", scratchDir)
     .replaceAll("{provider}", providerPath);
+  const stripped = raw.replace(COVERAGE_FLAG, "");
+  return stripped !== raw && list.length > 1 ? `${stripped} --bail=1` : stripped;
 }
 
 export function summarizeMutations(
