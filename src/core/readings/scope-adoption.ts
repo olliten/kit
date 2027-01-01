@@ -18,6 +18,10 @@ export const ADOPTABLE_SCOPES = [
   "reading-fanout",
   "reading-forwarders",
   "string-protocols",
+  "shell-string-protocols",
+  "parse-at-boundary",
+  "discriminated-states",
+  "duplicate-helpers",
   "ungoverned-function",
   "ungoverned-branch",
   "port-boundary",
@@ -42,6 +46,10 @@ export function scopeOf(key: string, config: KitConfig): string | undefined {
   if (rule === "R4" && check === "reading-fanout") return "reading-fanout";
   if (rule === "R4" && check === "reading-forwarder") return "reading-forwarders";
   if (rule === "R4" && check === "string-protocol") return "string-protocols";
+  if (rule === "R4" && check === "shell-string-protocol") return "shell-string-protocols";
+  if (rule === "R1" && check === "unparsed-core-edge") return "parse-at-boundary";
+  if (rule === "R4" && check === "flat-tagged-bag") return "discriminated-states";
+  if (rule === "R4" && check === "duplicate-helper") return "duplicate-helpers";
   if (rule === "R4" && check === "ungoverned-function") return "ungoverned-function";
   if (rule === "R4" && check === "ungoverned-branch") return "ungoverned-branch";
   if (rule === "R4" && (check === "port-boundary" || check === "spec-internal-type")) return "port-boundary";
@@ -82,6 +90,10 @@ export function enforcedScopes(
         (scope !== "reading-fanout" || config.cohesion?.readingFanOut !== undefined) &&
         (scope !== "reading-forwarders" || config.cohesion?.readingForwarders === true) &&
         (scope !== "string-protocols" || config.cohesion?.stringProtocols === true) &&
+        (scope !== "shell-string-protocols" || config.cohesion?.shellStringProtocols === true) &&
+        (scope !== "parse-at-boundary" || config.cohesion?.parseAtBoundary === true) &&
+        (scope !== "discriminated-states" || config.cohesion?.discriminatedStates === true) &&
+        (scope !== "duplicate-helpers" || config.cohesion?.duplicateHelpers === true) &&
         (scope !== "strict-compositions" || config.compositions?.mode === "strict") &&
         (scope !== "pure-composition-helpers" || config.compositions?.mode === "strict") &&
         (scope !== "ungoverned-function" ||

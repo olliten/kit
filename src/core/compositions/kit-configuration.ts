@@ -149,7 +149,7 @@ function configuredProofs(declared: unknown): NonNullable<KitConfig["proofs"]> {
 
 function configuredCohesion(declared: unknown): NonNullable<KitConfig["cohesion"]> {
   if (!isRecord(declared))
-    throw new Error("Declare cohesion as a mapping of options (importGroups, internalIslands, narrow, singleTopic, readingFanOut, readingForwarders, stringProtocols).");
+    throw new Error("Declare cohesion as a mapping of options (importGroups, internalIslands, narrow, singleTopic, readingFanOut, readingForwarders, stringProtocols, shellStringProtocols, parseAtBoundary, discriminatedStates, duplicateHelpers).");
   const keys = [
     "importGroups",
     "internalIslands",
@@ -157,6 +157,10 @@ function configuredCohesion(declared: unknown): NonNullable<KitConfig["cohesion"
     "singleTopic",
     "readingForwarders",
     "stringProtocols",
+    "shellStringProtocols",
+    "parseAtBoundary",
+    "discriminatedStates",
+    "duplicateHelpers",
   ] as const;
   const out: {
     importGroups?: boolean;
@@ -166,6 +170,10 @@ function configuredCohesion(declared: unknown): NonNullable<KitConfig["cohesion"
     readingFanOut?: number;
     readingForwarders?: boolean;
     stringProtocols?: boolean;
+    shellStringProtocols?: boolean;
+    parseAtBoundary?: boolean;
+    discriminatedStates?: boolean;
+    duplicateHelpers?: boolean;
   } = {};
   let count = 0;
   for (const key of keys) {
@@ -184,7 +192,7 @@ function configuredCohesion(declared: unknown): NonNullable<KitConfig["cohesion"
     count += 1;
   }
   if (count === 0)
-    throw new Error("Declare at least one option under cohesion (importGroups, internalIslands, narrow, singleTopic, readingFanOut, readingForwarders, stringProtocols).");
+    throw new Error("Declare at least one option under cohesion (importGroups, internalIslands, narrow, singleTopic, readingFanOut, readingForwarders, stringProtocols, shellStringProtocols, parseAtBoundary, discriminatedStates, duplicateHelpers).");
   return out;
 }
 

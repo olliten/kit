@@ -26,6 +26,10 @@ export interface FileFacts {
   readonly parameterConstants?: Project["parameterConstants"];
   readonly forwardingExports?: Project["forwardingExports"];
   readonly protocolTags?: Project["protocolTags"];
+  readonly unparsedEdges?: Project["unparsedEdges"];
+  readonly taggedBagTypes?: Project["taggedBagTypes"];
+  readonly taggedFieldAccesses?: Project["taggedFieldAccesses"];
+  readonly helperFingerprints?: Project["helperFingerprints"];
   readonly size: SourceSize | null;
 }
 

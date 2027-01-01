@@ -11,6 +11,8 @@ import { compositionDiscipline } from "../readings/composition-discipline.js";
 import { exportGroupFindings } from "../readings/export-groups.js";
 import { exportNameCheck } from "../readings/export-name-check.js";
 import { dependencyExclusions } from "../readings/dependency-exclusions.js";
+import { discriminatedStates } from "../readings/discriminated-states.js";
+import { duplicateHelpers } from "../readings/duplicate-helpers.js";
 import { entryReach } from "../readings/entry-reach.js";
 import { type Finding, byDebtKey } from "../readings/finding.js";
 import { forwarderCheck } from "../readings/forwarder-check.js";
@@ -25,6 +27,7 @@ import { moduleReferences } from "../readings/module-references.js";
 import { nameCheck } from "../readings/name-check.js";
 import { narrowCohesion } from "../readings/narrow-cohesion.js";
 import { parameterGovernance } from "../readings/parameter-governance.js";
+import { parseAtBoundary } from "../readings/parse-at-boundary.js";
 import { withPending } from "../readings/pending-claims.js";
 import { placementOf, proofOf } from "../readings/placement-of.js";
 import { portBoundary } from "../readings/port-boundary.js";
@@ -39,6 +42,7 @@ import { functionGovernance } from "../readings/function-governance.js";
 import { type GateFinding, startupCheckRoots, withProofDebt } from "../readings/ratchet.js";
 import { engagedRules, scopedFindings, scopedRunFindings } from "../readings/rule-switch.js";
 import { referenceCheck } from "../readings/semantic-references.js";
+import { shellStringProtocols } from "../readings/shell-string-protocols.js";
 import { specTypeBoundary } from "../readings/spec-type-boundary.js";
 import { stringProtocols } from "../readings/string-protocols.js";
 import { strippedCheck } from "../readings/stripped-check.js";
@@ -159,6 +163,10 @@ export function gate(snapshot: Snapshot, config: KitConfig): GateResult {
     ...(config.cohesion?.readingFanOut !== undefined ? readingFanout(liveSnapshot) : []),
     ...(config.cohesion?.readingForwarders === true ? readingForwarders(liveSnapshot) : []),
     ...(config.cohesion?.stringProtocols === true ? stringProtocols(liveSnapshot) : []),
+    ...(config.cohesion?.shellStringProtocols === true ? shellStringProtocols(liveSnapshot) : []),
+    ...(config.cohesion?.parseAtBoundary === true ? parseAtBoundary(liveSnapshot) : []),
+    ...(config.cohesion?.discriminatedStates === true ? discriminatedStates(liveSnapshot) : []),
+    ...(config.cohesion?.duplicateHelpers === true ? duplicateHelpers(liveSnapshot) : []),
     ...(config.compositions?.mode === "strict" ? compositionDiscipline(liveSnapshot, capability.requirements) : []),
     ...forwarderCheck(snapshot),
     ...functionSize(snapshot),

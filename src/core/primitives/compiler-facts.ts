@@ -50,6 +50,34 @@ export interface ProtocolTagFact {
   readonly prefix: string;
 }
 
+export interface UnparsedEdgeFact {
+  readonly file: string;
+  readonly export: string;
+  readonly position: "param" | "return";
+  readonly detail: "unknown" | "unknown-record";
+}
+
+export interface TaggedBagTypeFact {
+  readonly file: string;
+  readonly name: string;
+  readonly tagField: string;
+  readonly tagValues: readonly string[];
+  readonly optionalFields: readonly string[];
+}
+
+export interface TaggedFieldAccessFact {
+  readonly file: string;
+  readonly type: string;
+  readonly field: string;
+  readonly narrowedTags: readonly string[] | null;
+}
+
+export interface HelperFingerprintFact {
+  readonly file: string;
+  readonly name: string;
+  readonly fingerprint: string;
+}
+
 export interface CompilerFacts {
   readonly version: string;
   readonly projects: readonly {
@@ -170,6 +198,10 @@ export interface CompilerFacts {
     readonly exportReach?: readonly ExportReachFact[];
     readonly forwardingExports?: readonly ForwardingExportFact[];
     readonly protocolTags?: readonly ProtocolTagFact[];
+    readonly unparsedEdges?: readonly UnparsedEdgeFact[];
+    readonly taggedBagTypes?: readonly TaggedBagTypeFact[];
+    readonly taggedFieldAccesses?: readonly TaggedFieldAccessFact[];
+    readonly helperFingerprints?: readonly HelperFingerprintFact[];
     readonly globals: readonly {
       readonly file: string;
       readonly name: string;

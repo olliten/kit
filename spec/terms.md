@@ -261,6 +261,14 @@
   - Role: derived
   - Zone: core
   - From: {{finding}}, {{package-contract}}, {{placement-of}}, {{snapshot}}
+- **discriminated-states** — findings for placed tagged object types outside the proof root whose optional or nullable fields are only read under strict subsets of the tag's variants.
+  - Role: derived
+  - Zone: core
+  - From: {{finding}}, {{placement-of}}, {{snapshot}}
+- **duplicate-helpers** — findings for named functions across different placed non-test modules outside the proof root that share an identical alpha-normalized structured AST.
+  - Role: derived
+  - Zone: core
+  - From: {{finding}}, {{placement-of}}, {{snapshot}}
 - **edge-check** — findings from import edges among checked code: entrypoint imports, layer and zone direction, legacy edges, which ask no zone of unplaced code a test or placed proof code imports, and cycles.
   - Role: derived
   - Zone: core
@@ -413,6 +421,10 @@
   - Role: derived
   - Zone: core
   - From: {{finding}}, {{placement-of}}, {{snapshot}}
+- **parse-at-boundary** — findings for exported functions of placed core modules outside primitives and the proof root that return `unknown` or `Record<string, unknown>` or accept `Record<string, unknown>` parameters.
+  - Role: derived
+  - Zone: core
+  - From: {{finding}}, {{placement-of}}, {{snapshot}}
 - **pending-claims** — the claims an app declares awaiting their proof and the tests awaiting their claim's new anchor, each with its reason: their findings reported as pending, and each declared row whose finding is gone, paid.
   - Role: derived
   - Zone: core
@@ -509,6 +521,10 @@
   - Role: derived
   - Zone: core
   - From: {{verdict-reuse}}
+- **shell-string-protocols** — findings for placed shell and core modules outside the proof root that leak a prefixed internal string protocol involving a shell module.
+  - Role: derived
+  - Zone: core
+  - From: {{snapshot}}, {{string-protocols}}
 - **snapshot-comparison** — whether two snapshots are the same graph.
   - Role: derived
   - Zone: core
@@ -692,10 +708,10 @@
   - Role: composition
   - Zone: substrate
   - Of: {{baseline-files}}, {{check-paths}}, {{claim-runs}}, {{command}}, {{debt-comparison}}, {{debt-policy}}, {{debt-summary}}, {{engine-map}}, {{export-groups}}, {{evidence-store}}, {{gate}}, {{held-state}}, {{independent-runs}}, {{invocation-passes}}, {{placement-of}}, {{processes}}, {{proof-reach}}, {{ratchet}}, {{read-config}}, {{read-snapshot}}, {{rule-switch}}, {{scope-adoption}}, {{stopwatch}}, {{test-groups}}, {{test-measures}}, {{text-files}}, {{toolchain}}, {{verdict-reuse}}, {{verdict}}, {{verification-configuration}}
-- **cohesion-recorder** — the recorder of intra-file declaration links, exported project type references, forwarding exports, and core protocol tags for module cohesion checks.
+- **cohesion-recorder** — the recorder of intra-file declaration links, exported project type references, forwarding exports, protocol tags, unparsed core edges, tagged bag types/accesses, and helper AST fingerprints for module cohesion checks.
   - Role: composition
   - Zone: substrate
-  - Of: {{compiler-facts}}, {{file-scope}}, {{program-scope}}, {{string-protocols}}
+  - Of: {{compiler-facts}}, {{fact-keys}}, {{file-scope}}, {{program-scope}}, {{string-protocols}}
 - **configuration-runner** — the workflow that loads the configuration readers once for an app's scripts that run under plain Node.
   - Role: composition
   - Zone: substrate
@@ -743,7 +759,7 @@
 - **gate** — the workflow that runs every rule on one snapshot and gathers what the ratchet judges.
   - Role: composition
   - Zone: core
-  - Of: {{branch-governance}}, {{capability-check}}, {{capability-context}}, {{claim-cohesion}}, {{claim-proof-binder}}, {{claim-states}}, {{comment-check}}, {{comment-debt}}, {{composition-discipline}}, {{export-groups}}, {{export-name-check}}, {{default-config}}, {{dependency-exclusions}}, {{entry-reach}}, {{stripped-check}}, {{finding}}, {{forwarder-check}}, {{function-size}}, {{generated-check}}, {{handover-check}}, {{internal-islands}}, {{layout-check}}, {{legacy-size}}, {{module-cohesion}}, {{module-references}}, {{name-check}}, {{narrow-cohesion}}, {{parameter-governance}}, {{pending-claims}}, {{placement-of}}, {{port-boundary}}, {{proof-reach}}, {{proof-scope}}, {{property-proofs}}, {{reading-fanout}}, {{reading-forwarders}}, {{excerpt-cohesion}}, {{function-governance}}, {{ratchet}}, {{rule-switch}}, {{semantic-references}}, {{snapshot}}, {{spec-type-boundary}}, {{string-protocols}}, {{term-model}}, {{term-order}}, {{topic-shape}}, {{topic-spread}}
+  - Of: {{branch-governance}}, {{capability-check}}, {{capability-context}}, {{claim-cohesion}}, {{claim-proof-binder}}, {{claim-states}}, {{comment-check}}, {{comment-debt}}, {{composition-discipline}}, {{export-groups}}, {{export-name-check}}, {{default-config}}, {{dependency-exclusions}}, {{discriminated-states}}, {{duplicate-helpers}}, {{entry-reach}}, {{stripped-check}}, {{finding}}, {{forwarder-check}}, {{function-size}}, {{generated-check}}, {{handover-check}}, {{internal-islands}}, {{layout-check}}, {{legacy-size}}, {{module-cohesion}}, {{module-references}}, {{name-check}}, {{narrow-cohesion}}, {{parameter-governance}}, {{parse-at-boundary}}, {{pending-claims}}, {{placement-of}}, {{port-boundary}}, {{proof-reach}}, {{proof-scope}}, {{property-proofs}}, {{reading-fanout}}, {{reading-forwarders}}, {{excerpt-cohesion}}, {{function-governance}}, {{ratchet}}, {{rule-switch}}, {{semantic-references}}, {{shell-string-protocols}}, {{snapshot}}, {{spec-type-boundary}}, {{string-protocols}}, {{term-model}}, {{term-order}}, {{topic-shape}}, {{topic-spread}}
 - **generate-run** — the `kit generate` workflow: write each generated module from its claim's rows, rewriting only what differs, and name each module it cannot render.
   - Role: composition
   - Zone: substrate

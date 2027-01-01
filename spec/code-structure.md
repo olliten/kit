@@ -138,6 +138,41 @@ compositions wire the others into behaviour.
   for `cohesion.stringProtocols` is a configuration error. · {#core-avoids-string-protocols}
   - Implementation: {{string-protocols}}, {{cohesion-recorder}}, {{compiler-facts}}, {{file-facts}}, {{project-facts}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{finding}}
   - Proof: {{source-fixture}}
+- When the config declares `cohesion: {shellStringProtocols: true}`, placed shell and core modules outside the proof
+  root do not leak string-encoded internal protocols involving a shell module: a tag prefix ending in `:` (excluding
+  external URI schemes) constructed via a template literal or string concatenation in one placed core or shell module
+  and parsed back with `.startsWith(...)` in another placed core or shell module — where at least one participating
+  module is in shell — is a ratcheted obligation keyed by each parsing module and prefix (`R4:shell-string-protocol`),
+  adopted once under `shell-string-protocols`. Single-file codecs, external format parsers, and core-only protocols are
+  exempt. Any non-boolean value for `cohesion.shellStringProtocols` is a configuration error. · {#shell-avoids-string-protocols}
+  - Implementation: {{shell-string-protocols}}, {{string-protocols}}, {{cohesion-recorder}}, {{compiler-facts}}, {{file-facts}}, {{project-facts}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{finding}}
+  - Proof: {{source-fixture}}
+- When the config declares `cohesion: {parseAtBoundary: true}`, exported functions of placed core modules outside
+  primitives and outside the proof root parse external payloads once at the boundary into typed domain values: an
+  exported function returning `unknown` or untyped `Record<string, unknown>` (including nullable, array, or awaited
+  forms, or a type predicate narrowing to `Record<string, unknown>`) or accepting `Record<string, unknown>` as a
+  parameter is a ratcheted obligation keyed by module and export (`R1:unparsed-core-edge`), adopted once under
+  `parse-at-boundary`. Boundary decoders and serializers that accept `unknown` and return a typed domain value remain
+  allowed. Any non-boolean value for `cohesion.parseAtBoundary` is a configuration error. · {#core-parses-at-boundary}
+  - Implementation: {{parse-at-boundary}}, {{cohesion-recorder}}, {{compiler-facts}}, {{file-facts}}, {{project-facts}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{finding}}
+  - Proof: {{source-fixture}}
+- When the config declares `cohesion: {discriminatedStates: true}`, a placed project interface or object type alias
+  outside the proof root that declares a single non-optional closed string-literal union tag property may not carry an
+  optional or nullable property whose runtime reads outside the proof root occur exclusively under control-flow guards
+  narrowing that tag to a strict subset of its variants: each such variant-only field is a ratcheted obligation keyed
+  by its declaring module, type, and field (`R4:flat-tagged-bag`), adopted once under `discriminated-states`. Fields
+  read unconditionally or across all variants remain allowed. Any non-boolean value for `cohesion.discriminatedStates`
+  is a configuration error. · {#tagged-types-are-discriminated-unions}
+  - Implementation: {{discriminated-states}}, {{cohesion-recorder}}, {{compiler-facts}}, {{file-facts}}, {{project-facts}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{finding}}
+  - Proof: {{source-fixture}}
+- When the config declares `cohesion: {duplicateHelpers: true}`, named functions in different placed non-test modules
+  outside the proof root do not duplicate the exact same alpha-normalized executable AST when the body contains
+  control-flow structure (branches, loops, `try`, short-circuit logic, or compound calls): each duplicated function is
+  a ratcheted obligation keyed by its module and name (`R4:duplicate-helper`), adopted once under `duplicate-helpers`.
+  Trivial single-step accessors and forwarders are exempt. Any non-boolean value for `cohesion.duplicateHelpers` is a
+  configuration error. · {#modules-avoid-duplicate-helpers}
+  - Implementation: {{duplicate-helpers}}, {{cohesion-recorder}}, {{compiler-facts}}, {{file-facts}}, {{project-facts}}, {{kit-configuration}}, {{config-schema}}, {{default-config}}, {{gate}}, {{scope-adoption}}, {{placement-of}}, {{finding}}
+  - Proof: {{source-fixture}}
 
 ## Size
 

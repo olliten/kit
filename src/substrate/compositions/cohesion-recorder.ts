@@ -3,9 +3,14 @@ import type {
   CompilerFacts,
   ExportTypeFieldFact,
   ForwardingExportFact,
+  HelperFingerprintFact,
   InternalNodeFact,
   ProtocolTagFact,
+  TaggedBagTypeFact,
+  TaggedFieldAccessFact,
+  UnparsedEdgeFact,
 } from "../../core/primitives/compiler-facts.js";
+import { digest } from "../../core/readings/fact-keys.js";
 import { isProtocolPrefix } from "../../core/readings/string-protocols.js";
 import type { ProgramScope } from "../primitives/program-scope.js";
 import type { FileScope } from "./file-scope.js";
@@ -493,6 +498,338 @@ function collectExportBodyDataflow(
   return links;
 }
 
+function classifyUnparsedType(
+  type: ts.Type,
+  checker: ts.TypeChecker,
+  depth = 0,
+): "unknown" | "unknown-record" | null {
+  if (depth > 4) return null;
+  if (type.isUnion()) {
+    let found: "unknown" | "unknown-record" | null = null;
+    for (const part of type.types) {
+      if ((part.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined | ts.TypeFlags.Void)) !== 0) continue;
+      const cls = classifyUnparsedType(part, checker, depth + 1);
+      if (cls === "unknown-record") return "unknown-record";
+      if (cls === "unknown") found = "unknown";
+    }
+    return found;
+  }
+  if ((type.flags & ts.TypeFlags.Unknown) !== 0) return "unknown";
+  if ((type.flags & ts.TypeFlags.Object) !== 0) {
+    if (checker.isArrayType(type) || checker.isTupleType(type)) {
+      const elem = checker.getIndexTypeOfType(type, ts.IndexKind.Number);
+      return elem === undefined ? null : classifyUnparsedType(elem, checker, depth + 1);
+    }
+    const sym = type.aliasSymbol ?? type.symbol;
+    if (sym?.name === "Promise") {
+      const awaited = checker.getAwaitedType(type);
+      if (awaited !== undefined && awaited !== type) {
+        return classifyUnparsedType(awaited, checker, depth + 1);
+      }
+    }
+    const strIdx = checker.getIndexTypeOfType(type, ts.IndexKind.String);
+    if (strIdx !== undefined && (strIdx.flags & ts.TypeFlags.Unknown) !== 0 && type.getProperties().length === 0) {
+      return "unknown-record";
+    }
+  }
+  return null;
+}
+
+interface TaggedBagInfo {
+  readonly tagField: string;
+  readonly tagValues: readonly string[];
+  readonly optionalFields: readonly string[];
+}
+
+function inspectTaggedBag(type: ts.Type, checker: ts.TypeChecker): TaggedBagInfo | null {
+  if (type.isUnion() || type.isIntersection()) return null;
+  const props = checker.getPropertiesOfType(type);
+  if (props.length < 2) return null;
+  const tagCandidates: { readonly name: string; readonly values: readonly string[] }[] = [];
+  const optionalFields: string[] = [];
+  for (const prop of props) {
+    const isOpt = (prop.flags & ts.SymbolFlags.Optional) !== 0;
+    const decl = prop.valueDeclaration ?? prop.declarations?.[0];
+    if (decl === undefined) continue;
+    const propType = checker.getTypeOfSymbolAtLocation(prop, decl);
+    if (!isOpt && propType.isUnion() && propType.types.length >= 2 && propType.types.every((u) => u.isStringLiteral())) {
+      const values = [...new Set(propType.types.map((u) => (u.isStringLiteral() ? u.value : "")))].sort();
+      if (values.length >= 2) tagCandidates.push({ name: prop.name, values });
+      continue;
+    }
+    const isNullable =
+      isOpt ||
+      (propType.isUnion() &&
+        propType.types.some((u) => (u.flags & (ts.TypeFlags.Null | ts.TypeFlags.Undefined)) !== 0));
+    if (isNullable) optionalFields.push(prop.name);
+  }
+  if (tagCandidates.length !== 1 || optionalFields.length === 0) return null;
+  const [tag] = tagCandidates;
+  if (tag === undefined) return null;
+  return { tagField: tag.name, tagValues: tag.values, optionalFields: optionalFields.sort() };
+}
+
+function matchesReceiverTag(
+  expr: ts.Expression,
+  receiverSym: ts.Symbol,
+  tagField: string,
+  checker: ts.TypeChecker,
+): boolean {
+  const unwrapped = unwrapExpr(expr);
+  if (!ts.isPropertyAccessExpression(unwrapped) || unwrapped.name.text !== tagField) return false;
+  const base = unwrapExpr(unwrapped.expression);
+  return ts.isIdentifier(base) && checker.getSymbolAtLocation(base) === receiverSym;
+}
+
+function extractTagCondition(
+  cond: ts.Expression,
+  receiverSym: ts.Symbol,
+  tagField: string,
+  allTags: readonly string[],
+  negated: boolean,
+  checker: ts.TypeChecker,
+): Set<string> | null {
+  const expr = unwrapExpr(cond);
+  if (ts.isPrefixUnaryExpression(expr) && expr.operator === ts.SyntaxKind.ExclamationToken) {
+    return extractTagCondition(expr.operand, receiverSym, tagField, allTags, !negated, checker);
+  }
+  if (ts.isBinaryExpression(expr)) {
+    const op = expr.operatorToken.kind;
+    if (op === ts.SyntaxKind.AmpersandAmpersandToken || op === ts.SyntaxKind.BarBarToken) {
+      const left = extractTagCondition(expr.left, receiverSym, tagField, allTags, negated, checker);
+      const right = extractTagCondition(expr.right, receiverSym, tagField, allTags, negated, checker);
+      const isAnd = (op === ts.SyntaxKind.AmpersandAmpersandToken) !== negated;
+      if (isAnd) {
+        if (left !== null && right !== null) return new Set([...left].filter((v) => right.has(v)));
+        return left ?? right;
+      }
+      if (left !== null && right !== null) return new Set([...left, ...right]);
+      return null;
+    }
+    const isEq = op === ts.SyntaxKind.EqualsEqualsEqualsToken || op === ts.SyntaxKind.EqualsEqualsToken;
+    const isNeq = op === ts.SyntaxKind.ExclamationEqualsEqualsToken || op === ts.SyntaxKind.ExclamationEqualsToken;
+    if (isEq || isNeq) {
+      const positive = isEq !== negated;
+      let lit: string | null = null;
+      if (matchesReceiverTag(expr.left, receiverSym, tagField, checker) && ts.isStringLiteralLike(unwrapExpr(expr.right))) {
+        const r = unwrapExpr(expr.right);
+        if (ts.isStringLiteralLike(r)) lit = r.text;
+      } else if (matchesReceiverTag(expr.right, receiverSym, tagField, checker) && ts.isStringLiteralLike(unwrapExpr(expr.left))) {
+        const l = unwrapExpr(expr.left);
+        if (ts.isStringLiteralLike(l)) lit = l.text;
+      }
+      if (lit !== null) {
+        return positive ? new Set([lit]) : new Set(allTags.filter((v) => v !== lit));
+      }
+    }
+  }
+  return null;
+}
+
+function narrowedTagsAt(
+  node: ts.Node,
+  receiverSym: ts.Symbol,
+  tagField: string,
+  allTags: readonly string[],
+  checker: ts.TypeChecker,
+): readonly string[] | null {
+  let allowed = new Set<string>(allTags);
+  let cur: ts.Node = node;
+  while (cur.parent !== undefined) {
+    const parent = cur.parent;
+    if (ts.isFunctionLike(parent)) break;
+    let step: Set<string> | null = null;
+    if (ts.isIfStatement(parent)) {
+      if (cur === parent.thenStatement) {
+        step = extractTagCondition(parent.expression, receiverSym, tagField, allTags, false, checker);
+      } else if (cur === parent.elseStatement) {
+        step = extractTagCondition(parent.expression, receiverSym, tagField, allTags, true, checker);
+      }
+    } else if (ts.isConditionalExpression(parent)) {
+      if (cur === parent.whenTrue) {
+        step = extractTagCondition(parent.condition, receiverSym, tagField, allTags, false, checker);
+      } else if (cur === parent.whenFalse) {
+        step = extractTagCondition(parent.condition, receiverSym, tagField, allTags, true, checker);
+      }
+    } else if (ts.isBinaryExpression(parent) && cur === parent.right) {
+      if (parent.operatorToken.kind === ts.SyntaxKind.AmpersandAmpersandToken) {
+        step = extractTagCondition(parent.left, receiverSym, tagField, allTags, false, checker);
+      } else if (parent.operatorToken.kind === ts.SyntaxKind.BarBarToken) {
+        step = extractTagCondition(parent.left, receiverSym, tagField, allTags, true, checker);
+      }
+    } else if ((ts.isCaseClause(parent) || ts.isDefaultClause(parent)) && ts.isCaseBlock(parent.parent)) {
+      const sw = parent.parent.parent;
+      if (ts.isSwitchStatement(sw) && matchesReceiverTag(sw.expression, receiverSym, tagField, checker)) {
+        const clauses = parent.parent.clauses;
+        const idx = clauses.indexOf(parent);
+        if (ts.isCaseClause(parent)) {
+          const tags = new Set<string>();
+          let k = idx;
+          while (k >= 0) {
+            const c = clauses[k];
+            if (c !== undefined && ts.isCaseClause(c)) {
+              const e = unwrapExpr(c.expression);
+              if (ts.isStringLiteralLike(e)) tags.add(e.text);
+            }
+            if (k > 0 && clauses[k - 1]?.statements.length === 0) k -= 1;
+            else break;
+          }
+          if (tags.size > 0) step = tags;
+        } else {
+          const covered = new Set<string>();
+          for (const c of clauses) {
+            if (ts.isCaseClause(c)) {
+              const e = unwrapExpr(c.expression);
+              if (ts.isStringLiteralLike(e)) covered.add(e.text);
+            }
+          }
+          step = new Set(allTags.filter((v) => !covered.has(v)));
+        }
+      }
+    }
+    if (step !== null) {
+      allowed = new Set([...allowed].filter((v) => step.has(v)));
+    }
+    cur = parent;
+  }
+  return allowed.size < allTags.length ? [...allowed].sort() : null;
+}
+
+function fingerprintFunction(
+  fn: ts.FunctionDeclaration | ts.ArrowFunction | ts.FunctionExpression,
+  checker: ts.TypeChecker,
+  importBindings: ReadonlyMap<ts.Symbol, ImportBindingInfo>,
+): string | null {
+  if (fn.body === undefined) return null;
+  const localIds = new Map<ts.Symbol, string>();
+  const bindLocal = (sym: ts.Symbol | undefined): string | null => {
+    if (sym === undefined) return null;
+    const existing = localIds.get(sym);
+    if (existing !== undefined) return existing;
+    const next = `$${localIds.size}`;
+    localIds.set(sym, next);
+    return next;
+  };
+  const paramSyms: ts.Symbol[] = [];
+  for (const param of fn.parameters) {
+    collectBoundSymbols(param.name, checker, paramSyms);
+  }
+  for (const sym of paramSyms) bindLocal(sym);
+
+  const tokens: string[] = [`P(${fn.parameters.length})`];
+  let hasStructure = false;
+  let callCount = 0;
+
+  const visitNode = (node: ts.Node): void => {
+    if (
+      ts.isTypeNode(node) ||
+      ts.isInterfaceDeclaration(node) ||
+      ts.isTypeAliasDeclaration(node) ||
+      node.kind === ts.SyntaxKind.ExportKeyword ||
+      node.kind === ts.SyntaxKind.DefaultKeyword
+    ) {
+      return;
+    }
+    if (
+      ts.isIfStatement(node) ||
+      ts.isConditionalExpression(node) ||
+      ts.isSwitchStatement(node) ||
+      ts.isTryStatement(node) ||
+      ts.isForStatement(node) ||
+      ts.isForOfStatement(node) ||
+      ts.isForInStatement(node) ||
+      ts.isWhileStatement(node) ||
+      ts.isDoStatement(node)
+    ) {
+      hasStructure = true;
+    }
+    if (ts.isBinaryExpression(node)) {
+      const op = node.operatorToken.kind;
+      if (
+        op === ts.SyntaxKind.AmpersandAmpersandToken ||
+        op === ts.SyntaxKind.BarBarToken ||
+        op === ts.SyntaxKind.QuestionQuestionToken
+      ) {
+        hasStructure = true;
+      }
+      tokens.push(`B(${op})`);
+      visitNode(node.left);
+      visitNode(node.right);
+      return;
+    }
+    if (ts.isCallExpression(node)) {
+      callCount += 1;
+      if (callCount >= 2) hasStructure = true;
+    }
+    if (ts.isVariableDeclaration(node)) {
+      const bound: ts.Symbol[] = [];
+      collectBoundSymbols(node.name, checker, bound);
+      for (const sym of bound) bindLocal(sym);
+      tokens.push("V");
+      visitNode(node.name);
+      if (node.initializer !== undefined) visitNode(node.initializer);
+      return;
+    }
+    if (ts.isPropertyAccessExpression(node)) {
+      tokens.push("PA");
+      visitNode(node.expression);
+      tokens.push(`.${node.name.text}`);
+      return;
+    }
+    if (ts.isPropertyAssignment(node)) {
+      const key =
+        ts.isIdentifier(node.name) || ts.isStringLiteral(node.name) || ts.isNumericLiteral(node.name)
+          ? node.name.text
+          : "?";
+      tokens.push(`PROP(${key})`);
+      visitNode(node.initializer);
+      return;
+    }
+    if (ts.isShorthandPropertyAssignment(node)) {
+      tokens.push(`PROP(${node.name.text})`);
+      visitNode(node.name);
+      return;
+    }
+    if (ts.isIdentifier(node)) {
+      const sym = checker.getSymbolAtLocation(node);
+      const localId = sym === undefined ? undefined : localIds.get(sym);
+      if (localId !== undefined) {
+        tokens.push(localId);
+        return;
+      }
+      const imp = sym === undefined ? undefined : importBindings.get(sym);
+      if (imp !== undefined && imp.targetFile !== null) {
+        tokens.push(`IMP(${imp.targetFile}#${imp.targetExport})`);
+        return;
+      }
+      tokens.push(`ID(${node.text})`);
+      return;
+    }
+    if (ts.isStringLiteralLike(node)) {
+      tokens.push(`S(${JSON.stringify(node.text)})`);
+      return;
+    }
+    if (ts.isNumericLiteral(node)) {
+      tokens.push(`N(${node.text})`);
+      return;
+    }
+    if (ts.isRegularExpressionLiteral(node)) {
+      tokens.push(`R(${node.text})`);
+      return;
+    }
+    if (ts.isAsExpression(node) || ts.isSatisfiesExpression(node) || ts.isParenthesizedExpression(node)) {
+      visitNode(node.expression);
+      return;
+    }
+    tokens.push(`K(${node.kind})`);
+    ts.forEachChild(node, visitNode);
+  };
+
+  visitNode(fn.body);
+  if (!hasStructure) return null;
+  return digest(tokens.join(" "));
+}
+
 export function cohesionRecorder(
   { checker, local }: ProgramScope,
   importTarget: (specifier: string, containingFile: string) => string | null,
@@ -504,12 +841,58 @@ export function cohesionRecorder(
   const internalNodes: InternalNodeFact[] = [];
   const forwardingExports: ForwardingExportFact[] = [];
   const protocolTags: ProtocolTagFact[] = [];
+  const unparsedEdges: UnparsedEdgeFact[] = [];
+  const taggedBagTypes: TaggedBagTypeFact[] = [];
+  const taggedFieldAccesses: TaggedFieldAccessFact[] = [];
+  const helperFingerprints: HelperFingerprintFact[] = [];
+  const bagCache = new WeakMap<ts.Type, TaggedBagInfo | null>();
+  const getBag = (type: ts.Type): TaggedBagInfo | null => {
+    if (bagCache.has(type)) return bagCache.get(type) ?? null;
+    const info = inspectTaggedBag(type, checker);
+    bagCache.set(type, info);
+    return info;
+  };
   const seenProtocols = new Set<string>();
   const addProtocolTag = (file: string, kind: "build" | "parse", prefix: string): void => {
     const key = `${file}\u0000${kind}\u0000${prefix}`;
     if (seenProtocols.has(key)) return;
     seenProtocols.add(key);
     protocolTags.push({ file, kind, prefix });
+  };
+  const seenTagAccess = new Set<string>();
+  const recordTaggedAccess = (
+    path: string,
+    objExpr: ts.Expression,
+    field: string,
+    accessNode: ts.Node,
+  ): void => {
+    const objType = checker.getNonNullableType(checker.getTypeAtLocation(objExpr));
+    if (objType.isUnion()) return;
+    const sym = objType.aliasSymbol ?? objType.symbol;
+    const decl = sym?.declarations?.[0];
+    if (
+      sym === undefined ||
+      decl === undefined ||
+      decl.getSourceFile().isDeclarationFile ||
+      sym.name === "__type" ||
+      sym.name === "__object" ||
+      (sym.flags & ts.SymbolFlags.TypeParameter) !== 0
+    ) {
+      return;
+    }
+    const bag = getBag(objType);
+    if (bag === null || !bag.optionalFields.includes(field)) return;
+    const typeKey = `${local(decl.getSourceFile().fileName)}:${sym.name}`;
+    const unwrappedObj = unwrapExpr(objExpr);
+    const receiverSym = ts.isIdentifier(unwrappedObj) ? checker.getSymbolAtLocation(unwrappedObj) : undefined;
+    const narrowedTags =
+      receiverSym === undefined
+        ? null
+        : narrowedTagsAt(accessNode, receiverSym, bag.tagField, bag.tagValues, checker);
+    const dedupeKey = `${path}\u0000${typeKey}\u0000${field}\u0000${narrowedTags === null ? "*" : narrowedTags.join(",")}`;
+    if (seenTagAccess.has(dedupeKey)) return;
+    seenTagAccess.add(dedupeKey);
+    taggedFieldAccesses.push({ file: path, type: typeKey, field, narrowedTags });
   };
   return {
     moduleLinks,
@@ -518,8 +901,25 @@ export function cohesionRecorder(
     internalNodes,
     forwardingExports,
     protocolTags,
+    unparsedEdges,
+    taggedBagTypes,
+    taggedFieldAccesses,
+    helperFingerprints,
     visit({ path }: FileScope, node: ts.Node, runtime: boolean): void {
       if (!runtime) return;
+      if (ts.isPropertyAccessExpression(node)) {
+        recordTaggedAccess(path, node.expression, node.name.text, node);
+      } else if (ts.isObjectBindingPattern(node)) {
+        const p = node.parent;
+        if (ts.isVariableDeclaration(p) && p.initializer !== undefined) {
+          for (const el of node.elements) {
+            const fieldNode = el.propertyName ?? el.name;
+            if (ts.isIdentifier(fieldNode) || ts.isStringLiteral(fieldNode)) {
+              recordTaggedAccess(path, p.initializer, fieldNode.text, node);
+            }
+          }
+        }
+      }
       if (ts.isTemplateExpression(node)) {
         if (isProtocolPrefix(node.head.text)) {
           addProtocolTag(path, "build", node.head.text);
@@ -564,6 +964,69 @@ export function cohesionRecorder(
       if (module === undefined) return;
       const { declMap, entries } = collectTopDecls(sf, checker);
       const importBindings = collectImportBindings(sf, checker, importTarget);
+      for (const stmt of sf.statements) {
+        if ((ts.isInterfaceDeclaration(stmt) || ts.isTypeAliasDeclaration(stmt)) && stmt.name !== undefined) {
+          const type = checker.getTypeAtLocation(stmt.name);
+          const bag = getBag(type);
+          if (bag !== null) {
+            taggedBagTypes.push({
+              file: path,
+              name: stmt.name.text,
+              tagField: bag.tagField,
+              tagValues: bag.tagValues,
+              optionalFields: bag.optionalFields,
+            });
+          }
+        }
+      }
+      for (const entry of entries.values()) {
+        if (entry.kind !== "function") continue;
+        const fnNode = ts.isFunctionDeclaration(entry.node)
+          ? entry.node
+          : ts.isVariableDeclaration(entry.node) && entry.node.initializer !== undefined
+            ? unwrapExpr(entry.node.initializer)
+            : undefined;
+        if (
+          fnNode !== undefined &&
+          (ts.isFunctionDeclaration(fnNode) ||
+            ts.isArrowFunction(fnNode) ||
+            ts.isFunctionExpression(fnNode))
+        ) {
+          const fp = fingerprintFunction(fnNode, checker, importBindings);
+          if (fp !== null) helperFingerprints.push({ file: path, name: entry.name, fingerprint: fp });
+        }
+      }
+      const seenEdges = new Set<string>();
+      const recordEdgesOfType = (exportName: string, fnType: ts.Type): void => {
+        for (const sig of checker.getSignaturesOfType(fnType, ts.SignatureKind.Call)) {
+          const pred = checker.getTypePredicateOfSignature(sig);
+          const retDetail =
+            pred?.type !== undefined
+              ? classifyUnparsedType(pred.type, checker) === "unknown-record"
+                ? "unknown-record"
+                : null
+              : classifyUnparsedType(sig.getReturnType(), checker);
+          if (retDetail !== null) {
+            const k = `${exportName}\u0000return\u0000${retDetail}`;
+            if (!seenEdges.has(k)) {
+              seenEdges.add(k);
+              unparsedEdges.push({ file: path, export: exportName, position: "return", detail: retDetail });
+            }
+          }
+          for (const param of sig.getParameters()) {
+            const paramDecl = param.valueDeclaration ?? param.declarations?.[0];
+            if (paramDecl === undefined) continue;
+            const paramDetail = classifyUnparsedType(checker.getTypeOfSymbolAtLocation(param, paramDecl), checker);
+            if (paramDetail === "unknown-record") {
+              const k = `${exportName}\u0000param\u0000${paramDetail}`;
+              if (!seenEdges.has(k)) {
+                seenEdges.add(k);
+                unparsedEdges.push({ file: path, export: exportName, position: "param", detail: paramDetail });
+              }
+            }
+          }
+        }
+      };
       const exportedValues = new Set<string>();
       const exportedTypes = new Set<string>();
       const namespaceObjects = new Set<string>();
@@ -611,6 +1074,7 @@ export function cohesionRecorder(
                   const localRef = declMap.get(sym);
                   if (localRef !== undefined && entries.get(localRef)?.kind !== "type") {
                     exportedValues.add(localRef);
+                    recordEdgesOfType(`${exported.name}.${propName}`, checker.getTypeOfSymbolAtLocation(sym, prop));
                   }
                 }
               }
@@ -619,6 +1083,7 @@ export function cohesionRecorder(
           continue;
         }
         exportedValues.add(exported.name);
+        recordEdgesOfType(exported.name, checker.getTypeOfSymbolAtLocation(target, decl));
         const forwarded = forwardingExportOf(decl, exported.name, path, checker, importBindings);
         if (forwarded !== undefined) forwardingExports.push(forwarded);
       }

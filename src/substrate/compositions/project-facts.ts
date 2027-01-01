@@ -1,6 +1,6 @@
 import { basename, dirname, join, posix, resolve } from "node:path";
 import ts from "typescript";
-import type { CompilerFacts, ExportReachFact } from "../../core/primitives/compiler-facts.js";
+import type { CompilerFacts, ExportReachFact, ParameterConstantFact } from "../../core/primitives/compiler-facts.js";
 import type { KitConfig } from "../../core/primitives/default-config.js";
 import type { FileFacts, StoredProof, StoredReach } from "../../core/primitives/file-facts.js";
 import type { SourceSize } from "../../core/primitives/file.js";
@@ -210,6 +210,42 @@ function canonical(facts: FileFacts): FileFacts {
       : {
           protocolTags: [...facts.protocolTags].sort(
             (a, b) => byText(a.file, b.file) || byText(a.kind, b.kind) || byText(a.prefix, b.prefix),
+          ),
+        }),
+    ...(facts.unparsedEdges === undefined
+      ? {}
+      : {
+          unparsedEdges: [...facts.unparsedEdges].sort(
+            (a, b) =>
+              byText(a.file, b.file) ||
+              byText(a.export, b.export) ||
+              byText(a.position, b.position) ||
+              byText(a.detail, b.detail),
+          ),
+        }),
+    ...(facts.taggedBagTypes === undefined
+      ? {}
+      : {
+          taggedBagTypes: [...facts.taggedBagTypes].sort(
+            (a, b) => byText(a.file, b.file) || byText(a.name, b.name),
+          ),
+        }),
+    ...(facts.taggedFieldAccesses === undefined
+      ? {}
+      : {
+          taggedFieldAccesses: [...facts.taggedFieldAccesses].sort(
+            (a, b) =>
+              byText(a.file, b.file) ||
+              byText(a.type, b.type) ||
+              byText(a.field, b.field) ||
+              byText(a.narrowedTags === null ? "" : a.narrowedTags.join(","), b.narrowedTags === null ? "" : b.narrowedTags.join(",")),
+          ),
+        }),
+    ...(facts.helperFingerprints === undefined
+      ? {}
+      : {
+          helperFingerprints: [...facts.helperFingerprints].sort(
+            (a, b) => byText(a.file, b.file) || byText(a.name, b.name) || byText(a.fingerprint, b.fingerprint),
           ),
         }),
   };
@@ -446,6 +482,98 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
     const testOnly = new Set([...(context.escaped ?? [])].filter((path) => !source.has(path)));
     if (testOnly.size > 0) factWalk({ ...scope, source: testOnly }, [escapeFacts], dirty);
     if (tests.size > 0) factWalk({ ...scope, source: tests }, [propertyFacts], dirty);
+    const trivialParameters = new Set([0, 1, -1, 2]);
+    const collectParameterConstants = (entrySf: ts.SourceFile, file: string): ParameterConstantFact[] => {
+      const out: ParameterConstantFact[] = [];
+      const unwrap = (expr: ts.Expression): ts.Expression => {
+        let current = expr;
+        for (;;) {
+          if (
+            ts.isParenthesizedExpression(current) ||
+            ts.isAsExpression(current) ||
+            ts.isSatisfiesExpression(current) ||
+            ts.isTypeAssertionExpression(current)
+          ) {
+            current = current.expression;
+            continue;
+          }
+          if (
+            ts.isCallExpression(current) &&
+            ts.isPropertyAccessExpression(current.expression) &&
+            ts.isIdentifier(current.expression.expression) &&
+            current.expression.expression.text === "Object" &&
+            current.expression.name.text === "freeze" &&
+            current.arguments.length === 1 &&
+            current.arguments[0] !== undefined
+          ) {
+            current = current.arguments[0];
+            continue;
+          }
+          return current;
+        }
+      };
+      const numericValue = (expr: ts.Expression): number | undefined => {
+        const node = unwrap(expr);
+        if (ts.isNumericLiteral(node)) {
+          const n = Number(node.text.replaceAll("_", ""));
+          return Number.isFinite(n) ? n : undefined;
+        }
+        if (ts.isPrefixUnaryExpression(node)) {
+          const inner = numericValue(node.operand);
+          if (inner === undefined) return undefined;
+          if (node.operator === ts.SyntaxKind.MinusToken) return inner === 0 ? 0 : -inner;
+          if (node.operator === ts.SyntaxKind.PlusToken) return inner;
+          return undefined;
+        }
+        if (ts.isBinaryExpression(node)) {
+          const left = numericValue(node.left);
+          const right = numericValue(node.right);
+          if (left === undefined || right === undefined) return undefined;
+          let result: number | undefined;
+          if (node.operatorToken.kind === ts.SyntaxKind.AsteriskToken) result = left * right;
+          else if (node.operatorToken.kind === ts.SyntaxKind.SlashToken && right !== 0) result = left / right;
+          else if (node.operatorToken.kind === ts.SyntaxKind.PlusToken) result = left + right;
+          else if (node.operatorToken.kind === ts.SyntaxKind.MinusToken) result = left - right;
+          else if (node.operatorToken.kind === ts.SyntaxKind.AsteriskAsteriskToken) result = left ** right;
+          return result !== undefined && Number.isFinite(result) ? result : undefined;
+        }
+        return undefined;
+      };
+      const collectNumeric = (prefix: string, expr: ts.Expression): void => {
+        const node = unwrap(expr);
+        const scalar = numericValue(node);
+        if (scalar !== undefined) {
+          if (!trivialParameters.has(scalar)) out.push({ file, name: prefix, value: scalar });
+          return;
+        }
+        if (ts.isArrayLiteralExpression(node)) {
+          node.elements.forEach((element, index) => {
+            if (!ts.isSpreadElement(element) && !ts.isOmittedExpression(element))
+              collectNumeric(`${prefix}[${index}]`, element);
+          });
+          return;
+        }
+        if (ts.isObjectLiteralExpression(node)) {
+          for (const prop of node.properties) {
+            if (!ts.isPropertyAssignment(prop)) continue;
+            const key =
+              ts.isIdentifier(prop.name) || ts.isStringLiteral(prop.name) || ts.isNumericLiteral(prop.name)
+                ? prop.name.text
+                : undefined;
+            if (key !== undefined) collectNumeric(`${prefix}.${key}`, prop.initializer);
+          }
+        }
+      };
+      for (const statement of entrySf.statements) {
+        if (ts.isVariableStatement(statement) && (statement.declarationList.flags & ts.NodeFlags.Const) !== 0) {
+          for (const declaration of statement.declarationList.declarations) {
+            if (ts.isIdentifier(declaration.name) && declaration.initializer !== undefined)
+              collectNumeric(declaration.name.text, declaration.initializer);
+          }
+        }
+      }
+      return out;
+    };
     const collectPortTypes = (entrySf: ts.SourceFile): { readonly file: string; readonly name: string }[] => {
       const moduleSymbol = checker.getSymbolAtLocation(entrySf);
       if (moduleSymbol === undefined) return [];
@@ -663,9 +791,13 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
         exportReach: of(exportReachFacts.exportReach, path),
         forwardingExports: of(cohesionFacts.forwardingExports, path),
         protocolTags: of(cohesionFacts.protocolTags, path),
+        unparsedEdges: of(cohesionFacts.unparsedEdges, path),
+        taggedBagTypes: of(cohesionFacts.taggedBagTypes, path),
+        taggedFieldAccesses: of(cohesionFacts.taggedFieldAccesses, path),
+        helperFingerprints: of(cohesionFacts.helperFingerprints, path),
         propertyTests: of(propertyFacts.propertyTests, path),
         ...(portSet.has(path) && sf !== undefined && !sf.isDeclarationFile ? { portTypes: collectPortTypes(sf) } : {}),
-        ...(config.proofs?.parameters === true ? { parameterConstants: of(termFacts.parameterConstants, path) } : {}),
+        ...(config.proofs?.parameters === true && sf !== undefined ? { parameterConstants: collectParameterConstants(sf, path) } : {}),
         size: text === undefined ? null : sourceSize(path, text, program, appRoot, context.known),
       });
       facts.set(path, read);
@@ -765,6 +897,10 @@ export function projectFacts(context: AppContext, file: string, reuse?: FactReus
       exportReach: inOrder.flatMap((each) => each.exportReach ?? []),
       forwardingExports: inOrder.flatMap((each) => each.forwardingExports ?? []),
       protocolTags: inOrder.flatMap((each) => each.protocolTags ?? []),
+      unparsedEdges: inOrder.flatMap((each) => each.unparsedEdges ?? []),
+      taggedBagTypes: inOrder.flatMap((each) => each.taggedBagTypes ?? []),
+      taggedFieldAccesses: inOrder.flatMap((each) => each.taggedFieldAccesses ?? []),
+      helperFingerprints: inOrder.flatMap((each) => each.helperFingerprints ?? []),
       propertyTests: proofFiles.flatMap((sf) => facts.get(local(sf.fileName))?.propertyTests ?? []),
       ...(portSet.size === 0
         ? {}

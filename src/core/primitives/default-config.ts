@@ -31,6 +31,10 @@ export interface KitConfig {
     readonly readingFanOut?: number;
     readonly readingForwarders?: boolean;
     readonly stringProtocols?: boolean;
+    readonly shellStringProtocols?: boolean;
+    readonly parseAtBoundary?: boolean;
+    readonly discriminatedStates?: boolean;
+    readonly duplicateHelpers?: boolean;
   };
   readonly compositions?: { readonly mode?: "strict" };
   readonly pending?: readonly Pending[];
