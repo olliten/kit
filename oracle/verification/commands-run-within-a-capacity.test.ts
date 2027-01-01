@@ -193,3 +193,20 @@ test("a group's chunk sets how many due tests one invocation runs, and a rerun s
   expect((await verify()).exitCode).toBe(0);
   expect(stamped().map((stamp) => stamp.label)).toEqual(["alone:tests/t003.test.mjs", "alone:tests/t002.test.mjs", "alone:tests/t001.test.mjs", "alone:tests/t000.test.mjs"]);
 }, 240_000);
+
+test("an exclusive group validates as boolean and runs one test at a time without overlapping checks or other tests", async () => {
+  const mk = (exclusive: unknown) => ({ checks: [], tests: { command: "node r.mjs {dir} {provider} {tests}", under: ["tests/"], exclusive } });
+  expect(verification(mk(true), []).tests?.[0]?.exclusive).toBe(true);
+  expect(verification(mk(false), []).tests?.[0]?.exclusive).toBeUndefined();
+  for (const bad of ["true", 1, null]) expect(() => verification(mk(bad), [])).toThrow("exclusive");
+
+  const { project, configure, check, group, verify, stamped } = app(2);
+  project.write({ "tests/t000.test.mjs": "// wait 300\n", "tests/t001.test.mjs": "// wait 300\n" });
+  configure(`  capacity: 4\n  checks:\n${check("beside", 300)}${group}    exclusive: true\n`);
+  expect((await verify()).exitCode).toBe(0);
+  const all = stamped();
+  const tests = all.filter((stamp) => stamp.label.startsWith("alone:"));
+  expect(tests).toHaveLength(2);
+  for (const t of tests) for (const other of all) if (other !== t) expect(overlap(t, other)).toBe(false);
+}, 240_000);
+

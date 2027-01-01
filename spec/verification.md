@@ -250,7 +250,8 @@ so a later gate runs only what an edit can have changed.
   tests, 64 unless declared, that its `{tests}` command runs in one invocation over several processes, takes half
   of it, or all of a capacity
   of one, so a chunk starts while another finishes and no more than two run at once. A group's `capacity` bounds
-  how many of its commands run at once, such as one for tests that share a browser. A command starts as soon as it
+  how many of its commands run at once, such as one for tests that share a browser; a group with `exclusive: true`
+  takes all of the capacity, one test at a time unless `chunk` is declared, so nothing else runs beside it. A command starts as soon as it
   fits, in order: a chunk, the checks, then the other chunks, the groups' in turn, each group's due tests taken
   heaviest first by the seconds of their newest kept pass, holding or not, a test with none first and ties in
   discovery order, so the slowest start early and none trails the run; a test run again alone starts

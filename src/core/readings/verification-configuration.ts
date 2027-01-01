@@ -111,6 +111,9 @@ function group(declared: unknown, at: string, registered: readonly string[]): Te
     throw new Error(`${at}.capabilities[${unknown}]: no adapter registers the capability ${named[unknown] ?? ""}; register one under adapters, or name a registered one.`);
   const capacity = isRecord(declared) ? declared["capacity"] : undefined;
   const chunk = isRecord(declared) ? declared["chunk"] : undefined;
+  const exclusive = isRecord(declared) ? declared["exclusive"] : undefined;
+  if (exclusive !== undefined && typeof exclusive !== "boolean")
+    throw new Error(`${at}.exclusive: declare true or false for whether this group runs alone with the full capacity.`);
   const contexts = isRecord(declared) ? declared["contexts"] : undefined;
   if (contexts !== undefined && (!Array.isArray(contexts) || !contexts.every((name) => typeof name === "string" && /^[a-z][a-z0-9-]*$/.test(name)) || new Set(contexts).size !== contexts.length))
     throw new Error(`${at}.contexts: list distinct runtime context names using lowercase letters, digits and hyphens.`);
@@ -120,6 +123,7 @@ function group(declared: unknown, at: string, registered: readonly string[]): Te
     under: directories,
     ...(capacity === undefined ? {} : { capacity: counted(capacity, `${at}.capacity`) }),
     ...(chunk === undefined ? {} : { chunk: chunked(chunk, `${at}.chunk`) }),
+    ...(exclusive === true ? { exclusive: true } : {}),
     ...(Array.isArray(contexts) ? { contexts } : {}),
     ...(Array.isArray(reaching) ? { reaching: [...new Set(reaching.filter(isText).map((path) => normalizedPath(path)))].sort() } : {}),
     ...(named.length > 0 ? { capabilities: [...new Set(named)].sort() } : {}),

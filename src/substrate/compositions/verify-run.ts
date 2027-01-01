@@ -323,14 +323,16 @@ export async function runVerify({ engineRoot, args, cwd }: CommandRequest): Prom
       const inGroup = due.filter((check) => check.test !== undefined && check.group === index);
       const byId = new Map(inGroup.map((check) => [check.id, check]));
       const tests = heaviestFirst(inGroup.map((check) => check.id), lastSeconds).flatMap((id) => byId.get(id) ?? []);
+      const exclusive = group.exclusive === true;
       const lists: Job[][] = [];
-      for (const slice of chunksOf(tests, group.chunk)) {
+      for (const slice of chunksOf(tests, group.chunk ?? (exclusive ? 1 : undefined))) {
         const batch = slice.some((check) => check.batch === true);
         const chunk = { open: batch ? 1 : slice.length };
+        const weight = exclusive ? capacity : batch ? chunkWeight(capacity) : 1;
         lists.push(
           batch
-            ? [{ checks: slice, batch, weight: chunkWeight(capacity), group: index, needs: [], chunk }]
-            : slice.map((check) => ({ checks: [check], batch, weight: 1, group: index, needs: [], chunk })),
+            ? [{ checks: slice, batch, weight, group: index, needs: [], chunk }]
+            : slice.map((check) => ({ checks: [check], batch, weight, group: index, needs: [], chunk })),
         );
       }
       return lists;
