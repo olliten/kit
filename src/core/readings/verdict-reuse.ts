@@ -103,8 +103,16 @@ export function verdictOf(text: string): Verdict | null {
   const listed = (value: unknown): value is string[] => Array.isArray(value) && value.every((item) => typeof item === "string");
   if (ran !== undefined && !(isRecord(ran) && Object.values(ran).every(listed))) return null;
   const rawBranches = parsed["branches"];
-  const isBranchHits = (value: unknown): value is { readonly hit: string[]; readonly missed: string[] } =>
-    isRecord(value) && listed(value["hit"]) && listed(value["missed"]) && Object.keys(value).every((k) => k === "hit" || k === "missed");
+  const intListed = (value: unknown): value is number[] =>
+    Array.isArray(value) && value.every((item) => typeof item === "number" && Number.isInteger(item));
+  const isBranchHits = (
+    value: unknown,
+  ): value is { readonly hit: string[]; readonly missed: string[]; readonly cleanLines?: number[] } =>
+    isRecord(value) &&
+    listed(value["hit"]) &&
+    listed(value["missed"]) &&
+    (value["cleanLines"] === undefined || intListed(value["cleanLines"])) &&
+    Object.keys(value).every((k) => k === "hit" || k === "missed" || k === "cleanLines");
   if (rawBranches !== undefined && !(isRecord(rawBranches) && Object.values(rawBranches).every(isBranchHits))) return null;
   const execution = parsed["execution"] === undefined ? undefined : executionContextOf(parsed["execution"]);
   if (parsed["execution"] !== undefined && execution === undefined) return null;
@@ -119,7 +127,18 @@ export function verdictOf(text: string): Verdict | null {
       ? {
           branches: Object.fromEntries(
             Object.entries(rawBranches).flatMap(([module, hits]) =>
-              isBranchHits(hits) ? [[module, { hit: hits.hit, missed: hits.missed }]] : [],
+              isBranchHits(hits)
+                ? [
+                    [
+                      module,
+                      {
+                        hit: hits.hit,
+                        missed: hits.missed,
+                        ...(hits.cleanLines === undefined ? {} : { cleanLines: hits.cleanLines }),
+                      },
+                    ],
+                  ]
+                : [],
             ),
           ),
         }
@@ -129,7 +148,7 @@ export function verdictOf(text: string): Verdict | null {
   };
 }
 
-export const RECORDING_FORMAT = 9;
+export const RECORDING_FORMAT = 10;
 
 export const KIT_KEY = "#kit";
 

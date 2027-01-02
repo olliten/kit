@@ -59,9 +59,12 @@ export function branchGovernance(snapshot: Snapshot, runs: Runs): BranchFinding[
   for (const claim of snapshot.claims ?? [])
     for (const module of (claim.terms ?? []).flatMap((term) => homes.get(term.toLowerCase().trim()) ?? []))
       naming.set(module, new Set([...(naming.get(module) ?? []), `${claim.file}:${claim.anchor}`]));
-  const observed = new Map<string, Set<string>>();
+  const observed = new Map<string, Map<string, number>>();
   const governed = new Map<string, Set<string>>();
   const incidental = new Map<string, Set<string>>();
+  const cleanGoverned = new Map<string, Set<number>>();
+  const cleanIncidental = new Map<string, Set<number>>();
+  const rawLineOf = (rawKey: string): number => Number(rawKey.slice(0, rawKey.indexOf(":")));
   for (const [test, modules] of Object.entries(byTest)) {
     const proof = proofOf(test, oracleRoot);
     if (proof === null) continue;
@@ -69,28 +72,38 @@ export function branchGovernance(snapshot: Snapshot, runs: Runs): BranchFinding[
     for (const [module, hits] of Object.entries(modules)) {
       if (ports.has(module) || !placementOf(module, srcRoot, layerNames).placed) continue;
       const own = functions.get(module) ?? [];
-      const seen = observed.get(module) ?? new Set<string>();
+      const seen = observed.get(module) ?? new Map<string, number>();
       const ok = governed.get(module) ?? new Set<string>();
       const other = incidental.get(module) ?? new Set<string>();
+      const cleanOk = cleanGoverned.get(module) ?? new Set<number>();
+      const cleanOther = cleanIncidental.get(module) ?? new Set<number>();
       const qualifies = runtimeAttribution || (naming.get(module)?.has(claim) ?? false);
       for (const rawKey of hits.hit) {
         const key = stableBranchKey(rawKey, own);
-        seen.add(key);
+        seen.set(key, rawLineOf(rawKey));
         if (qualifies) ok.add(key);
         else other.add(key);
       }
-      for (const rawKey of hits.missed) seen.add(stableBranchKey(rawKey, own));
+      for (const rawKey of hits.missed) seen.set(stableBranchKey(rawKey, own), rawLineOf(rawKey));
+      for (const line of hits.cleanLines ?? []) {
+        if (qualifies) cleanOk.add(line);
+        else cleanOther.add(line);
+      }
       observed.set(module, seen);
       governed.set(module, ok);
       incidental.set(module, other);
+      cleanGoverned.set(module, cleanOk);
+      cleanIncidental.set(module, cleanOther);
     }
   }
   const findings: BranchFinding[] = [];
   for (const [module, branches] of observed) {
     const ok = governed.get(module) ?? new Set<string>();
     const other = incidental.get(module) ?? new Set<string>();
-    for (const key of [...branches].sort())
-      if (!ok.has(key))
+    const cleanOk = cleanGoverned.get(module) ?? new Set<number>();
+    const cleanOther = cleanIncidental.get(module) ?? new Set<number>();
+    for (const [key, line] of [...branches].sort(([a], [b]) => (a < b ? -1 : 1)))
+      if (!ok.has(key) && !cleanOk.has(line))
         findings.push({
           ...finding(
             "R4",
@@ -98,7 +111,7 @@ export function branchGovernance(snapshot: Snapshot, runs: Runs): BranchFinding[
             module,
             runtimeAttribution
               ? `No independent claim proof runs branch ${key}: prove it from a claim test, or delete the dead branch.`
-              : other.has(key)
+              : other.has(key) || cleanOther.has(line)
                 ? `Only independent proofs of claims that don't name this module run branch ${key}: prove it from a claim that names the module.`
                 : `No independent claim proof runs branch ${key}: prove it from a claim that names the module, or delete the dead branch.`,
             key,

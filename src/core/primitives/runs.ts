@@ -7,6 +7,7 @@ export interface ExecutionContext {
 export interface BranchHits {
   readonly hit: readonly string[];
   readonly missed: readonly string[];
+  readonly cleanLines?: readonly number[];
 }
 
 export interface Runs {

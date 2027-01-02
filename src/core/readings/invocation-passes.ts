@@ -150,6 +150,9 @@ export function* invocationChunks({ version, root, runtime, scripts, tests }: In
               branches: sortedRecord(verdict.branches, (hits) => ({
                 hit: [...new Set(hits.hit)].sort(),
                 missed: [...new Set(hits.missed)].sort(),
+                ...(hits.cleanLines === undefined || hits.cleanLines.length === 0
+                  ? {}
+                  : { cleanLines: [...new Set(hits.cleanLines)].sort((a, b) => a - b) }),
               })),
             }),
         ...(verdict.execution === undefined ? {} : { execution: {

@@ -42,18 +42,35 @@ export function ranLines(text: string): { readonly file: string; readonly lines:
   return lcovFunctions(text).map(({ file, functions }) => ({ file, lines: functions.filter((fn) => fn.count > 0).map((fn) => fn.line) }));
 }
 
-export function coverageBranches(text: string): { readonly file: string; readonly hit: readonly string[]; readonly missed: readonly string[] }[] {
-  const files: { file: string; hit: string[]; missed: string[] }[] = [];
+export function coverageBranches(
+  text: string,
+): {
+  readonly file: string;
+  readonly hit: readonly string[];
+  readonly missed: readonly string[];
+  readonly cleanLines?: readonly number[];
+}[] {
+  const files: {
+    file: string;
+    hit: string[];
+    missed: string[];
+    cleanLines?: number[];
+  }[] = [];
   let file: string | null = null;
   let hit = new Set<string>();
   let missed = new Set<string>();
+  let hitLines = new Set<number>();
   let lineBlocks = new Map<string, Map<string, number>>();
   for (const line of text.split(/\r?\n/)) {
     if (line.startsWith("SF:")) {
       file = line.slice(3).trim();
       hit = new Set();
       missed = new Set();
+      hitLines = new Set();
       lineBlocks = new Map();
+    } else if (line.startsWith("DA:") && file !== null) {
+      const match = /^DA:(\d+),(\d+)$/.exec(line);
+      if (match !== null && Number(match[2]) > 0) hitLines.add(Number(match[1]));
     } else if (line.startsWith("BRDA:") && file !== null) {
       const match = /^BRDA:(\d+),(\d+),([^,]+),(.+)$/.exec(line);
       if (match?.[1] !== undefined && match[2] !== undefined && match[3] !== undefined && match[4] !== undefined) {
@@ -77,7 +94,16 @@ export function coverageBranches(text: string): { readonly file: string; readonl
         }
       }
     } else if (line === "end_of_record" && file !== null) {
-      if (hit.size > 0 || missed.size > 0) files.push({ file, hit: [...hit].sort(), missed: [...missed].sort() });
+      const missedLines = new Set([...missed].map((key) => Number(key.slice(0, key.indexOf(":")))));
+      const cleanLines = [...hitLines].filter((num) => !missedLines.has(num)).sort((a, b) => a - b);
+      if (hit.size > 0 || missed.size > 0 || cleanLines.length > 0) {
+        files.push({
+          file,
+          hit: [...hit].sort(),
+          missed: [...missed].sort(),
+          ...(cleanLines.length === 0 ? {} : { cleanLines }),
+        });
+      }
       file = null;
     }
   }

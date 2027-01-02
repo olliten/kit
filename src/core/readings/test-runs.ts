@@ -78,24 +78,32 @@ export function testRuns(
       const add = (module: string, key: string): void => {
         if (placed.has(module)) modules.set(module, new Set([...(modules.get(module) ?? []), key]));
       };
-      const branchMap = new Map<string, { readonly hit: Set<string>; readonly missed: Set<string> }>();
+      const branchMap = new Map<
+        string,
+        { readonly hit: Set<string>; readonly missed: Set<string>; readonly cleanLines: Set<number> }
+      >();
       for (const report of lcov.flatMap(coverageReport))
         for (const fn of report.functions) if (fn.count > 0) add(local(report.file), `${fn.name}@${fn.line}`);
       for (const report of lcov.flatMap(coverageBranches)) {
         const module = local(report.file);
         if (!placed.has(module)) continue;
-        const entry = branchMap.get(module) ?? { hit: new Set<string>(), missed: new Set<string>() };
+        const entry = branchMap.get(module) ?? {
+          hit: new Set<string>(),
+          missed: new Set<string>(),
+          cleanLines: new Set<number>(),
+        };
         for (const key of report.hit) {
           entry.hit.add(key);
           entry.missed.delete(key);
         }
         for (const key of report.missed) if (!entry.hit.has(key)) entry.missed.add(key);
+        for (const num of report.cleanLines ?? []) entry.cleanLines.add(num);
         branchMap.set(module, entry);
       }
       for (const text of v8) for (const [module, keys] of rawRuns(text, local, texts, named)) for (const key of keys) add(module, key);
       const ran = [...modules].filter(([, keys]) => keys.size > 0).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
       const branches = [...branchMap]
-        .filter(([, entry]) => entry.hit.size > 0 || entry.missed.size > 0)
+        .filter(([, entry]) => entry.hit.size > 0 || entry.missed.size > 0 || entry.cleanLines.size > 0)
         .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
       return {
         test,
@@ -104,7 +112,17 @@ export function testRuns(
           ? {}
           : {
               branches: Object.fromEntries(
-                branches.map(([module, entry]) => [module, { hit: [...entry.hit].sort(), missed: [...entry.missed].sort() }]),
+                branches.map(([module, entry]) => {
+                  const cleanLines = [...entry.cleanLines].sort((a, b) => a - b);
+                  return [
+                    module,
+                    {
+                      hit: [...entry.hit].sort(),
+                      missed: [...entry.missed].sort(),
+                      ...(cleanLines.length === 0 ? {} : { cleanLines }),
+                    },
+                  ];
+                }),
               ),
             }),
       };
