@@ -43,6 +43,7 @@ import { type GateFinding, startupCheckRoots, withProofDebt } from "../readings/
 import { engagedRules, scopedFindings, scopedRunFindings } from "../readings/rule-switch.js";
 import { referenceCheck } from "../readings/semantic-references.js";
 import { shellStringProtocols } from "../readings/shell-string-protocols.js";
+import { singleProof } from "../readings/single-proof.js";
 import { specTypeBoundary } from "../readings/spec-type-boundary.js";
 import { stringProtocols } from "../readings/string-protocols.js";
 import { strippedCheck } from "../readings/stripped-check.js";
@@ -176,6 +177,7 @@ export function gate(snapshot: Snapshot, config: KitConfig): GateResult {
     ...portBoundary(snapshot),
     ...specTypeBoundary(snapshot),
     ...parameterGovernance(snapshot),
+    ...singleProof(snapshot),
     ...propertyProofs(snapshot),
     ...runs,
     ...structural,

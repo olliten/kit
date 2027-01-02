@@ -27,6 +27,7 @@ export const ADOPTABLE_SCOPES = [
   "port-boundary",
   "undocumented-parameter",
   "excerpt-cohesion",
+  "single-proof",
 ] as const;
 
 const TEST = /\.test\.[mc]?[jt]sx?$/;
@@ -55,6 +56,7 @@ export function scopeOf(key: string, config: KitConfig): string | undefined {
   if (rule === "R4" && (check === "port-boundary" || check === "spec-internal-type")) return "port-boundary";
   if (rule === "R4" && check === "undocumented-parameter") return "undocumented-parameter";
   if (rule === "R4" && check === "excerpt-cohesion") return "excerpt-cohesion";
+  if (rule === "R3" && check === "claim-variant") return "single-proof";
   if (rule === "R1" && check === "pure-helper-in-composition") return "pure-composition-helpers";
   if (
     (rule === "R2" && check === "composition-edge") ||
@@ -104,7 +106,8 @@ export function enforcedScopes(
         (scope !== "port-boundary" || (config.proofs?.ports?.length ?? 0) > 0) &&
         (scope !== "undocumented-parameter" || config.proofs?.parameters === true) &&
         (scope !== "excerpt-cohesion" ||
-          !(config.rules?.["excerpt-cohesion"] !== undefined && "off" in config.rules["excerpt-cohesion"])),
+          !(config.rules?.["excerpt-cohesion"] !== undefined && "off" in config.rules["excerpt-cohesion"])) &&
+        (scope !== "single-proof" || config.proofs?.singleProof === true),
     ),
     ...[...new Set(retired.map((word) => `retired-word:${word.toLowerCase().split(/[^a-z0-9]+/).filter(Boolean).join("-")}`))].sort(),
     ...[...new Set(retiring.filter(Boolean).map((anchor) => `retiring-claim:${anchor}`))].sort(),

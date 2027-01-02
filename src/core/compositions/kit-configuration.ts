@@ -108,8 +108,8 @@ export function configuredKit(defaults: KitConfig, declaration: Declaration): Ki
 
 function configuredProofs(declared: unknown): NonNullable<KitConfig["proofs"]> {
   if (!isRecord(declared))
-    throw new Error("Declare proofs.mode as property, proofs.branches or proofs.parameters as true or false, proofs.attribution as runtime, or proofs.ports as source paths.");
-  const out: { mode?: "property"; branches?: boolean; attribution?: "runtime"; ports?: readonly string[]; parameters?: boolean } = {};
+    throw new Error("Declare proofs.mode as property, proofs.branches, proofs.parameters, or proofs.singleProof as true or false, proofs.attribution as runtime, or proofs.ports as source paths.");
+  const out: { mode?: "property"; branches?: boolean; attribution?: "runtime"; ports?: readonly string[]; parameters?: boolean; singleProof?: boolean } = {};
   let count = 0;
   if (declared["mode"] !== undefined) {
     if (declared["mode"] !== "property")
@@ -142,8 +142,14 @@ function configuredProofs(declared: unknown): NonNullable<KitConfig["proofs"]> {
     out.parameters = declared["parameters"];
     count += 1;
   }
+  if (declared["singleProof"] !== undefined) {
+    if (typeof declared["singleProof"] !== "boolean")
+      throw new Error("Declare proofs.singleProof as true or false.");
+    out.singleProof = declared["singleProof"];
+    count += 1;
+  }
   if (count === 0)
-    throw new Error("Declare proofs.mode as property, proofs.branches or proofs.parameters as true or false, proofs.attribution as runtime, or proofs.ports as source paths.");
+    throw new Error("Declare proofs.mode as property, proofs.branches, proofs.parameters, or proofs.singleProof as true or false, proofs.attribution as runtime, or proofs.ports as source paths.");
   return out;
 }
 

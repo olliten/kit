@@ -525,6 +525,10 @@
   - Role: derived
   - Zone: core
   - From: {{snapshot}}, {{string-protocols}}
+- **single-proof** — debt from a claim having more than one proof file in the same runtime context when `proofs.singleProof` is enabled.
+  - Role: derived
+  - Zone: core
+  - From: {{finding}}, {{placement-of}}, {{snapshot}}, {{test-groups}}
 - **snapshot-comparison** — whether two snapshots are the same graph.
   - Role: derived
   - Zone: core
@@ -759,7 +763,7 @@
 - **gate** — the workflow that runs every rule on one snapshot and gathers what the ratchet judges.
   - Role: composition
   - Zone: core
-  - Of: {{branch-governance}}, {{capability-check}}, {{capability-context}}, {{claim-cohesion}}, {{claim-proof-binder}}, {{claim-states}}, {{comment-check}}, {{comment-debt}}, {{composition-discipline}}, {{export-groups}}, {{export-name-check}}, {{default-config}}, {{dependency-exclusions}}, {{discriminated-states}}, {{duplicate-helpers}}, {{entry-reach}}, {{stripped-check}}, {{finding}}, {{forwarder-check}}, {{function-size}}, {{generated-check}}, {{handover-check}}, {{internal-islands}}, {{layout-check}}, {{legacy-size}}, {{module-cohesion}}, {{module-references}}, {{name-check}}, {{narrow-cohesion}}, {{parameter-governance}}, {{parse-at-boundary}}, {{pending-claims}}, {{placement-of}}, {{port-boundary}}, {{proof-reach}}, {{proof-scope}}, {{property-proofs}}, {{reading-fanout}}, {{reading-forwarders}}, {{excerpt-cohesion}}, {{function-governance}}, {{ratchet}}, {{rule-switch}}, {{semantic-references}}, {{shell-string-protocols}}, {{snapshot}}, {{spec-type-boundary}}, {{string-protocols}}, {{term-model}}, {{term-order}}, {{topic-shape}}, {{topic-spread}}
+  - Of: {{branch-governance}}, {{capability-check}}, {{capability-context}}, {{claim-cohesion}}, {{claim-proof-binder}}, {{claim-states}}, {{comment-check}}, {{comment-debt}}, {{composition-discipline}}, {{export-groups}}, {{export-name-check}}, {{default-config}}, {{dependency-exclusions}}, {{discriminated-states}}, {{duplicate-helpers}}, {{entry-reach}}, {{stripped-check}}, {{finding}}, {{forwarder-check}}, {{function-size}}, {{generated-check}}, {{handover-check}}, {{internal-islands}}, {{layout-check}}, {{legacy-size}}, {{module-cohesion}}, {{module-references}}, {{name-check}}, {{narrow-cohesion}}, {{parameter-governance}}, {{parse-at-boundary}}, {{pending-claims}}, {{placement-of}}, {{port-boundary}}, {{proof-reach}}, {{proof-scope}}, {{property-proofs}}, {{reading-fanout}}, {{reading-forwarders}}, {{excerpt-cohesion}}, {{function-governance}}, {{ratchet}}, {{rule-switch}}, {{semantic-references}}, {{shell-string-protocols}}, {{single-proof}}, {{snapshot}}, {{spec-type-boundary}}, {{string-protocols}}, {{term-model}}, {{term-order}}, {{topic-shape}}, {{topic-spread}}
 - **generate-run** — the `kit generate` workflow: write each generated module from its claim's rows, rewriting only what differs, and name each module it cannot render.
   - Role: composition
   - Zone: substrate

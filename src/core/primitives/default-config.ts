@@ -56,6 +56,7 @@ export interface KitConfig {
     readonly attribution?: "runtime";
     readonly ports?: readonly string[];
     readonly parameters?: boolean;
+    readonly singleProof?: boolean;
   };
   readonly stripped?: readonly string[];
   readonly verify?: {
